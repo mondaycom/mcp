@@ -30,16 +30,15 @@ export class GetAssetUploadUrlTool extends BaseMondayApiTool<typeof getAssetUplo
 
   getDescription(): string {
     return (
-      'Get a presigned URL to upload a file to monday.com. Returns an upload_id and upload_url.\n\n' +
-      'Only call this tool if you can execute a direct HTTP PUT with binary file data and read response headers ' +
-      "(e.g. via shell/curl). If you can't, tell the user direct file upload isn't supported here — " +
+      'Get a presigned URL to upload a file to monday.com. Returns an upload_id and a presigned HTTPS PUT upload_url.\n\n' +
+      'Only call this tool if your client can upload the file by streaming it from its local path with an HTTP PUT ' +
+      "request and read the response headers. If it can't, tell the user direct file upload isn't supported here — " +
       "don't call this tool.\n\n" +
-      'After calling this tool, upload the file to the returned URL using an HTTP PUT request ' +
-      'and capture the ETag header from the response:\n\n' +
-      'curl -i -X PUT "<upload_url>" \\\n' +
-      '  -H "Content-Type: <the contentType you provided>" \\\n' +
-      '  --data-binary @<local_file_path>\n\n' +
-      'The response includes an ETag header (e.g. ETag: "abc123...") — save this value.\n\n' +
+      'After calling this tool, upload the file to the returned upload_url with an HTTP PUT request, ' +
+      'setting the Content-Type header to the contentType you provided. Stream the request body from the ' +
+      "file's local path — do not read the whole file into memory first, since that can exhaust the agent's " +
+      'memory on large files.\n\n' +
+      'Then read the ETag header from the response — you will need it for the next step.\n\n' +
       'Then call finalize_asset_upload with the upload_id, etag, board_id, item_id, and column_id ' +
       "to complete the upload and attach the file to an item's file column.\n\n" +
       'Max file size: 500MB.'
