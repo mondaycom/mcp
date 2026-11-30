@@ -37,8 +37,7 @@ export class GetAssetUploadUrlTool extends BaseMondayApiTool<typeof getAssetUplo
       'After calling this tool, upload the file to the returned upload_url with an HTTP PUT request, ' +
       'setting the Content-Type header to the contentType you provided. Stream the request body from the ' +
       "file's local path — do not read the whole file into memory first, since that can exhaust the agent's " +
-      'memory on large files (e.g. with curl: `curl -i -X PUT "<upload_url>" -H "Content-Type: <contentType>" ' +
-      '--data-binary @<local_file_path>`, which streams the file from disk). ' +
+      'memory on large files.\n\n' +
       'Then read the ETag header from the response — you will need it for the next step.\n\n' +
       'Then call finalize_asset_upload with the upload_id, etag, board_id, item_id, and column_id ' +
       "to complete the upload and attach the file to an item's file column.\n\n" +

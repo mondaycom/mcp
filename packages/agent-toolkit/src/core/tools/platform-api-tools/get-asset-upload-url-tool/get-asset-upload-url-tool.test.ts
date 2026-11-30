@@ -82,6 +82,7 @@ describe('GetAssetUploadUrlTool', () => {
     expect(tool.getDescription()).toContain('finalize_asset_upload');
     expect(tool.getDescription()).toContain('stream');
     expect(tool.getDescription()).toContain('do not read the whole file into memory first');
+    expect(tool.getDescription()).not.toMatch(/curl|shell/i);
     expect(tool.getDescription()).toContain(
       'Only call this tool if your client can upload the file by streaming it from its local path',
     );
