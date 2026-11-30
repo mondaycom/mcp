@@ -78,10 +78,13 @@ describe('GetAssetUploadUrlTool', () => {
     const tool = new GetAssetUploadUrlTool(mocks.mockApiClient);
     expect(tool.name).toBe('get_asset_upload_url');
     expect(tool.type).toBe('write');
-    expect(tool.getDescription()).not.toContain('curl');
     expect(tool.getDescription()).toContain('ETag');
     expect(tool.getDescription()).toContain('finalize_asset_upload');
-    expect(tool.getDescription()).toContain('Only call this tool if your client can upload file bytes');
+    expect(tool.getDescription()).toContain('stream');
+    expect(tool.getDescription()).toContain('do not read the whole file into memory first');
+    expect(tool.getDescription()).toContain(
+      'Only call this tool if your client can upload the file by streaming it from its local path',
+    );
   });
 
   it('emits a Copilot-compatible file size schema', () => {

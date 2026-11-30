@@ -2,9 +2,9 @@
 
 ## 5.80.3
 
-### `get_asset_upload_url` description no longer assumes a shell
+### `get_asset_upload_url` description no longer requires a shell, keeps the no-buffering instruction
 
-- The description told the model to run `curl` to upload the file, which only works for clients that can execute shell commands. It now describes the upload step protocol-neutrally (send an HTTP PUT with the file's bytes and the given Content-Type, then read the response's ETag header) so clients without shell access can still use the tool with their own HTTP capability. The ETag step for `finalize_asset_upload` is unchanged.
+- The description told the model to run a specific `curl` command to upload the file, which only works for clients that can execute shell commands. It now describes the upload protocol-neutrally (HTTP PUT with the given Content-Type, then read the response's ETag header) so clients without shell access can still use the tool with their own HTTP capability. It still tells the model to stream the file from its local path rather than reading it into memory first, to avoid exhausting the agent's memory on large files, with the `curl --data-binary @<local_file_path>` form kept as an example of that. The ETag handoff to `finalize_asset_upload` is unchanged.
 
 ## 5.80.2
 
