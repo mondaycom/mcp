@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.80.3
+
+### `get_asset_upload_url` description no longer assumes a shell
+
+- The description told the model to run `curl` to upload the file, which only works for clients that can execute shell commands. It now describes the upload step protocol-neutrally (send an HTTP PUT with the file's bytes and the given Content-Type, then read the response's ETag header) so clients without shell access can still use the tool with their own HTTP capability. The ETag step for `finalize_asset_upload` is unchanged.
+
 ## 5.80.2
 
 ### `update_form` is marked destructive
