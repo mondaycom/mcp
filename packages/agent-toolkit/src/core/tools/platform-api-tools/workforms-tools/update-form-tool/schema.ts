@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formTokenSchema } from '../form-token.schema';
 import { GraphQLDescriptions } from '../workforms.consts';
 import { Alignment, BackgroundType, Direction, FontSize, LayoutType, LogoPosition, LogoSize } from '../workforms.types';
 
@@ -48,9 +49,22 @@ const textSchema = z.object({
   size: z.nativeEnum(FontSize).optional(),
 });
 
+export const isHttpsUrl = (value: string): boolean => {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 const redirectAfterSubmissionSchema = z.object({
   enabled: z.boolean().optional(),
-  redirectUrl: z.string().optional(),
+  redirectUrl: z
+    .string()
+    .url()
+    .regex(/^https:\/\/\S+$/, 'redirectUrl must start with https://')
+    .describe(GraphQLDescriptions.formSettings.properties.redirectUrl)
+    .optional(),
 });
 
 const afterSubmissionViewSchema = z.object({
@@ -160,7 +174,7 @@ const formSchema = z.object({
 });
 
 export const updateFormToolSchema = {
-  formToken: z.string(),
+  formToken: formTokenSchema,
   action: z.nativeEnum(FormActions).describe(GraphQLDescriptions.form.operations.updateForm.action),
   formPassword: z.string().describe(GraphQLDescriptions.formSettings.operations.setFormPassword).optional(),
   tag: tagSchema.describe(GraphQLDescriptions.form.inputs.tag).optional(),

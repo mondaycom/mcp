@@ -1,5 +1,6 @@
 import { z } from 'zod';
+import { formTokenSchema } from '../form-token.schema';
 
 export const getFormToolSchema = {
-  formToken: z.string(),
+  formToken: formTokenSchema,
 };
