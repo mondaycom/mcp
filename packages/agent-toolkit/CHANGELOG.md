@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.80.6
+
+### Column value tools state the `long_text` length limit
+
+- The column values format guide, shared by `update_items`, `change_item_column_values`, `create_item` and `create_items`, now says a `long_text` value holds at most 2000 characters and that longer text is saved cut short, with no error. The API cuts it silently, so the tools had reported success while dropping the rest of the text. Behavior and schema are unchanged.
+
 ## 5.80.5
 
 ### `create_form_submission` no longer sends requests to arbitrary hosts, and passwords are removed from the chat tools
@@ -24,7 +30,6 @@
 - `get_form`, `form_questions_editor` and `update_form`: `formToken` now has a description (the bare WorkForm token returned by `create_form` or `get_form`) and must match `^[A-Za-z0-9_-]+$`. URLs and empty strings are rejected.
 - `create_form`: `destination_workspace_id`, `destination_folder_id`, `destination_folder_name`, `board_kind`, `board_owner_ids` and `board_owner_team_ids` now have descriptions.
 - `update_form`: `features.afterSubmissionView.redirectAfterSubmission.redirectUrl` must now match `^https://\S+$`, and the `updateFeatures` handler rejects any non-https scheme too. `http:`, `javascript:` and `data:` values are rejected. Behavior change: a form whose saved redirect is `http://`, or a call that sends `redirectUrl: ''` while disabling the redirect, is now rejected; omit `redirectUrl` instead.
-
 ## 5.80.2
 
 ### `update_form` is marked destructive

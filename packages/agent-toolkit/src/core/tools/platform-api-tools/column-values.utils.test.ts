@@ -1,4 +1,12 @@
-import { unwrapDoubleEncodedColumnValues } from './column-values.utils';
+import { COLUMN_VALUES_FORMAT_GUIDE, unwrapDoubleEncodedColumnValues } from './column-values.utils';
+
+describe('COLUMN_VALUES_FORMAT_GUIDE', () => {
+  it('states the long_text limit and that longer text is cut with no error', () => {
+    expect(COLUMN_VALUES_FORMAT_GUIDE).toContain(
+      'long_text: {"text": "..."}, at most 2000 characters: longer text is saved cut short, with no error.',
+    );
+  });
+});
 
 describe('unwrapDoubleEncodedColumnValues', () => {
   it('unwraps a double-encoded JSON object string', () => {
