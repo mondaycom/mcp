@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.80.3
+
+### `get_user_context` names Notetaker auto-join in its description
+
+- The Notetaker line now says the tool returns auto-join settings and should be used when the user asks to set up Notetaker, turn auto-join on or off, or change which meetings it joins. Before, it mentioned only "setup status", so requests like "turn on auto join" matched no tool. The response is unchanged.
+
 ## 5.80.2
 
 ### `update_form` is marked destructive
