@@ -41,7 +41,7 @@ import {
 } from '../workforms.graphql';
 import { ToolInputType, ToolOutputType } from '../../../../tool';
 import { ApiClient } from '@mondaydotcomorg/api';
-import { updateFormToolSchema } from '../update-form-tool/schema';
+import { isHttpsUrl, updateFormToolSchema } from '../update-form-tool/schema';
 
 export class UpdateFormToolHelpers {
   constructor(private readonly getMondayApi: () => ApiClient) {}
@@ -220,6 +220,13 @@ export class UpdateFormToolHelpers {
     if (!input.form?.features) {
       return {
         content: 'Features is required for the action "updateFeatures" in the update form tool.',
+      };
+    }
+
+    const redirectUrl = input.form.features.afterSubmissionView?.redirectAfterSubmission?.redirectUrl;
+    if (redirectUrl !== undefined && redirectUrl !== null && !isHttpsUrl(redirectUrl)) {
+      return {
+        content: 'redirectUrl must be an absolute URL that starts with https://. Other schemes are not allowed.',
       };
     }
 

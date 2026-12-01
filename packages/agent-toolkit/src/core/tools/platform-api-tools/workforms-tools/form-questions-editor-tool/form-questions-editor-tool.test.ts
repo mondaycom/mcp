@@ -1225,7 +1225,7 @@ describe('FormQuestionsEditorTool', () => {
       expect(mocks.getMockRequest()).not.toHaveBeenCalled();
     });
 
-    it('should handle empty string formToken via schema validation', async () => {
+    it('should reject empty string formToken via schema validation', async () => {
       const args: inputType = {
         action: FormQuestionActions.Create,
         formToken: '',
@@ -1237,9 +1237,9 @@ describe('FormQuestionsEditorTool', () => {
 
       const result = await callToolByNameRawAsync('form_questions_editor', args);
 
-      // Empty string passes schema validation (it's a string), but fails at API level
-      expect(result.content[0].text).toContain('Failed to execute tool form_questions_editor');
-      expect(mocks.getMockRequest()).toHaveBeenCalled();
+      // Empty string fails the formToken pattern, so the API is never called
+      expect(result.content[0].text).toContain('Invalid arguments');
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
     });
 
     it('should handle question with empty title', async () => {
