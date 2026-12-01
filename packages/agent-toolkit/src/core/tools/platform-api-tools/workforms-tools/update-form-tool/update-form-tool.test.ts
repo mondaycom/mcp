@@ -2,6 +2,7 @@ import { MondayAgentToolkit } from 'src/mcp/toolkit';
 import { callToolByNameRawAsync, createMockApiClient, parseToolResult } from '../../test-utils/mock-api-client';
 import { updateFormToolSchema, FormActions } from './schema';
 import { UpdateFormTool } from './index';
+import { UpdateFormToolHelpers } from '../utils/update-form-tool-helpers';
 import { z, ZodTypeAny } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { BackgroundType, Direction, LayoutType, Alignment, LogoPosition, LogoSize, FontSize } from '../workforms.types';
@@ -821,6 +822,44 @@ describe('UpdateFormTool', () => {
   });
 
   describe('Update Features Action', () => {
+    describe('redirectUrl validation', () => {
+      const featuresWithRedirect = (redirectUrl: string): inputType => ({
+        action: FormActions.updateFeatures,
+        formToken: 'token123',
+        form: { features: { afterSubmissionView: { redirectAfterSubmission: { enabled: true, redirectUrl } } } },
+      });
+
+      it('accepts an https redirectUrl in the schema and handler', async () => {
+        const redirectUrl = 'https://example.com/thanks';
+        expect(z.object(updateFormToolSchema).safeParse(featuresWithRedirect(redirectUrl)).success).toBe(true);
+
+        mocks.setResponse({ update_form_settings: { features: {} } });
+        const result = await callToolByNameRawAsync('update_form', featuresWithRedirect(redirectUrl));
+
+        expect(result.structuredContent.message).toContain('Features successfully updated');
+        expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
+      });
+
+      it.each(['http://example.com/thanks', 'javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
+        'rejects %s in the schema',
+        (redirectUrl) => {
+          expect(z.object(updateFormToolSchema).safeParse(featuresWithRedirect(redirectUrl)).success).toBe(false);
+        },
+      );
+
+      it.each(['http://example.com/thanks', 'javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
+        'rejects %s in the handler even when schema validation is bypassed',
+        async (redirectUrl) => {
+          const helpers = new UpdateFormToolHelpers(() => mocks.mockApiClient);
+
+          const result = await helpers.updateFeatures(featuresWithRedirect(redirectUrl) as any);
+
+          expect(JSON.stringify(result)).toContain('https://');
+          expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     describe('Success Cases', () => {
       it('should update features with afterSubmissionView', async () => {
         const updateFeaturesResponse = {
@@ -1619,7 +1658,7 @@ describe('UpdateFormTool', () => {
   });
 
   describe('Edge Cases', () => {
-    it('should handle empty string formToken', async () => {
+    it('should reject empty string formToken', async () => {
       mocks.setError('Invalid form token');
 
       const args: inputType = {
@@ -1629,9 +1668,9 @@ describe('UpdateFormTool', () => {
 
       const result = await callToolByNameRawAsync('update_form', args);
 
-      // Empty string passes schema validation (it's a string), but fails at API level
-      expect(result.content[0].text).toContain('Failed to execute tool update_form');
-      expect(mocks.getMockRequest()).toHaveBeenCalled();
+      // Empty string fails the formToken pattern, so the API is never called
+      expect(result.content[0].text).toContain('Invalid arguments');
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
     });
 
     it('should handle empty string formPassword', async () => {

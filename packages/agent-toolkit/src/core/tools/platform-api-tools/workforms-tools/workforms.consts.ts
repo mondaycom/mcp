@@ -1,6 +1,7 @@
 export const GraphQLDescriptions = {
   commonArgs: {
     questionId: 'Question ID. Required for update/delete.',
+    formToken: 'The bare WorkForm token (e.g. "abc123"), as returned by create_form or get_form. Not a URL.',
   },
   form: {
     operations: {
@@ -55,6 +56,13 @@ export const GraphQLDescriptions = {
       },
     },
     args: {
+      destinationWorkspaceId: 'ID of the workspace in which the form and its board are created.',
+      destinationFolderId: 'ID of the folder for the form board in the destination workspace.',
+      destinationFolderName: 'Name of the folder for the form board in the destination workspace.',
+      boardKind:
+        'Board kind for the board that stores form responses. "private": a private board, "public": a public board, "share": a shareable board.',
+      boardOwnerIds: 'User IDs to set as owners of the board that stores form responses.',
+      boardOwnerTeamIds: 'Team IDs to set as owners of the board that stores form responses.',
       destinationName: 'Board name (stores form responses).',
       boardSubscriberIds: 'User IDs to notify on board activity.',
       boardSubscriberTeamsIds: 'Team IDs to notify on board activity.',
@@ -69,6 +77,8 @@ export const GraphQLDescriptions = {
     properties: {
       passwordEnabled: 'Can only be set to false. Use setFormPassword to enable.',
       closeDateValue: 'ISO timestamp.',
+      redirectUrl:
+        'Absolute URL to send respondents to after they submit. Must start with https:// (http:, javascript: and data: URLs are rejected).',
       includeNameQuestion: 'Adds name column as a form question.',
       includeUpdateQuestion: 'Adds updates/comments field linked to the board item.',
       syncQuestionAndColumnsTitles: 'Syncs question titles with board column names.',
@@ -109,7 +119,6 @@ export const GraphQLDescriptions = {
       insertAfterQuestionId: 'ID to insert after. Omit to append. Null for first position.',
       pageBlockId:
         'Page block ID to group this question within. Set to null to remove from page block. Omit to leave unchanged.',
-
     },
     showIfRules: 'Conditional visibility. All operators must be OR.',
 

@@ -1,10 +1,18 @@
 # Changelog
 
-## 5.80.3
+## 5.80.4
 
 ### `get_user_context` names Notetaker auto-join in its description
 
 - The Notetaker line now says the tool returns auto-join settings and should be used when the user asks to set up monday Notetaker, connect their calendar to Notetaker, turn auto-join on or off, or change which meetings it joins. Before, it mentioned only "setup status", so requests like "turn on auto join" matched no tool. The response is unchanged.
+
+## 5.80.3
+
+### WorkForms tool parameters are now documented, and `redirectUrl` is restricted to https
+
+- `get_form`, `form_questions_editor` and `update_form`: `formToken` now has a description (the bare WorkForm token returned by `create_form` or `get_form`) and must match `^[A-Za-z0-9_-]+$`. URLs and empty strings are rejected.
+- `create_form`: `destination_workspace_id`, `destination_folder_id`, `destination_folder_name`, `board_kind`, `board_owner_ids` and `board_owner_team_ids` now have descriptions.
+- `update_form`: `features.afterSubmissionView.redirectAfterSubmission.redirectUrl` must now match `^https://\S+$`, and the `updateFeatures` handler rejects any non-https scheme too. `http:`, `javascript:` and `data:` values are rejected. Behavior change: a form whose saved redirect is `http://`, or a call that sends `redirectUrl: ''` while disabling the redirect, is now rejected; omit `redirectUrl` instead.
 
 ## 5.80.2
 
