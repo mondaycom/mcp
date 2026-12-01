@@ -429,10 +429,11 @@ describe('UserContextTool', () => {
       expect(description).not.toContain('show_connect_integration');
     });
 
-    it('names auto-join so requests to change it find this tool', () => {
+    it('names calendar connect and auto-join so requests for them find this tool', () => {
       const description = new UserContextTool(mocks.mockApiClient as any).getDescription();
 
       expect(description).toContain('auto-join on or off');
+      expect(description).toContain('connect their calendar to Notetaker');
       expect(description).toContain('notetaker.instructions');
     });
 
