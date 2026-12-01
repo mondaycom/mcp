@@ -36,7 +36,7 @@ export class UserContextTool extends BaseMondayApiTool<undefined> {
     - Get user's most relevant boards based on visit frequency and recency
     - Get user's most relevant docs based on load frequency and recency
     - Get user's most relevant people based on interaction frequency and recency
-    - Get the user's Notetaker setup status and auto-join settings (notetaker.status, notetaker.auto_join). Use it when the user asks to set up Notetaker, connect their calendar to Notetaker, turn auto-join on or off, stop Notetaker joining their meetings, or change which meetings it joins. Follow notetaker.instructions, which says what to do next, including how to change auto-join
+    - Get the user's monday Notetaker setup status and auto-join settings (notetaker.status, notetaker.auto_join). Use it when the user asks to set up monday Notetaker, connect their calendar to Notetaker, turn auto-join on or off, stop Notetaker joining their meetings, or change which meetings it joins. Follow notetaker.instructions, which says what to do next, including how to change auto-join
     - Reduce the need for search requests by knowing user's commonly accessed items
     `;
   }

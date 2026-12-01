@@ -433,6 +433,7 @@ describe('UserContextTool', () => {
       const description = new UserContextTool(mocks.mockApiClient as any).getDescription();
 
       expect(description).toContain('auto-join on or off');
+      expect(description).toContain('monday Notetaker');
       expect(description).toContain('connect their calendar to Notetaker');
       expect(description).toContain('notetaker.instructions');
     });
