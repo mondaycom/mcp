@@ -39,7 +39,7 @@ dashboard, or doc — so work stays inside monday.
 ```
 ┌─────────────────┐     OAuth      ┌─────────────────┐
 │   Claude Code   │ ──────────────▶│  monday MCP     │
-│  (10 skills)    │                │  mcp.monday.com │
+│  (10 skills)    │                │ mcp.mondaycrm.ai│
 └─────────────────┘                └────────┬────────┘
                                             │
                                    ┌────────▼────────┐
@@ -50,7 +50,7 @@ dashboard, or doc — so work stays inside monday.
 ```
 
 The plugin bundles a `.mcp.json` that points at the remote monday MCP
-server (`https://mcp.monday.com/mcp`). On first use, Claude Code prompts
+server (`https://mcp.mondaycrm.ai/mcp`). On first use, Claude Code prompts
 for OAuth — no API tokens to manage. Skills then compose the MCP's tools
 (`get_user_context`, `get_board_items_page`, `create_update`, etc.) into
 multi-step workflows.

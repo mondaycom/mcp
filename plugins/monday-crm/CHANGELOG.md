@@ -3,6 +3,11 @@
 All notable changes to the `monday-crm` Claude plugin are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.6.4] — 2026-12-02
+
+### Changed
+- Bundled MCP connector now points at `https://mcp.mondaycrm.ai/mcp` (was `https://mcp.monday.com/mcp`), the same CRM endpoint the ChatGPT monday CRM plugin uses. Same monday MCP server and OAuth (`auth.monday.com/mcp`); intended so that new users who sign up through the plugin land in monday CRM. The server key stays `monday`, so tool names (`mcp__plugin_monday-crm_monday__<tool>`) are unchanged. Existing users are asked to authorize once more, because the connector URL changed.
+
 ## [0.6.3] — 2026-11-09
 
 ### Changed
