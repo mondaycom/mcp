@@ -27,7 +27,6 @@ export class UpdateFormTool extends BaseMondayApiTool<typeof updateFormToolSchem
     FormActions,
     (input: ToolInputType<typeof updateFormToolSchema>) => Promise<ToolOutputType<never>>
   >([
-    [FormActions.setFormPassword, this.helpers.setFormPassword.bind(this.helpers)],
     [FormActions.shortenFormUrl, this.helpers.shortenFormUrl.bind(this.helpers)],
     [FormActions.deactivate, this.helpers.deactivateForm.bind(this.helpers)],
     [FormActions.activate, this.helpers.activateForm.bind(this.helpers)],

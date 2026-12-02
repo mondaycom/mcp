@@ -71,11 +71,10 @@ export const GraphQLDescriptions = {
   formSettings: {
     operations: {
       updateFormSettings: 'Update form configuration including features, appearance, and accessibility options.',
-      setFormPassword: 'Required for setFormPassword action.',
       shortenUrl: 'Shorten a URL for a form and store it in the form settings. Returns the shortened link object.',
     },
     properties: {
-      passwordEnabled: 'Can only be set to false. Use setFormPassword to enable.',
+      passwordEnabled: 'Can only be set to false. A password is set in the WorkForms UI.',
       closeDateValue: 'ISO timestamp.',
       redirectUrl:
         'Absolute URL to send respondents to after they submit. Must start with https:// (http:, javascript: and data: URLs are rejected).',
@@ -92,9 +91,6 @@ export const GraphQLDescriptions = {
       features: 'Form features configuration including security, limits, and access controls.',
       appearance: 'Visual styling configuration including colors, layout, and branding.',
       accessibility: 'Accessibility configuration including language and reading direction.',
-      password:
-        'Password configuration for the form. Only setting enabled to false is supported. To enable a form to be password protected, please use the set_form_password mutation instead.',
-      passwordValue: 'The password to set for the form. Must be at least 1 character long.',
     },
   },
   question: {
