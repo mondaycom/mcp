@@ -124,7 +124,6 @@ type Documents = {
     "\n  mutation updateFormQuestion($formToken: String!, $questionId: String!, $question: UpdateQuestionInput!) {\n    update_form_question(formToken: $formToken, questionId: $questionId, question: $question) {\n      ...QuestionBasic\n      ...QuestionOptions\n      ...QuestionSettings\n    }\n  }\n  \n  \n  \n": typeof types.UpdateFormQuestionDocument,
     "\n  mutation updateForm($formToken: String!, $input: UpdateFormInput!) {\n    update_form(formToken: $formToken, input: $input) {\n      title\n      description\n      questions {\n        id\n      }\n    }\n  }\n": typeof types.UpdateFormDocument,
     "\n  mutation updateFormSettings($formToken: String!, $settings: UpdateFormSettingsInput!) {\n    update_form_settings(formToken: $formToken, settings: $settings) {\n      features {\n        ...FormFeatures\n      }\n      appearance {\n        ...FormAppearance\n      }\n      accessibility {\n        ...FormAccessibility\n      }\n    }\n  }\n  \n  \n  \n": typeof types.UpdateFormSettingsDocument,
-    "\n  mutation setFormPassword($formToken: String!, $input: SetFormPasswordInput!) {\n    set_form_password(formToken: $formToken, input: $input) {\n      id\n    }\n  }\n": typeof types.SetFormPasswordDocument,
     "\n  mutation shortenFormUrl($formToken: String!) {\n    shorten_form_url(formToken: $formToken) {\n      enabled\n      url\n    }\n  }\n": typeof types.ShortenFormUrlDocument,
     "\n  mutation deactivateForm($formToken: String!) {\n    deactivate_form(formToken: $formToken)\n  }\n": typeof types.DeactivateFormDocument,
     "\n  mutation activateForm($formToken: String!) {\n    activate_form(formToken: $formToken)\n  }\n": typeof types.ActivateFormDocument,
@@ -266,7 +265,6 @@ const documents: Documents = {
     "\n  mutation updateFormQuestion($formToken: String!, $questionId: String!, $question: UpdateQuestionInput!) {\n    update_form_question(formToken: $formToken, questionId: $questionId, question: $question) {\n      ...QuestionBasic\n      ...QuestionOptions\n      ...QuestionSettings\n    }\n  }\n  \n  \n  \n": types.UpdateFormQuestionDocument,
     "\n  mutation updateForm($formToken: String!, $input: UpdateFormInput!) {\n    update_form(formToken: $formToken, input: $input) {\n      title\n      description\n      questions {\n        id\n      }\n    }\n  }\n": types.UpdateFormDocument,
     "\n  mutation updateFormSettings($formToken: String!, $settings: UpdateFormSettingsInput!) {\n    update_form_settings(formToken: $formToken, settings: $settings) {\n      features {\n        ...FormFeatures\n      }\n      appearance {\n        ...FormAppearance\n      }\n      accessibility {\n        ...FormAccessibility\n      }\n    }\n  }\n  \n  \n  \n": types.UpdateFormSettingsDocument,
-    "\n  mutation setFormPassword($formToken: String!, $input: SetFormPasswordInput!) {\n    set_form_password(formToken: $formToken, input: $input) {\n      id\n    }\n  }\n": types.SetFormPasswordDocument,
     "\n  mutation shortenFormUrl($formToken: String!) {\n    shorten_form_url(formToken: $formToken) {\n      enabled\n      url\n    }\n  }\n": types.ShortenFormUrlDocument,
     "\n  mutation deactivateForm($formToken: String!) {\n    deactivate_form(formToken: $formToken)\n  }\n": types.DeactivateFormDocument,
     "\n  mutation activateForm($formToken: String!) {\n    activate_form(formToken: $formToken)\n  }\n": types.ActivateFormDocument,
@@ -752,10 +750,6 @@ export function graphql(source: "\n  mutation updateForm($formToken: String!, $i
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation updateFormSettings($formToken: String!, $settings: UpdateFormSettingsInput!) {\n    update_form_settings(formToken: $formToken, settings: $settings) {\n      features {\n        ...FormFeatures\n      }\n      appearance {\n        ...FormAppearance\n      }\n      accessibility {\n        ...FormAccessibility\n      }\n    }\n  }\n  \n  \n  \n"): (typeof documents)["\n  mutation updateFormSettings($formToken: String!, $settings: UpdateFormSettingsInput!) {\n    update_form_settings(formToken: $formToken, settings: $settings) {\n      features {\n        ...FormFeatures\n      }\n      appearance {\n        ...FormAppearance\n      }\n      accessibility {\n        ...FormAccessibility\n      }\n    }\n  }\n  \n  \n  \n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(source: "\n  mutation setFormPassword($formToken: String!, $input: SetFormPasswordInput!) {\n    set_form_password(formToken: $formToken, input: $input) {\n      id\n    }\n  }\n"): (typeof documents)["\n  mutation setFormPassword($formToken: String!, $input: SetFormPasswordInput!) {\n    set_form_password(formToken: $formToken, input: $input) {\n      id\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

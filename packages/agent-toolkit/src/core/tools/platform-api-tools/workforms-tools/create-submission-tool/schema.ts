@@ -105,7 +105,7 @@ export const createSubmissionToolSchema = {
   form_token: z
     .string()
     .describe(
-      'The unique token identifying the WorkForm. Can be a bare token, a full WorkForm URL (e.g. https://forms.monday.com/forms/abc123?r=use1), or a shortened wkf.ms URL (e.g. https://wkf.ms/4tqP28t). Shortened URLs are automatically resolved by following the redirect.',
+      'The unique token identifying the WorkForm. Can be a bare token, a full WorkForm URL (e.g. https://forms.monday.com/forms/abc123?r=use1), or a shortened wkf.ms URL (e.g. https://wkf.ms/4tqP28t). A wkf.ms link must be https and is resolved by reading its redirect target without following it; no other host is contacted.',
     ),
   answers: z
     .array(formAnswerInputSchema)
@@ -116,12 +116,6 @@ export const createSubmissionToolSchema = {
     .min(-840)
     .max(840)
     .describe('The timezone offset of the submitter in minutes (e.g. -120 for UTC-2, 0 for UTC).'),
-  password: z
-    .string()
-    .optional()
-    .describe(
-      'The password for the WorkForm. Only required if the WorkForm has password protection enabled (check features.password.enabled from get_form). If required, ask the user for the password before submitting.',
-    ),
   tags: z
     .array(
       z.object({

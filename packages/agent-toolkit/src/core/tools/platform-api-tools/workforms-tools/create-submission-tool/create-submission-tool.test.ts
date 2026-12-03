@@ -3,6 +3,7 @@ import { MondayAgentToolkit } from 'src/mcp/toolkit';
 import { callToolByNameRawAsync, createMockApiClient, parseToolResult } from '../../test-utils/mock-api-client';
 import { createSubmissionToolSchema } from './schema';
 import { z, ZodTypeAny } from 'zod';
+import { zodToJsonSchema } from 'zod-to-json-schema';
 
 jest.mock('axios');
 
@@ -67,9 +68,10 @@ describe('CreateSubmissionTool', () => {
 
       await callToolByNameRawAsync('create_form_submission', args);
 
+      expect(mockAxiosHead).toHaveBeenCalledTimes(1);
       expect(mockAxiosHead).toHaveBeenCalledWith(
         'https://wkf.ms/4tqP28t',
-        expect.objectContaining({ maxRedirects: 0 }),
+        expect.objectContaining({ maxRedirects: 0, timeout: 5000 }),
       );
       const mockCall = mocks.getMockRequest().mock.calls[0];
       expect(mockCall[1]).toMatchObject({ form_token: 'test_form_token' });
@@ -102,6 +104,111 @@ describe('CreateSubmissionTool', () => {
     });
   });
 
+  describe('form_token host validation', () => {
+    const expectRejected = async (form_token: string) => {
+      const result = await callToolByNameRawAsync('create_form_submission', { ...BASE_ARGS, form_token });
+      expect(result.content[0].text).toContain('Could not resolve a WorkForm token');
+      expect(mockAxiosHead).not.toHaveBeenCalled();
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+    };
+
+    it.each([
+      'https://evil.com/wkf.ms',
+      'https://wkf.ms.evil.com/x',
+      'http://169.254.169.254/?wkf.ms',
+      'https://wkf.ms@evil.com/x',
+      'http://wkf.ms/abc',
+      'https://wkf.ms:8443/abc',
+      'https://user:pass@wkf.ms/abc',
+      'ftp://wkf.ms/abc',
+      'not a url',
+    ])('should not send a request and should reject %s', async (form_token) => {
+      await expectRejected(form_token);
+    });
+
+    it('should treat the wkf.ms hostname case-insensitively', async () => {
+      mockAxiosHead.mockResolvedValue({ headers: { location: 'https://forms.monday.com/forms/abc123' } });
+      mocks.setResponse({ create_form_submission: { id: 'sub_1' } });
+
+      await callToolByNameRawAsync('create_form_submission', { ...BASE_ARGS, form_token: 'https://WKF.MS/4tqP28t' });
+
+      expect(mockAxiosHead).toHaveBeenCalledTimes(1);
+      expect(mocks.getMockRequest().mock.calls[0][1]).toMatchObject({ form_token: 'abc123' });
+    });
+
+    it('should reject a short link whose Location has no /forms/ path', async () => {
+      mockAxiosHead.mockResolvedValue({ headers: { location: 'https://forms.monday.com/other/abc123' } });
+
+      const result = await callToolByNameRawAsync('create_form_submission', {
+        ...BASE_ARGS,
+        form_token: 'https://wkf.ms/4tqP28t',
+      });
+
+      expect(result.content[0].text).toContain('Could not resolve a WorkForm token');
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+    });
+
+    it('should resolve a relative Location against the short link without requesting it', async () => {
+      mockAxiosHead.mockResolvedValue({ headers: { location: '/forms/abc123' } });
+      mocks.setResponse({ create_form_submission: { id: 'sub_1' } });
+
+      await callToolByNameRawAsync('create_form_submission', { ...BASE_ARGS, form_token: 'https://wkf.ms/4tqP28t' });
+
+      expect(mockAxiosHead).toHaveBeenCalledTimes(1);
+      expect(mocks.getMockRequest().mock.calls[0][1]).toMatchObject({ form_token: 'abc123' });
+    });
+
+    it('should reject a Location that cannot be parsed even against the short link', async () => {
+      mockAxiosHead.mockResolvedValue({ headers: { location: 'http://[bad' } });
+
+      const result = await callToolByNameRawAsync('create_form_submission', {
+        ...BASE_ARGS,
+        form_token: 'https://wkf.ms/4tqP28t',
+      });
+
+      expect(result.content[0].text).toContain('Could not resolve a WorkForm token');
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+    });
+
+    it('should extract the token from a full forms URL with a query string without a HEAD request', async () => {
+      mocks.setResponse({ create_form_submission: { id: 'sub_1' } });
+
+      await callToolByNameRawAsync('create_form_submission', {
+        ...BASE_ARGS,
+        form_token: 'https://forms.monday.com/forms/abc123?r=use1',
+      });
+
+      expect(mockAxiosHead).not.toHaveBeenCalled();
+      expect(mocks.getMockRequest().mock.calls[0][1]).toMatchObject({ form_token: 'abc123' });
+    });
+
+    it('should pass a bare token through without a HEAD request', async () => {
+      mocks.setResponse({ create_form_submission: { id: 'sub_1' } });
+
+      await callToolByNameRawAsync('create_form_submission', { ...BASE_ARGS, form_token: 'abc123' });
+
+      expect(mockAxiosHead).not.toHaveBeenCalled();
+      expect(mocks.getMockRequest().mock.calls[0][1]).toMatchObject({ form_token: 'abc123' });
+    });
+
+    it('should reject a resolved token with illegal characters', async () => {
+      await expectRejected('https://forms.monday.com/forms/abc%20123');
+      await expectRejected('https://forms.monday.com/forms/abc.123');
+    });
+
+    it('should reject a short-link Location token with illegal characters', async () => {
+      mockAxiosHead.mockResolvedValue({ headers: { location: 'https://forms.monday.com/forms/abc%3Bdrop' } });
+
+      const result = await callToolByNameRawAsync('create_form_submission', {
+        ...BASE_ARGS,
+        form_token: 'https://wkf.ms/4tqP28t',
+      });
+
+      expect(result.content[0].text).toContain('Could not resolve a WorkForm token');
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Success cases', () => {
     it('should return the submission ID on success', async () => {
       mocks.setResponse({ create_form_submission: { id: 'sub_42' } });
@@ -112,19 +219,26 @@ describe('CreateSubmissionTool', () => {
       expect(parsed.message).toBe('WorkForm submitted successfully');
       expect(parsed.submission_id).toBe('sub_42');
     });
+  });
 
-    it('should pass optional password to the API', async () => {
-      mocks.setResponse({ create_form_submission: { id: 'sub_1' } });
+  describe('password handling', () => {
+    it('should not expose a password property in the JSON schema', () => {
+      const jsonSchema = zodToJsonSchema(z.object(createSubmissionToolSchema)) as any;
+      expect(jsonSchema.properties).not.toHaveProperty('password');
+    });
 
-      const args: inputType = {
+    it('should not send a password to the API and should not mention asking for one', async () => {
+      mocks.setResponse({ create_form_submission: null });
+
+      const result = await callToolByNameRawAsync('create_form_submission', {
         ...BASE_ARGS,
         password: 'secret',
-      };
-
-      await callToolByNameRawAsync('create_form_submission', args);
+      } as any);
 
       const mockCall = mocks.getMockRequest().mock.calls[0];
-      expect(mockCall[1]).toMatchObject({ password: 'secret' });
+      expect(mockCall[1]).not.toHaveProperty('password');
+      expect(mockCall[0]).not.toContain('password');
+      expect(result.content[0].text).toContain('Password-protected forms cannot be submitted through this tool');
     });
   });
 
