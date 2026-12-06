@@ -54,7 +54,7 @@ describe('SubmitBugOrFeatureRequestTool', () => {
       description: 'Really helpful for automation.',
     });
   });
-  it('tells the model not to report a tool as missing only because it is absent from its tool list', () => {
+  it('tells the model not to report a write tool as missing only because it is absent from its tool list', () => {
     const tool = new SubmitBugOrFeatureRequestTool(mocks.mockApiClient);
     const description = tool.getDescription();
 
