@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.80.4
+
+### `submit_bug_or_feature_request` no longer reports tools that are only absent from the tool list
+
+- The description now tells the model not to report a tool as missing or unavailable only because it is absent from its current tool list. A host can withhold tools from a turn on purpose, for example write tools in a read-only or parallel pass.
+- A write problem is reported only when a write call returned an error, or the user says an expected change did not happen. The tool's schema and behavior are unchanged.
+
 ## 5.80.3
 
 ### WorkForms tool parameters are now documented, and `redirectUrl` is restricted to https
