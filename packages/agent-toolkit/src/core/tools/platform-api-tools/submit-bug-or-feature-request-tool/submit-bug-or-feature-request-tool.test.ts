@@ -60,5 +60,8 @@ describe('SubmitBugOrFeatureRequestTool', () => {
 
     expect(description).toContain('only because it is absent from your current tool list');
     expect(description).toContain('Report a write problem only when a write call you made returned an error');
+    expect(description).toContain(
+      'If it is absent now, it was withheld, so do not file a bug or feature request for it.',
+    );
   });
 });
