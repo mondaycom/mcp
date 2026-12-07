@@ -58,7 +58,9 @@ describe('SubmitBugOrFeatureRequestTool', () => {
     const tool = new SubmitBugOrFeatureRequestTool(mocks.mockApiClient);
     const description = tool.getDescription();
 
-    expect(description).toContain('When you report a problem with a tool, say in the description which case it is');
+    expect(description).toContain(
+      'When you report a problem with a tool, set tool_name to it and say in the description which case it is',
+    );
     expect(description).toContain('a call you made to it returned an error');
     expect(description).toContain('it returned a result that was wrong or unexpected');
     expect(description).toContain('it was missing or unavailable in your tool list and you made no call');

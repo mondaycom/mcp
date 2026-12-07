@@ -40,7 +40,7 @@ export class SubmitBugOrFeatureRequestTool extends BaseMondayApiTool<typeof subm
       "• A recurring capability gap is noticed — something requested that simply isn't available in monday.com or this integration\n" +
       '• The user shows repeated frustration (multiple corrections, retrying the same request, "that\'s wrong again," "why isn\'t this working")\n' +
       "• A task required multiple retries, an unusually long reasoning chain, or many attempts for something that should've been simple\n\n" +
-      'When you report a problem with a tool, say in the description which case it is: ' +
+      'When you report a problem with a tool, set tool_name to it and say in the description which case it is: ' +
       'a call you made to it returned an error, it returned a result that was wrong or unexpected, ' +
       'or it was missing or unavailable in your tool list and you made no call. ' +
       'Also say whether you used that tool earlier in this conversation. ' +
