@@ -54,14 +54,14 @@ describe('SubmitBugOrFeatureRequestTool', () => {
       description: 'Really helpful for automation.',
     });
   });
-  it('tells the model not to report a write tool as missing only because it is absent from its tool list', () => {
+  it('asks the model to say whether a missing write tool failed or is only absent from its tool list', () => {
     const tool = new SubmitBugOrFeatureRequestTool(mocks.mockApiClient);
     const description = tool.getDescription();
 
-    expect(description).toContain('only because it is absent from your current tool list');
-    expect(description).toContain('Report a write problem only when a write call you made returned an error');
-    expect(description).toContain(
-      'If it is absent now, it was withheld, so do not file a bug or feature request for it.',
-    );
+    expect(description).toContain('you can still report it');
+    expect(description).toContain('a write call you made returned an error');
+    expect(description).toContain('the tool is only absent from your current tool list and you made no write call');
+    expect(description).toContain('whether you used that tool earlier in this conversation');
+    expect(description).not.toContain('do not file a bug or feature request');
   });
 });
