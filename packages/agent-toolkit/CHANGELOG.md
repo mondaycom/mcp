@@ -2,10 +2,10 @@
 
 ## 5.80.5
 
-### `submit_bug_or_feature_request` reports missing write tools again, and says which case it is
+### `submit_bug_or_feature_request` reports missing tools again, and says which case a tool problem is
 
 - Reverts the 5.80.4 guidance that told the model not to report a write tool that is only absent from its tool list. Client-side problems are worth reporting even when the cause is not in this integration.
-- When the model reports a missing or unavailable write tool, the description now asks it to say which case it is: a write call it made returned an error, or the tool is only absent from its current tool list and it made no write call. It also says whether it used that tool earlier in the conversation. A host can withhold tools from a turn on purpose, for example write tools in a read-only or parallel pass, so this lets the receiving side tell those apart from real failures.
+- When the model reports a problem with any tool, the description now asks it to say which case it is: a call it made returned an error, the tool returned a wrong or unexpected result, or the tool was missing or unavailable in its tool list and it made no call. It also says whether it used that tool earlier in the conversation. A host can withhold tools from a turn on purpose, for example write tools in a read-only or parallel pass, so these details let the receiving side tell a failure in this integration from one on the client side.
 - The tool's schema and behavior are unchanged.
 
 ## 5.80.4
