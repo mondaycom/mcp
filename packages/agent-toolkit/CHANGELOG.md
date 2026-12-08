@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.80.5
+
+### `create_form_submission` no longer sends requests to arbitrary hosts, and passwords are removed from the chat tools
+
+- **BREAKING:** `password` (`create_form_submission`) and `setFormPassword` / `formPassword` (`update_form`) are removed. Passwords must not be typed into an AI chat. Password-protected forms cannot be submitted through `create_form_submission`; the user should open the form link. A password is set in the WorkForms UI. Turning the password off (`features.password.enabled: false` through `updateFeatures`) still works.
+- `form_token` was treated as a short link whenever it contained the text `wkf.ms`, and the whole value was then requested with a HEAD call, so inputs such as `https://evil.com/wkf.ms` or `http://169.254.169.254/?wkf.ms` made the server request an attacker-chosen address (SSRF). The input is now parsed with `new URL()`, and a request is made only for `https://wkf.ms/...` with exactly that hostname (case-insensitive), no username or password and no explicit port. The request keeps `maxRedirects: 0` and now has a 5000 ms timeout. The `Location` header is only parsed, never requested.
+- Now rejected with "Could not resolve a WorkForm token", with no request and no API call: look-alike hosts (`wkf.ms.evil.com`, `https://wkf.ms@evil.com/x`), `http://wkf.ms/...`, `wkf.ms` URLs with a port or credentials, non-http(s) schemes, strings that are neither a URL nor a valid token, and any resolved token that does not match `^[A-Za-z0-9_-]+$`.
+- Still work: a bare token and `https://wkf.ms/...` short links (a relative `Location` such as `/forms/abc123` is resolved against the short link and only parsed). A full URL on any host still yields a token with no request, but the token is now read only when the path starts with `/forms/`. Tokens containing characters outside `[A-Za-z0-9_-]` (for example percent-encoded ones) are no longer accepted.
+
 ## 5.80.4
 
 ### `submit_bug_or_feature_request` no longer reports write tools that are only absent from the tool list

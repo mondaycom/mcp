@@ -1,6 +1,6 @@
 {
   "name": "@mondaydotcomorg/agent-toolkit",
-  "version": "5.80.4",
+  "version": "5.80.5",
   "description": "monday.com agent toolkit",
   "exports": {
     "./mcp": {
