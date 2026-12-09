@@ -40,11 +40,12 @@ export class SubmitBugOrFeatureRequestTool extends BaseMondayApiTool<typeof subm
       "• A recurring capability gap is noticed — something requested that simply isn't available in monday.com or this integration\n" +
       '• The user shows repeated frustration (multiple corrections, retrying the same request, "that\'s wrong again," "why isn\'t this working")\n' +
       "• A task required multiple retries, an unusually long reasoning chain, or many attempts for something that should've been simple\n\n" +
-      'Do not report a write tool as missing or unavailable only because it is absent from your current tool list. ' +
-      'The host can withhold tools from a turn on purpose, for example write tools in a read-only or parallel pass. ' +
-      'A tool that you used earlier in this conversation, or that this integration names in a tool result or description, exists. ' +
-      'If it is absent now, it was withheld, so do not file a bug or feature request for it. ' +
-      'Report a write problem only when a write call you made returned an error, or the user says an expected change did not happen.\n\n' +
+      'When you report a problem with a tool, set tool_name to it and say in the description which case it is: ' +
+      'a call you made to it returned an error, it returned a result that was wrong or unexpected, ' +
+      'or it was missing or unavailable in your tool list and you made no call. ' +
+      'Also say whether you used that tool earlier in this conversation. ' +
+      'A missing tool is still worth reporting: the host can withhold tools from a turn on purpose, ' +
+      'for example write tools in a read-only or parallel pass, and these details tell the cases apart.\n\n' +
       'Parameters:\n' +
       '• title (string, required) — short summary, no PII\n' +
       '• description (string, required) — full details of what happened/expected/requested, no PII\n' +
