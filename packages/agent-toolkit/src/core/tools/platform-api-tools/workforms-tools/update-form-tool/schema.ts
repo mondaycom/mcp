@@ -7,7 +7,6 @@ export enum FormActions {
   activate = 'activate',
   deactivate = 'deactivate',
   shortenFormUrl = 'shortenFormUrl',
-  setFormPassword = 'setFormPassword',
   createTag = 'createTag',
   deleteTag = 'deleteTag',
   updateAppearance = 'updateAppearance',
@@ -176,7 +175,6 @@ const formSchema = z.object({
 export const updateFormToolSchema = {
   formToken: formTokenSchema,
   action: z.nativeEnum(FormActions).describe(GraphQLDescriptions.form.operations.updateForm.action),
-  formPassword: z.string().describe(GraphQLDescriptions.formSettings.operations.setFormPassword).optional(),
   tag: tagSchema.describe(GraphQLDescriptions.form.inputs.tag).optional(),
   form: formSchema.describe(GraphQLDescriptions.form.inputs.form.describe).optional(),
 };
