@@ -53,8 +53,8 @@ describe('Create Items Tool Behaviour', () => {
     duplicate_item: { id, name, url: `https://monday.com/boards/456/pulses/${id}` },
   });
 
-  const changeColumnValuesResponse = (id: string) => ({
-    change_multiple_column_values: { id },
+  const changeColumnValuesResponse = (id: string, name = 'Renamed') => ({
+    change_multiple_column_values: { id, name, url: `https://monday.com/boards/456/pulses/${id}` },
   });
 
   const columnValueError = (message: string, errorData: Record<string, unknown>) =>
@@ -745,12 +745,43 @@ describe('Create Items Tool Behaviour', () => {
       expect(dupCalls.map((c: any[]) => c[1].itemId).sort()).toEqual(['42', '43']);
     });
 
+    it('passes groupId and itemName to duplicate_item', async () => {
+      mocks.setResponse(duplicateResponse('101', 'Copy'));
+      const tool = new CreateItemsTool(mocks.mockApiClient, { boardId: 456 });
+
+      const result = await tool.execute({
+        items: [{ name: 'Copy', groupId: 'group_mm8a9g0r', duplicateFromItemId: 42, columnValues: '{}' }],
+      });
+
+      expect(mocks.getMockRequest()).toHaveBeenCalledWith(
+        expect.stringContaining('duplicate_item'),
+        expect.objectContaining({ itemId: '42', itemName: 'Copy', groupId: 'group_mm8a9g0r' }),
+        { versionOverride: '2027-04' },
+      );
+      expect((result.content as { results: Array<Record<string, unknown>> }).results[0]).toMatchObject({
+        item_id: '101',
+        item_name: 'Copy',
+      });
+      expect(result.isError).toBeUndefined();
+    });
+
+    it('returns the name duplicate_item created', async () => {
+      mocks.setResponse(duplicateResponse('101', 'dummy show test'));
+      const tool = new CreateItemsTool(mocks.mockApiClient, { boardId: 456 });
+
+      const result = await tool.execute({
+        items: [{ name: 'dummy show test', duplicateFromItemId: 13387280478, columnValues: '{}' }],
+      });
+
+      expect((result.content as { results: Array<Record<string, unknown>> }).results[0]).toMatchObject({
+        item_id: '101',
+        item_name: 'dummy show test',
+      });
+      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
+    });
+
     it('mixes fresh creates and duplicates in one batch', async () => {
-      mocks.setResponses([
-        itemResponse('1', 'Fresh'),
-        duplicateResponse('101', 'Cloned'),
-        changeColumnValuesResponse('101'),
-      ]);
+      mocks.setResponses([itemResponse('1', 'Fresh'), duplicateResponse('101', 'Cloned')]);
       const tool = new CreateItemsTool(mocks.mockApiClient, { boardId: 456 });
 
       await tool.execute({

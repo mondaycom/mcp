@@ -11,8 +11,6 @@ import {
   FormAppearanceInput,
   FormFeaturesInput,
   QuestionOrderInput,
-  SetFormPasswordMutation,
-  SetFormPasswordMutationVariables,
   ShortenFormUrlMutation,
   ShortenFormUrlMutationVariables,
   UpdateFormAccessibilityMutation,
@@ -31,7 +29,6 @@ import {
   createFormTag,
   deactivateForm,
   deleteFormTag,
-  setFormPassword,
   shortenFormUrl,
   updateFormAccessibility,
   updateFormAppearance,
@@ -41,35 +38,10 @@ import {
 } from '../workforms.graphql';
 import { ToolInputType, ToolOutputType } from '../../../../tool';
 import { ApiClient } from '@mondaydotcomorg/api';
-import { updateFormToolSchema } from '../update-form-tool/schema';
+import { isHttpsUrl, updateFormToolSchema } from '../update-form-tool/schema';
 
 export class UpdateFormToolHelpers {
   constructor(private readonly getMondayApi: () => ApiClient) {}
-
-  async setFormPassword(input: ToolInputType<typeof updateFormToolSchema>): Promise<ToolOutputType<never>> {
-    if (!input.formPassword) {
-      return {
-        content: 'formPassword is required for the action "setFormPassword" in the update form tool.',
-      };
-    }
-
-    const variables: SetFormPasswordMutationVariables = {
-      formToken: input.formToken,
-      input: {
-        password: input.formPassword,
-      },
-    };
-
-    await this.getMondayApi().request<SetFormPasswordMutation>(setFormPassword, variables);
-
-    return {
-      content: {
-        message: 'Form password successfully set',
-        form_token: input.formToken,
-        action_name: 'setFormPassword',
-      },
-    };
-  }
 
   async shortenFormUrl(input: ToolInputType<typeof updateFormToolSchema>): Promise<ToolOutputType<never>> {
     const variables: ShortenFormUrlMutationVariables = {
@@ -220,6 +192,13 @@ export class UpdateFormToolHelpers {
     if (!input.form?.features) {
       return {
         content: 'Features is required for the action "updateFeatures" in the update form tool.',
+      };
+    }
+
+    const redirectUrl = input.form.features.afterSubmissionView?.redirectAfterSubmission?.redirectUrl;
+    if (redirectUrl !== undefined && redirectUrl !== null && !isHttpsUrl(redirectUrl)) {
+      return {
+        content: 'redirectUrl must be an absolute URL that starts with https://. Other schemes are not allowed.',
       };
     }
 

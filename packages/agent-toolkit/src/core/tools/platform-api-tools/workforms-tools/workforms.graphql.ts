@@ -312,14 +312,6 @@ export const updateFormSettings = gql`
   ${FormAccessibilityFragment}
 `;
 
-export const setFormPassword = gql`
-  mutation setFormPassword($formToken: String!, $input: SetFormPasswordInput!) {
-    set_form_password(formToken: $formToken, input: $input) {
-      id
-    }
-  }
-`;
-
 export const shortenFormUrl = gql`
   mutation shortenFormUrl($formToken: String!) {
     shorten_form_url(formToken: $formToken) {

@@ -36,7 +36,7 @@ const buildCreateItemsToolSchema = (maxItems: number) => ({
           .string()
           .optional()
           .describe(
-            'The id of the group to add this item to. Ignored when parentItemId is set (subitems inherit their parent group). If neither is set, the board default group is used.',
+            'The id of the group to add this item to. Ignored when parentItemId is set (subitems inherit their parent group). Not supported when duplicateFromItemId is a subitem. If neither is set, the board default group is used.',
           ),
         parentItemId: z
           .number()

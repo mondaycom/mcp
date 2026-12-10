@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.79.0
+## 5.81.0
 
 ### `create_items` uses the batch create endpoint when compatible
 
@@ -14,6 +14,140 @@
 - Failed batch items report the endpoint's reason as their `code` (for example `WAL_THROTTLED`, whose message tells the agent to retry shortly) or `BATCH_ITEM_FAILED` when the reason is free text.
 - A malformed batch response never fails the call or retries items that may already exist: a non-object body is reported as `BATCH_OUTCOME_UNKNOWN`, and an item with no usable result as `MISSING_BATCH_RESULT`, both telling the agent to check the board before retrying. `batch_outcome` in session metadata records how the batch request ended.
 - The input and output shapes are unchanged. With the flag enabled, the maximum items per call increases from 20 to 100; without it, the limit stays at 20.
+
+## 5.80.5
+
+### `create_form_submission` no longer sends requests to arbitrary hosts, and passwords are removed from the chat tools
+
+- **BREAKING:** `password` (`create_form_submission`) and `setFormPassword` / `formPassword` (`update_form`) are removed. Passwords must not be typed into an AI chat. Password-protected forms cannot be submitted through `create_form_submission`; the user should open the form link. A password is set in the WorkForms UI. Turning the password off (`features.password.enabled: false` through `updateFeatures`) still works.
+- `form_token` was treated as a short link whenever it contained the text `wkf.ms`, and the whole value was then requested with a HEAD call, so inputs such as `https://evil.com/wkf.ms` or `http://169.254.169.254/?wkf.ms` made the server request an attacker-chosen address (SSRF). The input is now parsed with `new URL()`, and a request is made only for `https://wkf.ms/...` with exactly that hostname (case-insensitive), no username or password and no explicit port. The request keeps `maxRedirects: 0` and now has a 5000 ms timeout. The `Location` header is only parsed, never requested.
+- Now rejected with "Could not resolve a WorkForm token", with no request and no API call: look-alike hosts (`wkf.ms.evil.com`, `https://wkf.ms@evil.com/x`), `http://wkf.ms/...`, `wkf.ms` URLs with a port or credentials, non-http(s) schemes, strings that are neither a URL nor a valid token, and any resolved token that does not match `^[A-Za-z0-9_-]+$`.
+- Still work: a bare token and `https://wkf.ms/...` short links (a relative `Location` such as `/forms/abc123` is resolved against the short link and only parsed). A full URL on any host still yields a token with no request, but the token is now read only when the path starts with `/forms/`. Tokens containing characters outside `[A-Za-z0-9_-]` (for example percent-encoded ones) are no longer accepted.
+
+## 5.80.4
+
+### `submit_bug_or_feature_request` no longer reports write tools that are only absent from the tool list
+
+- The description now tells the model not to report a write tool as missing or unavailable only because it is absent from its current tool list. A host can withhold tools from a turn on purpose, for example write tools in a read-only or parallel pass.
+- A tool the model used earlier in the conversation, or that a tool result or description names, exists. If it is absent now, it was withheld, so the model does not file a bug or feature request for it. A capability nothing names is still reported as a gap.
+- A write problem is reported only when a write call returned an error, or the user says an expected change did not happen. The tool's schema and behavior are unchanged.
+
+## 5.80.3
+
+### WorkForms tool parameters are now documented, and `redirectUrl` is restricted to https
+
+- `get_form`, `form_questions_editor` and `update_form`: `formToken` now has a description (the bare WorkForm token returned by `create_form` or `get_form`) and must match `^[A-Za-z0-9_-]+$`. URLs and empty strings are rejected.
+- `create_form`: `destination_workspace_id`, `destination_folder_id`, `destination_folder_name`, `board_kind`, `board_owner_ids` and `board_owner_team_ids` now have descriptions.
+- `update_form`: `features.afterSubmissionView.redirectAfterSubmission.redirectUrl` must now match `^https://\S+$`, and the `updateFeatures` handler rejects any non-https scheme too. `http:`, `javascript:` and `data:` values are rejected. Behavior change: a form whose saved redirect is `http://`, or a call that sends `redirectUrl: ''` while disabling the redirect, is now rejected; omit `redirectUrl` instead.
+
+## 5.80.2
+
+### `update_form` is marked destructive
+
+- `update_form` now sets `destructiveHint: true`. Its `deactivate` action takes a live form offline and `deleteTag` removes a tag, so clients should ask the user before calling it. The tool's behavior and schema are unchanged.
+
+## 5.80.1
+
+### `get_user_context` no longer fails on unresolved relevant people or docs
+
+- When an `intelligence` entry (`relevant_boards`, `relevant_docs` or `relevant_people`) points at an item the API can't resolve (deleted or moved), the API returns the data with `NOT_FOUND` errors under `intelligence`. The tool used to fail as a whole. It now keeps that partial data and leaves those entries out, so the user, account, favorites and `notetaker` blocks still come back. Each time this happens it logs a warning through the toolkit logger, with the error count and the distinct paths.
+- Any other error still fails the tool as before: an error without the `NOT_FOUND` code (for example a timeout or permission error, even under `intelligence`), an error outside `intelligence`, or a response with no `me`.
+
+## 5.80.0
+
+### `get_user_context` includes the user's Notetaker setup
+
+- Adds an optional `notetaker` block: `status`, `has_access`, `reason` (why the user has no access), `calendar_connected`, `setup_url` (link to set up Notetaker when no calendar is connected) and `auto_join` (with admin locks), from `notetaker { settings }` at API version `2027-01`.
+- Fetched in a separate call with a 1.5s timeout, in parallel with favorites. On a timeout, an error, or `null` (feature off for the account), the block is left out and the rest of the context is unchanged.
+- The block includes `instructions`: what the agent should do next for the user's current status (for example, connecting a calendar with `show_connect_integration`, or asking which meetings to auto-join). The Notetaker service writes it, so the wording changes without a toolkit release. It is `null` when nothing needs doing. The tool description only points agents to it.
+- This takes effect once `notetaker.settings` is deployed (DaPulse/monday-meetings#740).
+
+## 5.79.1
+
+### Name filter guidelines document `any_of`, `not_any_of` and `starts_with`
+
+- `get_column_type_info` guidelines for the `name` column listed only `contains_text` and `not_contains_text`. They now also list `any_of` and `not_any_of`, which match an array of whole item names ignoring case, and `starts_with`.
+- Several exact names fit in one `any_of` rule. A part of a name matches nothing with `any_of`, so it stays a `contains_text` value.
+
+## 5.79.0
+
+### `fetch_file_content` reads one file per call
+
+- When a files column holds several files, `file_name` now picks the file to read (exact name, case-insensitive). A call without `file_name`, or with a name that matches no file, downloads nothing and returns `message` plus `files` with each file's `file_name` and `file_extension`. A column with one file works as before, and `file_name` is still used there only to determine the file type.
+- Before, every call downloaded and extracted every file in the column at once, and paging with `offset` repeated that for the whole column on each page. On a column with dozens of .xlsx files, one call used 25-60 seconds of CPU and over 2 GB of memory.
+- `.xlsx` files are always read with the streaming reader. The `mcp-fetch-file-content-xlsx-streaming` flag and the full-workbook loader are removed.
+
+## 5.78.14
+
+### `create_doc` / `update_doc` schema and description fixes (Docs MCP review findings)
+
+- `create_doc`: `docOwnerIds` is limited to 50 ids. Its description no longer says it bypasses permission checks or mentions `add_subscribers_to_object`, and it states that owners apply to workspace docs only and are ignored for `location="item"`. The item-docs line in the tool description no longer lists `docOwnerIds`.
+- `update_doc`: image `public_url` and video `raw_url` must be `https://` URLs; `http`, `file` and `ftp` are rejected at validation. The `column_id` description points to `get_board_info` instead of the hidden `get_board_schema`.
+
+## 5.78.13
+
+### `read_docs` returns comments for docs attached to an item
+
+- `GetDocComments` no longer passes `limit: 1` to `boards()`. With that limit, the boards resolver skipped the hidden boards behind item-attached docs, so `read_docs` returned `comments: []` for them. The query still filters by a single board id.
+
+## 5.78.12
+
+### `get_automation_runs` sends `automation_ids` / `workflow_entity_ids` as IDs
+
+- The `automationIds` and `workflowEntityIds` filters are now sent as `automation_ids` and `workflow_entity_ids`, as arrays of strings. The camelCase API fields are `[Int]` and reject ids above 2^31-1 (signed 32-bit), and most workflow and automation ids are larger.
+- The tool input schema is unchanged.
+
+## 5.78.11
+
+### `get_automation_statistics` sends `board_id` as an ID on API version `2027-04`
+
+- The request is pinned to API version `2027-04`, where `board_id` is an `ID`. The toolkit default stays `2027-01`, and that version still types `board_id` as `Int`, which rejects board ids above 2^31.
+- `board_id` is sent as a validated digit string. Blank values, `0`, and values above `Number.MAX_SAFE_INTEGER` are rejected before the API call.
+
+## 5.78.10
+
+### `get_board_info` input schema no longer depends on the `mcp-get-board-info-v2` flag
+
+- The `filters.views.names` description differed with the flag on and off. A host that caches its tool list could serve both versions within one agent run, which changed the tool schema mid-run and caused prompt-cache misses.
+- The description is now the same in both flows. The tool's behavior is unchanged.
+
+## 5.78.9
+
+### FORM views: `formToken` is returned, and `update_view` points FORM settings to the form tools
+
+- `create_view` and `get_board_info` (both the default and the `mcp-get-board-info-v2` flows) select `view_specific_data_str` and return `formToken` on each FORM view, so `get_form`, `update_form` and `form_questions_editor` can be called on a form that was created or found as a board view. The raw `view_specific_data_str` is not returned.
+- The monday API accepts no `settings` for FORM, DASHBOARD or APP views on `update_view` (the update schema for those types is an empty object with `additionalProperties: false`). The `settings` description no longer points to `get_view_schema_by_type`, which is not a tool, and says only TABLE views accept settings.
+- When `update_view` fails for a FORM view called with `settings`, the error keeps the API message and adds which tool to use instead: `update_form` for the title, description, name question and question order, and `form_questions_editor` for the questions. Successful calls are unchanged and no API call is added.
+
+## 5.78.8
+
+### `get_board_info` v2 flow behind the `mcp-get-board-info-v2` feature flag
+
+- With the flag on, `get_board_info` makes a single board request (API `2027-04`) and reads subitem columns from `subitem_columns`, instead of a second request to the subitems board.
+- View-name filters are resolved from one full views fetch, instead of an id/name index query followed by a filtered fetch.
+- The tool input and output are unchanged. The flag is off by default, including for hosts that pass no `flagChecker`, so the existing flow is used until it is turned on.
+
+## 5.78.7
+
+### `get_board_activity` sends the `activity_logs` query in its 2026-10 shape
+
+- The request uses the page-based `activity_logs` query (ISO8601DateTime `from`/`to`, `page`, flat list of logs) and is pinned to API version `2026-10`, so it keeps working however the 2027-01 `activity_logs` field changes.
+- The tool input and output are unchanged. The toolkit's default API version stays `2027-01`.
+
+## 5.78.6
+
+### `create_doc` recovers an existing item doc on `CellLimitExceededException`
+
+- The occupied-cell recovery now matches the code the API sends, `CellLimitExceededException`, as well as `CellLimitExceeded`.
+- The returned document is unchanged. The result says the requested `doc_name` and markdown were not applied, and that `add_content_to_doc` with the returned `doc_id` adds the markdown (`update_doc` sets the name).
+
+## 5.78.5
+
+### `create_item` and `create_items` duplicates set the name and group in one call
+
+- A duplicate sends `item_name` and `group_id` to `duplicate_item` on API version 2027-04. The copy is created with that name and in that group, instead of being renamed or moved afterwards.
+- If that call returns the requested name plus " (copy)", a follow-up rename restores the requested name. Column values are included in that follow-up when present.
+- When the returned name already matches, column values are applied only if they contain values other than the name.
 
 ## 5.78.4
 

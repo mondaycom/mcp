@@ -1,6 +1,8 @@
 import { MondayAgentToolkit } from 'src/mcp/toolkit';
 import { callToolByNameRawAsync, createMockApiClient, parseToolResult } from '../../test-utils/mock-api-client';
 import { updateFormToolSchema, FormActions } from './schema';
+import { UpdateFormTool } from './index';
+import { UpdateFormToolHelpers } from '../utils/update-form-tool-helpers';
 import { z, ZodTypeAny } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { BackgroundType, Direction, LayoutType, Alignment, LogoPosition, LogoSize, FontSize } from '../workforms.types';
@@ -19,6 +21,24 @@ describe('UpdateFormTool', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  describe('Password removal', () => {
+    it('should not expose formPassword or setFormPassword in the JSON schema', () => {
+      const jsonSchema = zodToJsonSchema(z.object(updateFormToolSchema)) as any;
+      expect(jsonSchema.properties).not.toHaveProperty('formPassword');
+      expect(jsonSchema.properties.action.enum).not.toContain('setFormPassword');
+    });
+
+    it('should reject the removed setFormPassword action', async () => {
+      const result = await callToolByNameRawAsync('update_form', {
+        action: 'setFormPassword',
+        formToken: 'token_123',
+        formPassword: 'x',
+      });
+      expect(result.content[0].text).toContain('Invalid arguments');
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+    });
   });
 
   describe('Activate Action', () => {
@@ -158,104 +178,6 @@ describe('UpdateFormTool', () => {
         const args: inputType = {
           action: FormActions.shortenFormUrl,
           formToken: 'token_123',
-        };
-
-        const result = await callToolByNameRawAsync('update_form', args);
-
-        expect(result.content[0].text).toContain('Failed to execute tool update_form');
-        expect(result.content[0].text).toContain(errorMessage);
-      });
-    });
-  });
-
-  describe('Set Form Password Action', () => {
-    describe('Success Cases', () => {
-      it('should set form password successfully', async () => {
-        const setFormPasswordResponse = {
-          set_form_password: {
-            password: {
-              enabled: true,
-            },
-          },
-        };
-
-        mocks.setResponse(setFormPasswordResponse);
-
-        const args: inputType = {
-          action: FormActions.setFormPassword,
-          formToken: 'token_123',
-          formPassword: 'securePassword123',
-        };
-
-        const result = await callToolByNameRawAsync('update_form', args);
-
-        const parsed = parseToolResult(result);
-        expect(parsed.message).toContain('Form password successfully set');
-        expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
-
-        const mockCall = mocks.getMockRequest().mock.calls[0];
-        expect(mockCall[0]).toContain('mutation setFormPassword');
-        expect(mockCall[1]).toEqual({
-          formToken: 'token_123',
-          input: {
-            password: 'securePassword123',
-          },
-        });
-      });
-
-      it('should update form password with a different password', async () => {
-        const setFormPasswordResponse = {
-          set_form_password: {
-            password: {
-              enabled: true,
-            },
-          },
-        };
-
-        mocks.setResponse(setFormPasswordResponse);
-
-        const args: inputType = {
-          action: FormActions.setFormPassword,
-          formToken: 'token_456',
-          formPassword: 'newPassword456',
-        };
-
-        const result = await callToolByNameRawAsync('update_form', args);
-
-        const parsed = parseToolResult(result);
-        expect(parsed.message).toContain('Form password successfully set');
-
-        const mockCall = mocks.getMockRequest().mock.calls[0];
-        expect(mockCall[1].input.password).toBe('newPassword456');
-      });
-    });
-
-    describe('Validation Errors', () => {
-      it('should return error when formPassword is missing', async () => {
-        const args: inputType = {
-          action: FormActions.setFormPassword,
-          formToken: 'token_123',
-          // formPassword is missing
-        };
-
-        const result = await callToolByNameRawAsync('update_form', args);
-
-        expect(result.content[0].text).toBe(
-          'formPassword is required for the action "setFormPassword" in the update form tool.',
-        );
-        expect(mocks.getMockRequest()).not.toHaveBeenCalled();
-      });
-    });
-
-    describe('GraphQL Errors', () => {
-      it('should handle GraphQL request exception', async () => {
-        const errorMessage = 'Password does not meet complexity requirements';
-        mocks.setError(errorMessage);
-
-        const args: inputType = {
-          action: FormActions.setFormPassword,
-          formToken: 'token_123',
-          formPassword: 'weak',
         };
 
         const result = await callToolByNameRawAsync('update_form', args);
@@ -820,6 +742,44 @@ describe('UpdateFormTool', () => {
   });
 
   describe('Update Features Action', () => {
+    describe('redirectUrl validation', () => {
+      const featuresWithRedirect = (redirectUrl: string): inputType => ({
+        action: FormActions.updateFeatures,
+        formToken: 'token123',
+        form: { features: { afterSubmissionView: { redirectAfterSubmission: { enabled: true, redirectUrl } } } },
+      });
+
+      it('accepts an https redirectUrl in the schema and handler', async () => {
+        const redirectUrl = 'https://example.com/thanks';
+        expect(z.object(updateFormToolSchema).safeParse(featuresWithRedirect(redirectUrl)).success).toBe(true);
+
+        mocks.setResponse({ update_form_settings: { features: {} } });
+        const result = await callToolByNameRawAsync('update_form', featuresWithRedirect(redirectUrl));
+
+        expect(result.structuredContent.message).toContain('Features successfully updated');
+        expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
+      });
+
+      it.each(['http://example.com/thanks', 'javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
+        'rejects %s in the schema',
+        (redirectUrl) => {
+          expect(z.object(updateFormToolSchema).safeParse(featuresWithRedirect(redirectUrl)).success).toBe(false);
+        },
+      );
+
+      it.each(['http://example.com/thanks', 'javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
+        'rejects %s in the handler even when schema validation is bypassed',
+        async (redirectUrl) => {
+          const helpers = new UpdateFormToolHelpers(() => mocks.mockApiClient);
+
+          const result = await helpers.updateFeatures(featuresWithRedirect(redirectUrl) as any);
+
+          expect(JSON.stringify(result)).toContain('https://');
+          expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     describe('Success Cases', () => {
       it('should update features with afterSubmissionView', async () => {
         const updateFeaturesResponse = {
@@ -1618,7 +1578,7 @@ describe('UpdateFormTool', () => {
   });
 
   describe('Edge Cases', () => {
-    it('should handle empty string formToken', async () => {
+    it('should reject empty string formToken', async () => {
       mocks.setError('Invalid form token');
 
       const args: inputType = {
@@ -1628,24 +1588,8 @@ describe('UpdateFormTool', () => {
 
       const result = await callToolByNameRawAsync('update_form', args);
 
-      // Empty string passes schema validation (it's a string), but fails at API level
-      expect(result.content[0].text).toContain('Failed to execute tool update_form');
-      expect(mocks.getMockRequest()).toHaveBeenCalled();
-    });
-
-    it('should handle empty string formPassword', async () => {
-      const args: inputType = {
-        action: FormActions.setFormPassword,
-        formToken: 'token_123',
-        formPassword: '',
-      };
-
-      const result = await callToolByNameRawAsync('update_form', args);
-
-      // Empty string is falsy in JavaScript, so validation should fail
-      expect(result.content[0].text).toBe(
-        'formPassword is required for the action "setFormPassword" in the update form tool.',
-      );
+      // Empty string fails the formToken pattern, so the API is never called
+      expect(result.content[0].text).toContain('Invalid arguments');
       expect(mocks.getMockRequest()).not.toHaveBeenCalled();
     });
 
@@ -1704,6 +1648,16 @@ describe('UpdateFormTool', () => {
 
       expect(parseToolResult(result).message).toContain('Appearance successfully updated');
       expect(mocks.getMockRequest()).toHaveBeenCalled();
+    });
+  });
+
+  describe('Annotations', () => {
+    it('is marked destructive because deactivate and deleteTag remove data', () => {
+      const tool = new UpdateFormTool(mocks.mockApiClient);
+
+      expect(tool.annotations.readOnlyHint).toBe(false);
+      expect(tool.annotations.destructiveHint).toBe(true);
+      expect(tool.annotations.idempotentHint).toBe(true);
     });
   });
 });
