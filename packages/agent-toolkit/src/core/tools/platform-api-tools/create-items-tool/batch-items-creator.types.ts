@@ -11,11 +11,16 @@ export type BatchCandidateItem = {
   createLabelsIfMissing?: boolean;
 };
 
-export type BatchCreateItem = { name: string; columnValues: Record<string, unknown> };
+export type BatchCreateItem = {
+  name: string;
+  columnValues: Record<string, unknown>;
+  groupId?: string;
+  parentPulseId?: number;
+  createLabelsIfMissing?: boolean;
+};
 
 export type BatchCreateRequest = {
   boardId: number;
-  groupId: string;
   items: BatchCreateItem[];
 };
 

@@ -3,7 +3,6 @@ import { MondayApiToolContext } from '../base-monday-api-tool';
 import { resolveMondayFetch } from '../ai-agent.utils';
 import { unwrapDoubleEncodedColumnValues } from '../column-values.utils';
 import { fetchAccountSlug } from '../utils/account-slug.utils';
-import { adaptItemsForBatch, isRecord } from './batch-workarounds';
 import {
   BatchCandidateItem,
   BatchCreateItem,
@@ -23,7 +22,7 @@ import {
   MISSING_BATCH_RESULT_MESSAGE,
 } from './constants';
 
-type BatchCompatibility = { groupId: string; items: BatchCreateItem[] } | { fallbackReason: string };
+type BatchCompatibility = { items: BatchCreateItem[] } | { fallbackReason: string };
 
 type BatchCallResult =
   | { kind: 'completed'; body: BatchCreateResponse }
@@ -44,24 +43,14 @@ export function isBatchCreateFlagEnabled(context: MondayApiToolContext | undefin
 }
 
 export function checkBatchCompatibility(items: BatchCandidateItem[]): BatchCompatibility {
-  if (items.some((item) => item.parentItemId !== undefined)) {
-    return { fallbackReason: 'subitems' };
-  }
   if (items.some((item) => item.duplicateFromItemId !== undefined)) {
     return { fallbackReason: 'duplicates' };
-  }
-  if (items.some((item) => item.createLabelsIfMissing === true)) {
-    return { fallbackReason: 'create_labels_if_missing' };
-  }
-  const groupId = items[0]?.groupId;
-  if (!items.every((item) => item.groupId === groupId)) {
-    return { fallbackReason: 'mixed_groups' };
   }
   const parsedItems = parseItems(items);
   if (!parsedItems) {
     return { fallbackReason: 'invalid_column_values_json' };
   }
-  return { groupId: groupId ?? '', items: parsedItems };
+  return { items: parsedItems };
 }
 
 export class BatchItemsCreator {
@@ -86,41 +75,28 @@ export class BatchItemsCreator {
       return this.fallBackEntirely(allIndexes, fallback, { batch_fallback_reason: compatibility.fallbackReason });
     }
 
-    const adaptation = await adaptItemsForBatch(this.options.mondayApi, boardId, compatibility.items);
-    if (!adaptation) {
-      return this.fallBackEntirely(allIndexes, fallback, { batch_fallback_reason: 'column_lookup_failed' });
+    const request: BatchCreateRequest = { boardId, items: compatibility.items };
+    const startedAt = Date.now();
+    const accountSlug = fetchAccountSlug(this.options.mondayApi).catch(() => null);
+    const callResult = await this.sendBatchRequest(request);
+    const batchDurationMs = Date.now() - startedAt;
+    if (callResult.kind === 'unavailable') {
+      return this.fallBackEntirely(allIndexes, fallback, {
+        batch_fallback_reason: 'endpoint_unavailable',
+        batch_endpoint_status: callResult.status,
+      });
     }
+    const outcome = buildBatchOutcome(callResult, request, allIndexes, await accountSlug);
 
-    let outcome: BatchOutcome = { results: [], invalidIndexes: [] };
-    let batchDurationMs = 0;
-    let batchOutcomeKind: BatchCallResult['kind'] | undefined;
-    if (adaptation.batchItems.length) {
-      const request: BatchCreateRequest = { boardId, groupId: compatibility.groupId, items: adaptation.batchItems };
-      const startedAt = Date.now();
-      const accountSlug = fetchAccountSlug(this.options.mondayApi).catch(() => null);
-      const callResult = await this.sendBatchRequest(request);
-      batchDurationMs = Date.now() - startedAt;
-      batchOutcomeKind = callResult.kind;
-      if (callResult.kind === 'unavailable') {
-        return this.fallBackEntirely(allIndexes, fallback, {
-          batch_fallback_reason: 'endpoint_unavailable',
-          batch_endpoint_status: callResult.status,
-        });
-      }
-      outcome = buildBatchOutcome(callResult, request, adaptation.batchIndexes, await accountSlug);
-    }
-
-    const graphqlIndexes = [...adaptation.graphqlIndexes, ...outcome.invalidIndexes].sort((a, b) => a - b);
+    const graphqlIndexes = [...outcome.invalidIndexes].sort((a, b) => a - b);
     const graphqlResults = graphqlIndexes.length ? await fallback(graphqlIndexes) : [];
 
     this.recordMetadata({
-      create_path: getCreatePath(adaptation.batchItems.length, graphqlIndexes.length),
-      batch_items_count: adaptation.batchItems.length,
+      create_path: getCreatePath(items.length, graphqlIndexes.length),
+      batch_items_count: items.length,
       batch_duration_ms: batchDurationMs,
-      batch_outcome: batchOutcomeKind,
-      batch_column_lookup: adaptation.columnLookup,
+      batch_outcome: callResult.kind,
       graphql_items_count: graphqlIndexes.length,
-      batch_untranslated_reasons: adaptation.graphqlReasons,
       batch_invalid_retried_count: outcome.invalidIndexes.length,
       batch_invalid_types: countInvalidTypes(outcome),
     });
@@ -315,7 +291,13 @@ function parseItems(items: BatchCandidateItem[]): BatchCreateItem[] | undefined 
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error('Invalid column values');
       }
-      return { name: item.name as string, columnValues: parsed as Record<string, unknown> };
+      return {
+        name: item.name as string,
+        columnValues: parsed as Record<string, unknown>,
+        groupId: item.groupId,
+        parentPulseId: item.parentItemId,
+        createLabelsIfMissing: item.createLabelsIfMissing,
+      };
     });
   } catch {
     return undefined;
@@ -375,6 +357,10 @@ function parseRetryAfterSeconds(header: string | null): number | undefined {
     return undefined;
   }
   return Math.max(0, Math.ceil((date - Date.now()) / 1000));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isValidSerialNo(serialNo: number, itemCount: number): boolean {

@@ -232,10 +232,9 @@ describe('Create Items Tool Behaviour', () => {
       );
       expect(JSON.parse(mondayFetch.mock.calls[0][0].body)).toEqual({
         boardId: 456,
-        groupId: 'topics',
         items: [
-          { name: 'A', columnValues: { text: 'a' } },
-          { name: 'B', columnValues: { text: 'b' } },
+          { name: 'A', groupId: 'topics', columnValues: { text: 'a' } },
+          { name: 'B', groupId: 'topics', columnValues: { text: 'b' } },
         ],
       });
       expect(result.content).toMatchObject({
@@ -273,7 +272,7 @@ describe('Create Items Tool Behaviour', () => {
       expect(created).not.toHaveProperty('item_url');
     });
 
-    it('sends an empty groupId so the server uses the top group when no item sets one', async () => {
+    it('omits groupId so the server uses the top group when no item sets one', async () => {
       const mondayFetch = jest
         .fn()
         .mockResolvedValue(mockFetchResponse({ body: { createdItems: [{ serialNo: 0, itemId: 11 }] } }));
@@ -283,7 +282,6 @@ describe('Create Items Tool Behaviour', () => {
 
       expect(JSON.parse(mondayFetch.mock.calls[0][0].body)).toEqual({
         boardId: 456,
-        groupId: '',
         items: [{ name: 'A', columnValues: {} }],
       });
     });
@@ -367,8 +365,6 @@ describe('Create Items Tool Behaviour', () => {
         graphql_items_count: 1,
         batch_invalid_retried_count: 1,
         batch_invalid_types: { COLUMN_VALUE_INVALID: 1 },
-        batch_untranslated_reasons: {},
-        batch_column_lookup: false,
       });
     });
 
@@ -516,40 +512,17 @@ describe('Create Items Tool Behaviour', () => {
       });
     });
 
-    it('translates label and linked-item formats before sending them to the batch endpoint', async () => {
-      mocks.setResponses([
-        {
-          boards: [
-            {
-              columns: [
-                {
-                  id: 'status',
-                  type: 'status',
-                  settings: {
-                    labels: [
-                      { id: 0, label: 'Working on it', is_deactivated: false },
-                      { id: 1, label: 'Done', is_deactivated: false },
-                    ],
-                  },
-                },
-                {
-                  id: 'dropdown',
-                  type: 'dropdown',
-                  settings: {
-                    labels: [
-                      { id: 3, label: 'A', is_deactivated: false },
-                      { id: 4, label: 'B', is_deactivated: false },
-                    ],
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      ]);
-      const mondayFetch = jest
-        .fn()
-        .mockResolvedValue(mockFetchResponse({ body: { createdItems: [{ serialNo: 0, itemId: 11 }] } }));
+    it('sends column values and per-item options to the batch endpoint unchanged', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            createdItems: [
+              { serialNo: 0, itemId: 11 },
+              { serialNo: 1, itemId: 12 },
+            ],
+          },
+        }),
+      );
       const { tool } = createBatchTool(mondayFetch);
       const sessionContext = { metadata: {} as Record<string, unknown> };
 
@@ -558,138 +531,41 @@ describe('Create Items Tool Behaviour', () => {
           items: [
             {
               name: 'A',
+              groupId: 'one',
+              createLabelsIfMissing: true,
               columnValues: JSON.stringify({
-                text: 'a',
                 status: { label: 'Done' },
                 dropdown: { labels: ['B', 'A'] },
                 connect: { item_ids: [7, '8'] },
               }),
             },
+            { name: 'B', groupId: 'two', parentItemId: 901, columnValues: '{}' },
           ],
         },
         sessionContext,
       );
 
-      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
-      expect(mocks.getMockRequest()).toHaveBeenCalledWith(expect.stringContaining('query getBatchCreateColumns'), {
-        boardId: '456',
-        columnIds: ['status', 'dropdown'],
-      });
-      expect(JSON.parse(mondayFetch.mock.calls[0][0].body).items).toEqual([
-        {
-          name: 'A',
-          columnValues: {
-            text: 'a',
-            status: { index: 1 },
-            dropdown: { ids: [4, 3] },
-            connect: { linkedPulseIds: [{ linkedPulseId: 7 }, { linkedPulseId: 8 }] },
-          },
-        },
-      ]);
-      expect(sessionContext.metadata).toMatchObject({
-        create_path: 'batch',
-        batch_items_count: 1,
-        graphql_items_count: 0,
-        batch_column_lookup: true,
-      });
-    });
-
-    it('sends items with labels the board does not have straight to GraphQL', async () => {
-      mocks.setResponses([
-        {
-          boards: [
-            {
-              columns: [
-                {
-                  id: 'status',
-                  type: 'status',
-                  settings: {
-                    labels: [
-                      { id: 1, label: 'Done', is_deactivated: false },
-                      { id: 2, label: 'Stuck', is_deactivated: true },
-                    ],
-                  },
-                },
-              ],
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+      expect(JSON.parse(mondayFetch.mock.calls[0][0].body)).toEqual({
+        boardId: 456,
+        items: [
+          {
+            name: 'A',
+            groupId: 'one',
+            createLabelsIfMissing: true,
+            columnValues: {
+              status: { label: 'Done' },
+              dropdown: { labels: ['B', 'A'] },
+              connect: { item_ids: [7, '8'] },
             },
-          ],
-        },
-        itemResponse('22', 'B'),
-      ]);
-      const mondayFetch = jest
-        .fn()
-        .mockResolvedValue(mockFetchResponse({ body: { createdItems: [{ serialNo: 0, itemId: 11 }] } }));
-      const { tool } = createBatchTool(mondayFetch);
-      const sessionContext = { metadata: {} as Record<string, unknown> };
-
-      const result = await tool.execute(
-        {
-          items: [
-            { name: 'A', columnValues: '{"status":{"label":"Done"}}' },
-            { name: 'B', columnValues: '{"status":{"label":"Stuck"}}' },
-          ],
-        },
-        sessionContext,
-      );
-
-      expect(JSON.parse(mondayFetch.mock.calls[0][0].body).items).toEqual([
-        { name: 'A', columnValues: { status: { index: 1 } } },
-      ]);
-      expect(mocks.getMockRequest()).toHaveBeenLastCalledWith(expect.stringContaining('mutation createItem'), {
-        boardId: '456',
-        itemName: 'B',
-        columnValues: '{"status":{"label":"Stuck"}}',
-      });
-      expect(result.content).toMatchObject({
-        summary: { total: 2, created: 2, failed: 0 },
-        results: [
-          { index: 0, item_id: '11' },
-          { index: 1, item_id: '22' },
+          },
+          { name: 'B', groupId: 'two', parentPulseId: 901, columnValues: {} },
         ],
       });
       expect(sessionContext.metadata).toMatchObject({
-        create_path: 'batch_with_graphql',
-        batch_items_count: 1,
-        graphql_items_count: 1,
-        batch_untranslated_reasons: { status_label_not_found: 1 },
-      });
-    });
-
-    it('skips the batch request when no item can be translated', async () => {
-      mocks.setResponses([{ boards: [{ columns: [] }] }, itemResponse('1', 'A')]);
-      const mondayFetch = jest.fn();
-      const { tool } = createBatchTool(mondayFetch);
-      const sessionContext = { metadata: {} as Record<string, unknown> };
-
-      await tool.execute({ items: [{ name: 'A', columnValues: '{"status":{"label":"Done"}}' }] }, sessionContext);
-
-      expect(mondayFetch).not.toHaveBeenCalled();
-      expect(sessionContext.metadata).toMatchObject({
-        create_path: 'graphql',
-        batch_items_count: 0,
-        graphql_items_count: 1,
-        batch_column_lookup: true,
-        batch_untranslated_reasons: { unsupported_label_value: 1 },
-      });
-    });
-
-    it('falls back to GraphQL for the whole call when the column lookup fails', async () => {
-      mocks.getMockRequest().mockRejectedValueOnce(new Error('lookup failed'));
-      mocks.setResponses([itemResponse('1', 'A')]);
-      const mondayFetch = jest.fn();
-      const { tool } = createBatchTool(mondayFetch);
-      const sessionContext = { metadata: {} as Record<string, unknown> };
-
-      const result = await tool.execute(
-        { items: [{ name: 'A', columnValues: '{"status":{"label":"Done"}}' }] },
-        sessionContext,
-      );
-
-      expect(mondayFetch).not.toHaveBeenCalled();
-      expect(result.content).toMatchObject({ summary: { total: 1, created: 1, failed: 0 } });
-      expect(sessionContext.metadata).toMatchObject({
-        create_path: 'graphql',
-        batch_fallback_reason: 'column_lookup_failed',
+        create_path: 'batch',
+        batch_items_count: 2,
+        graphql_items_count: 0,
       });
     });
 
@@ -704,31 +580,13 @@ describe('Create Items Tool Behaviour', () => {
         metadata: { items_count: 2, create_path: 'graphql' },
       },
       {
-        name: 'items use different groups',
+        name: 'an item duplicates another',
         flagEnabled: true,
         items: [
-          { name: 'A', groupId: 'one', columnValues: '{}' },
-          { name: 'B', groupId: 'two', columnValues: '{}' },
-        ],
-        metadata: { items_count: 2, create_path: 'graphql', batch_fallback_reason: 'mixed_groups' },
-      },
-      {
-        name: 'items are subitems',
-        flagEnabled: true,
-        items: [
-          { name: 'A', parentItemId: 901, columnValues: '{}' },
-          { name: 'B', parentItemId: 901, columnValues: '{}' },
-        ],
-        metadata: { items_count: 2, create_path: 'graphql', batch_fallback_reason: 'subitems' },
-      },
-      {
-        name: 'an item creates labels',
-        flagEnabled: true,
-        items: [
-          { name: 'A', groupId: 'topics', columnValues: '{}', createLabelsIfMissing: true },
+          { name: 'A', duplicateFromItemId: 901, columnValues: '{}' },
           { name: 'B', groupId: 'topics', columnValues: '{}' },
         ],
-        metadata: { items_count: 2, create_path: 'graphql', batch_fallback_reason: 'create_labels_if_missing' },
+        metadata: { items_count: 2, create_path: 'graphql', batch_fallback_reason: 'duplicates' },
       },
     ])('keeps the GraphQL path when $name', async ({ flagEnabled, items, metadata }) => {
       mocks.setResponses([itemResponse('1', 'A'), itemResponse('2', 'B')]);
