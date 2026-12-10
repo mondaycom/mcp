@@ -25,8 +25,14 @@ export type BatchCreateRequest = {
 };
 
 export type BatchCreateResponse = {
-  createdItems?: Array<{ serialNo: number; itemId: string | number }>;
-  failedItems?: Array<{ serialNo: number; reason?: string }>;
+  createdItems?: Array<{ serialNo: number; itemId: string | number; name?: string; itemPath?: string }>;
+  failedItems?: Array<{
+    serialNo: number;
+    reason?: string;
+    code?: string;
+    retryable?: boolean;
+    retryAfterMs?: number;
+  }>;
   invalidItems?: Array<{ serialNo: number; errors?: Array<{ message?: string; type?: string }> }>;
 };
 

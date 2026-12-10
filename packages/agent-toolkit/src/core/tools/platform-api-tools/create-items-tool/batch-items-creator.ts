@@ -189,14 +189,13 @@ function mapBatchResponse(
       continue;
     }
     const itemId = String(item.itemId);
+    const itemPath = nonEmptyString(item.itemPath) ?? `/boards/${request.boardId}/pulses/${itemId}`;
     results[item.serialNo] = {
       index: indexes[item.serialNo],
       message: `Item ${itemId} successfully created`,
       item_id: itemId,
-      item_name: request.items[item.serialNo].name,
-      ...(accountSlug
-        ? { item_url: `https://${accountSlug}.monday.com/boards/${request.boardId}/pulses/${itemId}` }
-        : {}),
+      item_name: nonEmptyString(item.name) ?? request.items[item.serialNo].name,
+      ...(accountSlug ? { item_url: `https://${accountSlug}.monday.com${itemPath}` } : {}),
       board_id: request.boardId,
     };
   }
@@ -219,9 +218,12 @@ function mapBatchResponse(
     if (!isValidSerialNo(item.serialNo, indexes.length)) {
       continue;
     }
-    const reason = typeof item.reason === 'string' && item.reason ? item.reason : undefined;
-    results[item.serialNo] = createBatchErrorResult(indexes[item.serialNo], describeFailedItem(reason), {
-      code: toFailedItemCode(reason),
+    const reason = nonEmptyString(item.reason);
+    const code = nonEmptyString(item.code) ?? toFailedItemCode(reason);
+    results[item.serialNo] = createBatchErrorResult(indexes[item.serialNo], describeFailedItem(code, reason), {
+      code,
+      ...(typeof item.retryable === 'boolean' ? { retryable: item.retryable } : {}),
+      ...(isNonNegativeNumber(item.retryAfterMs) ? { retry_in_seconds: Math.ceil(item.retryAfterMs / 1000) } : {}),
     });
     invalidSerialNos.delete(item.serialNo);
   }
@@ -244,11 +246,16 @@ function isItemId(value: unknown): value is string | number {
   return (typeof value === 'string' && value !== '') || (typeof value === 'number' && Number.isFinite(value));
 }
 
-function describeFailedItem(reason: string | undefined): string {
-  if (!reason) {
-    return 'Item creation failed';
-  }
-  return BATCH_FAILED_ITEM_MESSAGES[reason] ?? reason;
+function describeFailedItem(code: string, reason: string | undefined): string {
+  return BATCH_FAILED_ITEM_MESSAGES[code] ?? reason ?? 'Item creation failed';
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === 'string' && value ? value : undefined;
+}
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 function toFailedItemCode(reason: string | undefined): string {

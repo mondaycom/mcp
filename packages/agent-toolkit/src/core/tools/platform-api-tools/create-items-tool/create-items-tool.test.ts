@@ -368,6 +368,68 @@ describe('Create Items Tool Behaviour', () => {
       });
     });
 
+    it('uses the saved name and item path from the batch response', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            createdItems: [{ serialNo: 0, itemId: 11, name: 'Cleaned name', itemPath: '/boards/789/pulses/11' }],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({ items: [{ name: ' Cleaned   name ', columnValues: '{}' }] });
+
+      expect((result.content as any).results[0]).toMatchObject({
+        item_id: '11',
+        item_name: 'Cleaned name',
+        item_url: 'https://acme.monday.com/boards/789/pulses/11',
+      });
+    });
+
+    it('reports the failed item code, retryable flag and retry delay from the batch response', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            failedItems: [
+              {
+                serialNo: 0,
+                reason: 'Board write-ahead log is throttled',
+                code: 'WAL_THROTTLED',
+                retryable: true,
+                retryAfterMs: 2500,
+              },
+              { serialNo: 1, reason: 'Storage rejected the item', code: 'CREATE_ITEM_FAILED', retryable: false },
+            ],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({
+        items: [
+          { name: 'A', columnValues: '{}' },
+          { name: 'B', columnValues: '{}' },
+        ],
+      });
+
+      expect((result.content as any).errors).toEqual([
+        {
+          code: 'WAL_THROTTLED',
+          retryable: true,
+          retry_in_seconds: 3,
+          message: expect.stringContaining('Retry this item'),
+          path: ['results', 0],
+        },
+        {
+          code: 'CREATE_ITEM_FAILED',
+          retryable: false,
+          message: 'Storage rejected the item',
+          path: ['results', 1],
+        },
+      ]);
+    });
+
     it('keeps a human-readable failure reason as the message under a generic code', async () => {
       const mondayFetch = jest
         .fn()

@@ -8,10 +8,11 @@
 - Calls that include duplication or invalid column-value JSON keep the existing GraphQL path.
 - Column values are sent to the batch endpoint as given, with no column lookup or format translation.
 - Items the batch endpoint rejects as invalid are retried through GraphQL, so they get the same result as before.
-- If the batch endpoint answers 401, 403 or 404, the whole call is created through GraphQL. Created items include `item_url` when the account slug can be read.
+- If the batch endpoint answers 401, 403 or 404, the whole call is created through GraphQL.
+- Created items report the saved item name and an `item_url` built from the endpoint's `itemPath` when the account slug can be read.
 - The flag checker alone turns the batch path on. Without a flag checker it stays off.
 - Session metadata records which API created the items on every call (`create_path`: `batch`, `graphql` or `batch_with_graphql`) and why items left the batch path.
-- Failed batch items report the endpoint's reason as their `code` (for example `WAL_THROTTLED`, whose message tells the agent to retry shortly) or `BATCH_ITEM_FAILED` when the reason is free text.
+- Failed batch items report the endpoint's `code` (for example `WAL_THROTTLED`, whose message tells the agent to retry shortly), with `retryable` and `retry_in_seconds` when the endpoint sends them. Without a `code`, a machine-style reason is used as the code, and free text falls back to `BATCH_ITEM_FAILED`.
 - A malformed batch response never fails the call or retries items that may already exist: a non-object body is reported as `BATCH_OUTCOME_UNKNOWN`, and an item with no usable result as `MISSING_BATCH_RESULT`, both telling the agent to check the board before retrying. `batch_outcome` in session metadata records how the batch request ended.
 - The input and output shapes are unchanged. With the flag enabled, the maximum items per call increases from 20 to 100; without it, the limit stays at 20.
 
