@@ -3,7 +3,35 @@ import { zodToJsonSchema } from 'zod-to-json-schema';
 import { buildToolErrorStructuredContent, ToolValidationError } from '../../../../utils';
 import { createMockApiClient } from '../test-utils/mock-api-client';
 import { CreateItemsTool, createItemsInBoardToolSchema } from './create-items-tool';
-import { CONCURRENCY_LIMIT, MAX_ITEMS_PER_CALL, PER_PARENT_CONCURRENCY_LIMIT } from './constants';
+import {
+  BATCH_CREATE_ITEMS_FLAG,
+  BATCH_MAX_ITEMS_PER_CALL,
+  CONCURRENCY_LIMIT,
+  MAX_ITEMS_PER_CALL,
+  PER_PARENT_CONCURRENCY_LIMIT,
+} from './constants';
+
+function mockFetchResponse({
+  ok = true,
+  status = 200,
+  body = {},
+  retryAfter,
+}: {
+  ok?: boolean;
+  status?: number;
+  body?: unknown;
+  retryAfter?: string;
+} = {}): Response {
+  return {
+    ok,
+    status,
+    headers: {
+      get: (name: string) => (name.toLowerCase() === 'retry-after' ? (retryAfter ?? null) : null),
+    },
+    json: async () => body,
+    text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
+  } as unknown as Response;
+}
 
 describe('Create Items Tool Behaviour', () => {
   let mocks: ReturnType<typeof createMockApiClient>;
@@ -148,6 +176,546 @@ describe('Create Items Tool Behaviour', () => {
       expect(c.results[1]).toMatchObject({ index: 1 });
       expect(c.results[1].error).toContain('Invalid column values');
       expect(c.results[2]).toMatchObject({ index: 2, item_id: '3' });
+    });
+  });
+
+  describe('Batch endpoint', () => {
+    const createBatchTool = (
+      mondayFetch: jest.Mock,
+      flagEnabled = true,
+      slugRequest = jest.fn().mockResolvedValue({ me: { account: { slug: 'acme' } } }),
+    ) => {
+      const flagChecker = jest.fn().mockReturnValue(flagEnabled);
+      const apiClient = {
+        request: (query: string, variables?: unknown) =>
+          query.includes('query getAccountSlug') ? slugRequest(query) : mocks.mockApiClient.request(query, variables),
+      } as any;
+      const tool = new CreateItemsTool(apiClient, 'signed-token', {
+        boardId: 456,
+        deps: { flagChecker },
+        fetchConfig: { fetch: mondayFetch },
+      });
+      return { tool, flagChecker, slugRequest };
+    };
+
+    it('uses one batch request for compatible regular items when the flag is enabled', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            createdItems: [
+              { serialNo: 0, itemId: 11 },
+              { serialNo: 1, itemId: 12 },
+            ],
+            failedItems: [],
+            invalidItems: [],
+          },
+        }),
+      );
+      const { tool, flagChecker } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({
+        items: [
+          { name: 'A', groupId: 'topics', columnValues: '{"text":"a"}' },
+          { name: 'B', groupId: 'topics', columnValues: '{"text":"b"}' },
+        ],
+      });
+
+      expect(flagChecker).toHaveBeenCalledWith(BATCH_CREATE_ITEMS_FLAG);
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+      expect(mondayFetch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          serviceName: 'mdb-data',
+          path: '/internal/create-items',
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+      expect(JSON.parse(mondayFetch.mock.calls[0][0].body)).toEqual({
+        boardId: 456,
+        items: [
+          { name: 'A', groupId: 'topics', columnValues: { text: 'a' } },
+          { name: 'B', groupId: 'topics', columnValues: { text: 'b' } },
+        ],
+      });
+      expect(result.content).toMatchObject({
+        board_id: 456,
+        summary: { total: 2, created: 2, failed: 0 },
+        results: [
+          {
+            index: 0,
+            item_id: '11',
+            item_name: 'A',
+            item_url: 'https://acme.monday.com/boards/456/pulses/11',
+            board_id: 456,
+          },
+          {
+            index: 1,
+            item_id: '12',
+            item_name: 'B',
+            item_url: 'https://acme.monday.com/boards/456/pulses/12',
+            board_id: 456,
+          },
+        ],
+      });
+    });
+
+    it('omits item_url when the account slug cannot be read', async () => {
+      const mondayFetch = jest
+        .fn()
+        .mockResolvedValue(mockFetchResponse({ body: { createdItems: [{ serialNo: 0, itemId: 11 }] } }));
+      const { tool } = createBatchTool(mondayFetch, true, jest.fn().mockRejectedValue(new Error('no access')));
+
+      const result = await tool.execute({ items: [{ name: 'A', columnValues: '{}' }] });
+
+      const [created] = (result.content as any).results;
+      expect(created).toMatchObject({ index: 0, item_id: '11', board_id: 456 });
+      expect(created).not.toHaveProperty('item_url');
+    });
+
+    it('omits groupId so the server uses the top group when no item sets one', async () => {
+      const mondayFetch = jest
+        .fn()
+        .mockResolvedValue(mockFetchResponse({ body: { createdItems: [{ serialNo: 0, itemId: 11 }] } }));
+      const { tool } = createBatchTool(mondayFetch);
+
+      await tool.execute({ items: [{ name: 'A', columnValues: '{}' }] });
+
+      expect(JSON.parse(mondayFetch.mock.calls[0][0].body)).toEqual({
+        boardId: 456,
+        items: [{ name: 'A', columnValues: {} }],
+      });
+    });
+
+    it.each([
+      { name: 'a fetch error', mondayFetch: () => jest.fn().mockRejectedValue(new Error('socket hang up')) },
+      {
+        name: 'a non-JSON success body',
+        mondayFetch: () =>
+          jest.fn().mockResolvedValue({
+            ...mockFetchResponse(),
+            json: async () => {
+              throw new SyntaxError('Unexpected token');
+            },
+          }),
+      },
+    ])('reports an unknown outcome without falling back after $name', async ({ mondayFetch }) => {
+      const fetchMock = mondayFetch();
+      const { tool } = createBatchTool(fetchMock);
+
+      const result = await tool.execute({
+        items: [
+          { name: 'A', columnValues: '{}' },
+          { name: 'B', columnValues: '{}' },
+        ],
+      });
+
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+      expect(result.isError).toBe(true);
+      expect((result.content as any).errors).toEqual([
+        expect.objectContaining({ code: 'BATCH_OUTCOME_UNKNOWN', path: ['results', 0] }),
+        expect.objectContaining({ code: 'BATCH_OUTCOME_UNKNOWN', path: ['results', 1] }),
+      ]);
+    });
+
+    it('retries invalid items through GraphQL and keeps failed items as batch errors', async () => {
+      mocks.setResponses([itemResponse('21', 'B')]);
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            createdItems: [{ serialNo: 0, itemId: 11 }],
+            invalidItems: [{ serialNo: 1, errors: [{ message: 'Unknown label', type: 'COLUMN_VALUE_INVALID' }] }],
+            failedItems: [{ serialNo: 2, reason: 'WAL_THROTTLED' }],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+      const sessionContext = { metadata: {} as Record<string, unknown> };
+
+      const result = await tool.execute(
+        {
+          items: [
+            { name: 'A', columnValues: '{}' },
+            { name: 'B', columnValues: '{"date":"2024-01-01"}' },
+            { name: 'C', columnValues: '{}' },
+          ],
+        },
+        sessionContext,
+      );
+
+      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
+      expect(mocks.getMockRequest()).toHaveBeenCalledWith(expect.stringContaining('mutation createItem'), {
+        boardId: '456',
+        itemName: 'B',
+        columnValues: '{"date":"2024-01-01"}',
+      });
+      expect(result.isError).toBeUndefined();
+      expect(result.content).toMatchObject({
+        summary: { total: 3, created: 2, failed: 1 },
+        is_partial_success: true,
+        results: [
+          { index: 0, item_id: '11' },
+          { index: 1, item_id: '21' },
+          { index: 2, error: expect.stringContaining('too many writes') },
+        ],
+        errors: [{ code: 'WAL_THROTTLED', message: expect.stringContaining('Retry this item'), path: ['results', 2] }],
+      });
+      expect(sessionContext.metadata).toMatchObject({
+        create_path: 'batch_with_graphql',
+        batch_items_count: 3,
+        graphql_items_count: 1,
+        batch_invalid_retried_count: 1,
+        batch_invalid_types: { COLUMN_VALUE_INVALID: 1 },
+      });
+    });
+
+    it('uses the saved name and item path from the batch response', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            createdItems: [{ serialNo: 0, itemId: 11, name: 'Cleaned name', itemPath: '/boards/789/pulses/11' }],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({ items: [{ name: ' Cleaned   name ', columnValues: '{}' }] });
+
+      expect((result.content as any).results[0]).toMatchObject({
+        item_id: '11',
+        item_name: 'Cleaned name',
+        item_url: 'https://acme.monday.com/boards/789/pulses/11',
+      });
+    });
+
+    it('reports the failed item code, retryable flag and retry delay from the batch response', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            failedItems: [
+              {
+                serialNo: 0,
+                reason: 'Board write-ahead log is throttled',
+                code: 'WAL_THROTTLED',
+                retryable: true,
+                retryAfterMs: 2500,
+              },
+              { serialNo: 1, reason: 'Storage rejected the item', code: 'CREATE_ITEM_FAILED', retryable: false },
+            ],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({
+        items: [
+          { name: 'A', columnValues: '{}' },
+          { name: 'B', columnValues: '{}' },
+        ],
+      });
+
+      expect((result.content as any).errors).toEqual([
+        {
+          code: 'WAL_THROTTLED',
+          retryable: true,
+          retry_in_seconds: 3,
+          message: expect.stringContaining('Retry this item'),
+          path: ['results', 0],
+        },
+        {
+          code: 'CREATE_ITEM_FAILED',
+          retryable: false,
+          message: 'Storage rejected the item',
+          path: ['results', 1],
+        },
+      ]);
+    });
+
+    it('keeps a human-readable failure reason as the message under a generic code', async () => {
+      const mondayFetch = jest
+        .fn()
+        .mockResolvedValue(
+          mockFetchResponse({ body: { failedItems: [{ serialNo: 0, reason: 'Column value rejected by storage' }] } }),
+        );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({ items: [{ name: 'A', columnValues: '{}' }] });
+
+      expect(result.content).toMatchObject({
+        errors: [{ code: 'BATCH_ITEM_FAILED', message: 'Column value rejected by storage', path: ['results', 0] }],
+      });
+    });
+
+    it.each([
+      ['an empty object', {}],
+      ['empty lists', { createdItems: [], failedItems: [], invalidItems: [] }],
+      ['non-list fields', { createdItems: {}, failedItems: 'x', invalidItems: 3 }],
+      ['null entries', { createdItems: [null], failedItems: [null], invalidItems: [null] }],
+    ])('reports items missing from %s as possibly created without retrying them', async (_, body) => {
+      const mondayFetch = jest.fn().mockResolvedValue(mockFetchResponse({ body }));
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({
+        items: [
+          { name: 'A', columnValues: '{}' },
+          { name: 'B', columnValues: '{}' },
+        ],
+      });
+
+      expect(mocks.getMockRequest()).not.toHaveBeenCalledWith(
+        expect.stringContaining('mutation createItem'),
+        expect.anything(),
+      );
+      expect(result.content).toMatchObject({
+        summary: { total: 2, created: 0, failed: 2 },
+        errors: [
+          {
+            code: 'MISSING_BATCH_RESULT',
+            message: expect.stringContaining('may have been created'),
+            path: ['results', 0],
+          },
+          {
+            code: 'MISSING_BATCH_RESULT',
+            message: expect.stringContaining('may have been created'),
+            path: ['results', 1],
+          },
+        ],
+      });
+    });
+
+    it.each([
+      ['null', null],
+      ['an array', []],
+      ['a string', 'ok'],
+    ])('treats a response body of %s as an unknown outcome', async (_, body) => {
+      const mondayFetch = jest.fn().mockResolvedValue(mockFetchResponse({ body }));
+      const { tool } = createBatchTool(mondayFetch);
+      const sessionContext = { metadata: {} as Record<string, unknown> };
+
+      const result = await tool.execute({ items: [{ name: 'A', columnValues: '{}' }] }, sessionContext);
+
+      expect(result.content).toMatchObject({
+        errors: [{ code: 'BATCH_OUTCOME_UNKNOWN', path: ['results', 0] }],
+      });
+      expect(sessionContext.metadata).toMatchObject({ batch_outcome: 'unknown_outcome' });
+    });
+
+    it('ignores results with invalid serial numbers or item ids', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            createdItems: [
+              { serialNo: 0, itemId: 11 },
+              { serialNo: 99, itemId: 12 },
+              { serialNo: -1, itemId: 13 },
+              { serialNo: 1.5, itemId: 14 },
+              { serialNo: 1, itemId: null },
+            ],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({
+        items: [
+          { name: 'A', columnValues: '{}' },
+          { name: 'B', columnValues: '{}' },
+        ],
+      });
+
+      expect(result.content).toMatchObject({
+        summary: { total: 2, created: 1, failed: 1 },
+        results: [{ index: 0, item_id: '11' }, { index: 1 }],
+        errors: [{ code: 'MISSING_BATCH_RESULT', path: ['results', 1] }],
+      });
+    });
+
+    it('does not retry an item reported as both invalid and failed', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            invalidItems: [{ serialNo: 0, errors: [{ message: 'bad', type: 'COLUMN_VALUE_INVALID' }] }],
+            failedItems: [{ serialNo: 0, reason: 'WAL_THROTTLED' }],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({ items: [{ name: 'A', columnValues: '{}' }] });
+
+      expect(mocks.getMockRequest()).not.toHaveBeenCalledWith(
+        expect.stringContaining('mutation createItem'),
+        expect.anything(),
+      );
+      expect(result.content).toMatchObject({ errors: [{ code: 'WAL_THROTTLED', path: ['results', 0] }] });
+    });
+
+    it('reports the GraphQL error when a retried invalid item also fails there', async () => {
+      mocks.getMockRequest().mockRejectedValueOnce(columnValueError('Invalid date', {}));
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            createdItems: [{ serialNo: 0, itemId: 11 }],
+            invalidItems: [{ serialNo: 1, errors: [{ message: 'Bad date', type: 'COLUMN_VALUE_INVALID' }] }],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({
+        items: [
+          { name: 'A', columnValues: '{}' },
+          { name: 'B', columnValues: '{"date":"bad"}' },
+        ],
+      });
+
+      expect(result.content).toMatchObject({
+        summary: { total: 2, created: 1, failed: 1 },
+        errors: [{ code: 'ColumnValueException', message: 'Invalid date', path: ['results', 1] }],
+      });
+    });
+
+    it('sends column values and per-item options to the batch endpoint unchanged', async () => {
+      const mondayFetch = jest.fn().mockResolvedValue(
+        mockFetchResponse({
+          body: {
+            createdItems: [
+              { serialNo: 0, itemId: 11 },
+              { serialNo: 1, itemId: 12 },
+            ],
+          },
+        }),
+      );
+      const { tool } = createBatchTool(mondayFetch);
+      const sessionContext = { metadata: {} as Record<string, unknown> };
+
+      await tool.execute(
+        {
+          items: [
+            {
+              name: 'A',
+              groupId: 'one',
+              createLabelsIfMissing: true,
+              columnValues: JSON.stringify({
+                status: { label: 'Done' },
+                dropdown: { labels: ['B', 'A'] },
+                connect: { item_ids: [7, '8'] },
+              }),
+            },
+            { name: 'B', groupId: 'two', parentItemId: 901, columnValues: '{}' },
+          ],
+        },
+        sessionContext,
+      );
+
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+      expect(JSON.parse(mondayFetch.mock.calls[0][0].body)).toEqual({
+        boardId: 456,
+        items: [
+          {
+            name: 'A',
+            groupId: 'one',
+            createLabelsIfMissing: true,
+            columnValues: {
+              status: { label: 'Done' },
+              dropdown: { labels: ['B', 'A'] },
+              connect: { item_ids: [7, '8'] },
+            },
+          },
+          { name: 'B', groupId: 'two', parentPulseId: 901, columnValues: {} },
+        ],
+      });
+      expect(sessionContext.metadata).toMatchObject({
+        create_path: 'batch',
+        batch_items_count: 2,
+        graphql_items_count: 0,
+      });
+    });
+
+    it.each([
+      {
+        name: 'the flag is disabled',
+        flagEnabled: false,
+        items: [
+          { name: 'A', groupId: 'topics', columnValues: '{}' },
+          { name: 'B', groupId: 'topics', columnValues: '{}' },
+        ],
+        metadata: { items_count: 2, create_path: 'graphql' },
+      },
+      {
+        name: 'an item duplicates another',
+        flagEnabled: true,
+        items: [
+          { name: 'A', duplicateFromItemId: 901, columnValues: '{}' },
+          { name: 'B', groupId: 'topics', columnValues: '{}' },
+        ],
+        metadata: { items_count: 2, create_path: 'graphql', batch_fallback_reason: 'duplicates' },
+      },
+    ])('keeps the GraphQL path when $name', async ({ flagEnabled, items, metadata }) => {
+      mocks.setResponses([itemResponse('1', 'A'), itemResponse('2', 'B')]);
+      const mondayFetch = jest.fn();
+      const { tool } = createBatchTool(mondayFetch, flagEnabled);
+      const sessionContext = { metadata: {} as Record<string, unknown> };
+
+      await tool.execute({ items }, sessionContext);
+
+      expect(mondayFetch).not.toHaveBeenCalled();
+      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(2);
+      expect(sessionContext.metadata).toEqual(metadata);
+    });
+
+    it.each([401, 403, 404])('falls back to GraphQL when the endpoint answers %s', async (status) => {
+      mocks.setResponses([itemResponse('1', 'A'), itemResponse('2', 'B')]);
+      const mondayFetch = jest.fn().mockResolvedValue(mockFetchResponse({ ok: false, status }));
+      const { tool } = createBatchTool(mondayFetch);
+      const sessionContext: { metadata?: Record<string, unknown> } = {};
+
+      const result = await tool.execute(
+        {
+          items: [
+            { name: 'A', groupId: 'topics', columnValues: '{}' },
+            { name: 'B', groupId: 'topics', columnValues: '{}' },
+          ],
+        },
+        sessionContext,
+      );
+
+      expect(mondayFetch).toHaveBeenCalledTimes(1);
+      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(2);
+      expect(result.content).toMatchObject({ summary: { total: 2, created: 2, failed: 0 } });
+      expect(sessionContext.metadata).toMatchObject({
+        create_path: 'graphql',
+        batch_fallback_reason: 'endpoint_unavailable',
+        batch_endpoint_status: status,
+      });
+    });
+
+    it('returns Retry-After details without retrying a rejected batch', async () => {
+      const mondayFetch = jest
+        .fn()
+        .mockResolvedValue(
+          mockFetchResponse({ ok: false, status: 429, body: { message: 'Rate limit exceeded' }, retryAfter: '3' }),
+        );
+      const { tool } = createBatchTool(mondayFetch);
+
+      const result = await tool.execute({
+        items: [
+          { name: 'A', groupId: 'topics', columnValues: '{}' },
+          { name: 'B', groupId: 'topics', columnValues: '{}' },
+        ],
+      });
+
+      expect(result.isError).toBe(true);
+      expect(mondayFetch).toHaveBeenCalledTimes(1);
+      expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+      expect((result.content as any).errors).toEqual([
+        expect.objectContaining({
+          code: 'HTTP_429',
+          status_code: 429,
+          retry_in_seconds: 3,
+          message: 'Batch create items request failed with HTTP 429: Rate limit exceeded',
+        }),
+        expect.objectContaining({ code: 'HTTP_429', status_code: 429, retry_in_seconds: 3 }),
+      ]);
     });
   });
 
@@ -612,7 +1180,7 @@ describe('Create Items Tool Behaviour', () => {
     });
   });
 
-  describe('Observability items count', () => {
+  describe('Observability metadata', () => {
     it('records items_count on sessionContext metadata', async () => {
       mocks.setResponses([itemResponse('1', 'A'), itemResponse('2', 'B'), itemResponse('3', 'C')]);
       const tool = new CreateItemsTool(mocks.mockApiClient, { boardId: 456 });
@@ -629,7 +1197,7 @@ describe('Create Items Tool Behaviour', () => {
         sessionContext,
       );
 
-      expect(sessionContext.metadata).toEqual({ items_count: 3 });
+      expect(sessionContext.metadata).toEqual({ items_count: 3, create_path: 'graphql' });
     });
 
     it('records items_count even when some items fail', async () => {
@@ -653,7 +1221,7 @@ describe('Create Items Tool Behaviour', () => {
         sessionContext,
       );
 
-      expect(sessionContext.metadata).toEqual({ items_count: 2 });
+      expect(sessionContext.metadata).toEqual({ items_count: 2, create_path: 'graphql' });
     });
   });
 
@@ -680,8 +1248,33 @@ describe('Create Items Tool Behaviour', () => {
       const tool = new CreateItemsTool(mocks.mockApiClient, { boardId: 456 });
 
       expect(tool.getDescription()).toContain(
-        "Batch each parent's subitems into groups of up to 20. Wait for one batch to finish before starting the next batch for that parent.",
+        `Batch each parent's subitems into groups of up to ${MAX_ITEMS_PER_CALL}. Wait for one batch to finish before starting the next batch for that parent.`,
       );
+    });
+  });
+
+  describe('Batch limit', () => {
+    const buildItems = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ name: `Item ${i}`, columnValues: '{}' }));
+
+    it(`raises the limit to ${BATCH_MAX_ITEMS_PER_CALL} when the flag checker enables the batch endpoint`, () => {
+      const tool = new CreateItemsTool(mocks.mockApiClient, { deps: { flagChecker: jest.fn().mockReturnValue(true) } });
+      const schema = z.object(tool.getInputSchema());
+
+      expect(tool.getDescription()).toContain(`Create up to ${BATCH_MAX_ITEMS_PER_CALL} new items`);
+      expect(schema.safeParse({ boardId: 1, items: buildItems(BATCH_MAX_ITEMS_PER_CALL) }).success).toBe(true);
+      expect(schema.safeParse({ boardId: 1, items: buildItems(BATCH_MAX_ITEMS_PER_CALL + 1) }).success).toBe(false);
+    });
+
+    it.each([
+      { name: 'the flag is off', context: { deps: { flagChecker: jest.fn().mockReturnValue(false) } } },
+      { name: 'no flag checker is passed', context: { fetchConfig: { fetch: jest.fn() } } },
+    ])(`keeps the limit at ${MAX_ITEMS_PER_CALL} when $name`, ({ context }) => {
+      const tool = new CreateItemsTool(mocks.mockApiClient, 'signed-token', context);
+      const schema = z.object(tool.getInputSchema());
+
+      expect(tool.getDescription()).toContain(`Create up to ${MAX_ITEMS_PER_CALL} new items`);
+      expect(schema.safeParse({ boardId: 1, items: buildItems(MAX_ITEMS_PER_CALL + 1) }).success).toBe(false);
     });
   });
 
