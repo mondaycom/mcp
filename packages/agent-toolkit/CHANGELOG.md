@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.80.6
+
+### Guidance for writing `long_text` values
+
+- `create_item`, `create_items`, `change_item_column_values` and `update_items` now recommend keeping `long_text` values within 2,000 characters and considering an item update or a doc for longer content. Write behavior is unchanged.
+
 ## 5.80.5
 
 ### `create_form_submission` no longer sends requests to arbitrary hosts, and passwords are removed from the chat tools
