@@ -1,7 +1,8 @@
 export const COLUMN_VALUES_FORMAT_GUIDE =
   'Pass a JSON object serialized once as a string, keyed by column id — not a JSON string of a JSON string. ' +
   'Column ids and labels must come from get_board_info for this board, people ids from list_users_and_teams, never guessed. ' +
-  'Formats by column type: text and numbers: "value". long_text: {"text": "..."}, at most 2000 characters: longer text is saved cut short, with no error. ' +
+  'Formats by column type: text and numbers: "value". ' +
+  'long_text: {"text": "..."}. Keep text within 2,000 characters. For longer content, consider an item update or a doc. ' +
   'status: {"label": "Done"} or {"index": 1}, and the label must already exist unless createLabelsIfMissing is true. ' +
   'dropdown: {"labels": ["A"]} or {"ids": [1]} — always an array, even for one value. ' +
   'date: {"date": "YYYY-MM-DD"}. timeline: {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD"}. ' +

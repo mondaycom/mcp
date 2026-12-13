@@ -1,9 +1,9 @@
 import { COLUMN_VALUES_FORMAT_GUIDE, unwrapDoubleEncodedColumnValues } from './column-values.utils';
 
 describe('COLUMN_VALUES_FORMAT_GUIDE', () => {
-  it('states the long_text limit and that longer text is cut with no error', () => {
+  it('suggests an item update or a doc for long_text values over 2,000 characters', () => {
     expect(COLUMN_VALUES_FORMAT_GUIDE).toContain(
-      'long_text: {"text": "..."}, at most 2000 characters: longer text is saved cut short, with no error.',
+      'long_text: {"text": "..."}. Keep text within 2,000 characters. For longer content, consider an item update or a doc.',
     );
   });
 });
