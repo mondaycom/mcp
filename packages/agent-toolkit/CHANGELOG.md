@@ -9,7 +9,13 @@
 - `create_column`: dropped the pointer to `configure_ai_column`.
 - `get_column_type_info`: the list of tools that write column settings no longer names `manage_object_schema_columns`.
 - `get_board_activity`: dropped the `undo_action` precondition.
-- No schema, annotation or behavior changes.
+
+### `update_doc` no longer describes block operations it can't do
+
+- `create_block`: the tool description said `parent_block_id` nests into table and layout cells. Only a `notice_box` takes children, as the `parent_block_id` field already said.
+- `update_block`: the operations list included divider blocks. `update_block` takes text, code and list_item content only; a divider is changed with `replace_block`.
+
+No schema, annotation or behavior changes.
 
 ## 5.80.9
 
