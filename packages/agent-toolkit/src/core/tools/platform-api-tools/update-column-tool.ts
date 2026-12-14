@@ -55,7 +55,7 @@ export class UpdateColumnTool extends BaseMondayApiTool<UpdateColumnToolInput> {
   annotations = createMondayApiAnnotations({
     title: 'Update Column',
     readOnlyHint: false,
-    destructiveHint: false,
+    destructiveHint: true,
     idempotentHint: false,
   });
 

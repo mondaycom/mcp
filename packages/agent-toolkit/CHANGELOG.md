@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.80.9
+
+### `update_column` is marked destructive
+
+- `update_column`: `destructiveHint` is now `true`. New `columnSettings` replace the column's current settings, so labels left out of a status or dropdown column can be removed, and `rollupFunction: null` turns rollup off. The old settings are not kept.
+- No schema or behavior changes.
+
 ## 5.80.8
 
 ### Tool annotations match what the tools do
