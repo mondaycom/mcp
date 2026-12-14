@@ -7,6 +7,10 @@
 - `update_column`: `destructiveHint` is now `true`. New `columnSettings` replace the column's current settings, so labels left out of a status or dropdown column can be removed, and `rollupFunction: null` turns rollup off. The old settings are not kept.
 - No schema or behavior changes.
 
+### Build
+
+- The package build now runs with a 6 GB Node heap. The rollup build peaks above Node's default ~2 GB heap on CI runners, which made the 5.80.9 publish fail with "JavaScript heap out of memory".
+
 ## 5.80.8
 
 ### Tool annotations match what the tools do

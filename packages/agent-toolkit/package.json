@@ -24,7 +24,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "rollup -c",
+    "build": "NODE_OPTIONS=--max-old-space-size=6144 rollup -c",
     "prettier": "prettier --write \"src/**/*.ts\" --ignore-path \"../../.prettierignore\"",
     "lint": "eslint --fix \"src/**/*.ts\" --ignore-path \"../../.eslintignore\"",
     "test": "jest -c",
