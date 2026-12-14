@@ -24,3 +24,11 @@ describe('UpdateColumnTool rollupFunction', () => {
     expect((await run({ rollupFunction: null })).capabilities).toEqual({ calculated: null });
   });
 });
+
+describe('UpdateColumnTool annotations', () => {
+  it('is marked destructive because new settings replace the old ones, e.g. removing status or dropdown labels', () => {
+    const tool = new UpdateColumnTool(createMockApiClient().mockApiClient);
+    expect(tool.annotations.readOnlyHint).toBe(false);
+    expect(tool.annotations.destructiveHint).toBe(true);
+  });
+});
