@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.80.8
+
+### Tool annotations match what the tools do
+
+- `submit_bug_or_feature_request`: `readOnlyHint` and `idempotentHint` are now `false`. Each call files a new report, so it has a side effect and repeating it files a duplicate. `ToolType` stays `READ`, so the tool is still available in read-only mode.
+- `change_item_column_values` and `update_items`: `destructiveHint` is now `true`. Both overwrite existing column values, and the old values are not kept.
+- No schema or behavior changes.
+
 ## 5.80.7
 
 ### `submit_bug_or_feature_request` reports missing tools again, and says which case a tool problem is

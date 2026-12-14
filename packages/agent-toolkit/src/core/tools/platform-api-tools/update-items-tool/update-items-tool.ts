@@ -85,7 +85,7 @@ export class UpdateItemsTool extends BaseMondayApiTool<UpdateItemsToolInput> {
   annotations = createMondayApiAnnotations({
     title: 'Update Multiple Items',
     readOnlyHint: false,
-    destructiveHint: false,
+    destructiveHint: true,
     idempotentHint: true,
   });
 
