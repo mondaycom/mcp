@@ -349,7 +349,7 @@ export const updateDocToolSchema = {
 Operation types:
 - set_name: Rename the document.
 - add_markdown_content: Append markdown as blocks (simplest for text/lists/tables).
-- update_block: Change content of an existing text/code/list/divider block.
+- update_block: Change content of an existing text, code, or list_item block.
 - create_block: Create a new block at a specific position (supports text, list_item, code, divider, page_break, image, video, notice_box, table, layout).
 - delete_blocks: Permanently delete 1–100 blocks in one call. Provide all block IDs in the block_ids array. Works for all block types including BOARD, WIDGET, DOC embed, and GIPHY.
 - replace_block: Delete a block and create a new one in its place. Use for: changing image/video source, table restructure, notice_box theme change.

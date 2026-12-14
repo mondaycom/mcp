@@ -37,7 +37,7 @@ export class GetColumnTypeInfoTool extends BaseMondayApiTool<typeof getNonDeprec
   getDescription(): string {
     return (
       'Retrieves comprehensive information about a specific column type. ' +
-      `Use fetchMode "${ColumnTypeInfoFetchMode.Schema}" (default) to get the JSON schema definition from the API — to understand structure, validation rules, and available properties for column settings. Call this BEFORE any tool that writes column settings: create_column, update_column, and manage_object_schema_columns. ` +
+      `Use fetchMode "${ColumnTypeInfoFetchMode.Schema}" (default) to get the JSON schema definition from the API — to understand structure, validation rules, and available properties for column settings. Call this BEFORE any tool that writes column settings: create_column and update_column. ` +
       `Use fetchMode "${ColumnTypeInfoFetchMode.Guidelines}" to get only guidelines.filter and guidelines.aggregation (no schema, no GraphQL round-trip). Call this before building any filter rule that uses compare_value/operator for that column type — e.g. get_board_items_page, board_insights, or a view's filters (create_view, create_view_table, update_view, update_view_table) — and before building board insights aggregation counts. `
     );
   }

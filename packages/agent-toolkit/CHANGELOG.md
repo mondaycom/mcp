@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.80.10
+
+### Tool descriptions no longer point to tools the MCP server doesn't publish
+
+- `change_item_column_values` and `update_items`: dropped the instruction to call `link_board_items_workflow` first.
+- `update_column`: the column revision now comes from `get_board_info`; the `get_board_schema` reference is gone.
+- `create_column`: dropped the pointer to `configure_ai_column`.
+- `get_column_type_info`: the list of tools that write column settings no longer names `manage_object_schema_columns`.
+- `get_board_activity`: dropped the `undo_action` precondition.
+
+### `update_doc` no longer describes block operations it can't do
+
+- `create_block`: the tool description said `parent_block_id` nests into table and layout cells. Only a `notice_box` takes children, as the `parent_block_id` field already said.
+- `update_block`: the operations list included divider blocks. `update_block` takes text, code and list_item content only; a divider is changed with `replace_block`.
+
+No schema, annotation or behavior changes.
+
 ## 5.80.9
 
 ### `update_column` is marked destructive
