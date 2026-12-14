@@ -208,4 +208,11 @@ describe('ChangeItemColumnValuesTool', () => {
       });
     });
   });
+
+  describe('Annotations', () => {
+    it('is marked destructive because it overwrites existing column values', () => {
+      expect(tool.annotations.readOnlyHint).toBe(false);
+      expect(tool.annotations.destructiveHint).toBe(true);
+    });
+  });
 });

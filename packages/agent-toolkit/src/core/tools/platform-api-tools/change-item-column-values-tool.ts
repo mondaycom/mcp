@@ -44,7 +44,7 @@ export class ChangeItemColumnValuesTool extends BaseMondayApiTool<ChangeItemColu
   annotations = createMondayApiAnnotations({
     title: 'Change Item Column Values',
     readOnlyHint: false,
-    destructiveHint: false,
+    destructiveHint: true,
     idempotentHint: true,
   });
 

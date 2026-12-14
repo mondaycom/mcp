@@ -26,9 +26,9 @@ export class SubmitBugOrFeatureRequestTool extends BaseMondayApiTool<typeof subm
   type = ToolType.READ;
   annotations = createMondayApiAnnotations({
     title: 'Submit Bug or Feature Request',
-    readOnlyHint: true,
+    readOnlyHint: false,
     destructiveHint: false,
-    idempotentHint: true,
+    idempotentHint: false,
   });
 
   getDescription(): string {

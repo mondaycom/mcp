@@ -68,4 +68,12 @@ describe('SubmitBugOrFeatureRequestTool', () => {
     expect(description).toContain('A missing tool is still worth reporting');
     expect(description).not.toContain('do not file a bug or feature request');
   });
+
+  it('is not read-only or idempotent, because each call files a new report', () => {
+    const tool = new SubmitBugOrFeatureRequestTool(mocks.mockApiClient);
+
+    expect(tool.annotations.readOnlyHint).toBe(false);
+    expect(tool.annotations.destructiveHint).toBe(false);
+    expect(tool.annotations.idempotentHint).toBe(false);
+  });
 });

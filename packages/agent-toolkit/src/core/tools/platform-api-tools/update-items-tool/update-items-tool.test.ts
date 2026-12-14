@@ -623,4 +623,13 @@ describe('Update Items Tool Behaviour', () => {
       expect(result.success).toBe(true);
     });
   });
+
+  describe('Annotations', () => {
+    it('is marked destructive because it overwrites existing column values', () => {
+      const tool = new UpdateItemsTool(createMockApiClient().mockApiClient);
+
+      expect(tool.annotations.readOnlyHint).toBe(false);
+      expect(tool.annotations.destructiveHint).toBe(true);
+    });
+  });
 });
