@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.80.10
+
+### Tool descriptions no longer point to tools the MCP server doesn't publish
+
+- `change_item_column_values` and `update_items`: dropped the instruction to call `link_board_items_workflow` first.
+- `update_column`: the column revision now comes from `get_board_info`; the `get_board_schema` reference is gone.
+- `create_column`: dropped the pointer to `configure_ai_column`.
+- `get_column_type_info`: the list of tools that write column settings no longer names `manage_object_schema_columns`.
+- `get_board_activity`: dropped the `undo_action` precondition.
+- No schema, annotation or behavior changes.
+
 ## 5.80.9
 
 ### `update_column` is marked destructive
