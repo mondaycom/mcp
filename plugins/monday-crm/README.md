@@ -55,6 +55,9 @@ for OAuth — no API tokens to manage. Skills then compose the MCP's tools
 (`get_user_context`, `get_board_items_page`, `create_update`, etc.) into
 multi-step workflows.
 
+Setup steps, permissions and FAQs for users are in the Help Center article
+[monday CRM plugin for Claude](https://support.monday.com/hc/en-us/articles/41756444437522-monday-CRM-plugin-for-Claude).
+
 ## Install
 
 ### From the community plugin directory (after acceptance)

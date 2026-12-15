@@ -3,6 +3,11 @@
 All notable changes to the `monday-crm` Claude plugin are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.6.5] — 2026-12-15
+
+### Changed
+- `supportUrl` in `plugin.json` now points at the monday.com Help Center article for this plugin ([monday CRM plugin for Claude](https://support.monday.com/hc/en-us/articles/41756444437522-monday-CRM-plugin-for-Claude)) instead of the Help Center home page. The README links to it too. No skill or connector changes.
+
 ## [0.6.4] — 2026-12-02
 
 ### Changed
