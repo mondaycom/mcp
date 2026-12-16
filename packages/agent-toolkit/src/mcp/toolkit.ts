@@ -1,15 +1,16 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolResult, ServerCapabilities } from '@modelcontextprotocol/sdk/types';
 import { ApiClient, QueryVariables, RequestOptions } from '@mondaydotcomorg/api';
 import { getFilteredToolInstances } from '../utils/tools/tools-filtering.utils';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { Tool } from '../core/tool';
+import { Tool, ToolOutputType } from '../core/tool';
 import { MondayAgentToolkitConfig } from '../core/monday-agent-toolkit';
 import { ManageToolsTool } from '../core/tools/platform-api-tools/manage-tools-tool';
 import { DynamicToolManager } from './dynamic-tool-manager';
 import { API_VERSION } from 'src/utils/version.utils';
-import { stringifyIfObject } from 'src/utils/object.utils';
+import { formatToolError, INVALID_TOOL_ARGS_CODE, ToolValidationError } from '../utils/error.utils';
 
 export interface GetToolsOptions {
   schemaFormat?: 'zod' | 'json';
@@ -20,16 +21,6 @@ type ApiComplexity = {
   before?: number | null;
   after?: number | null;
   reset_in_x_seconds?: number | null;
-};
-
-type ComplexityMetadata = {
-  complexity: ApiComplexity;
-  complexities?: ApiComplexity[];
-};
-
-type ComplexityTrackingApiClient = ApiClient & {
-  startComplexityTracking?: () => void;
-  consumeComplexityMetadata?: () => ComplexityMetadata | undefined;
 };
 
 const COMPLEXITY_SELECTION = `complexity {
@@ -43,15 +34,14 @@ const COMPLEXITY_SELECTION = `complexity {
  * Monday Agent Toolkit providing an MCP server with monday.com tools
  */
 export class MondayAgentToolkit extends McpServer {
-  private readonly mondayApiClient: ComplexityTrackingApiClient;
+  private readonly mondayApiClient: ApiClient;
   private readonly mondayApiToken: string | (() => string);
   private readonly context?: MondayAgentToolkitConfig['context'];
   private readonly toolkitConfig: MondayAgentToolkitConfig;
   private readonly dynamicToolManager: DynamicToolManager = new DynamicToolManager();
   private toolInstances: Tool<any, any>[] = [];
   private managementTool: Tool<any, any> | null = null;
-  private isComplexityTracking = false;
-  private trackedComplexities: ApiComplexity[] = [];
+  private readonly complexities = new AsyncLocalStorage<ApiComplexity[]>();
 
   /**
    * Creates a new instance of the Monday Agent Toolkit
@@ -80,6 +70,8 @@ export class MondayAgentToolkit extends McpServer {
     this.context = {
       ...config.context,
       apiVersion: config.mondayApiVersion ?? API_VERSION,
+      fetchConfig: config.fetchConfig ?? config.context?.fetchConfig,
+      ...(config.deps ? { deps: { ...config.context?.deps, ...config.deps } } : {}),
     };
 
     this.registerTools(config);
@@ -92,7 +84,7 @@ export class MondayAgentToolkit extends McpServer {
   /**
    * Create and configure the Monday API client
    */
-  private createApiClient(token: string, config: MondayAgentToolkitConfig): ComplexityTrackingApiClient {
+  private createApiClient(token: string, config: MondayAgentToolkitConfig): ApiClient {
     const client = new ApiClient({
       token,
       apiVersion: config.mondayApiVersion ?? API_VERSION,
@@ -109,35 +101,21 @@ export class MondayAgentToolkit extends McpServer {
     return this.createComplexityTrackingClient(client);
   }
 
-  private createComplexityTrackingClient(client: ApiClient): ComplexityTrackingApiClient {
-    const trackedClient = client as ComplexityTrackingApiClient;
+  private createComplexityTrackingClient(client: ApiClient): ApiClient {
     if (typeof client.request !== 'function') {
-      return trackedClient;
+      return client;
     }
 
     const originalRequest = client.request.bind(client);
 
-    trackedClient.startComplexityTracking = () => {
-      this.startComplexityTracking();
-    };
-
-    trackedClient.consumeComplexityMetadata = () => {
-      return this.consumeComplexityMetadata();
-    };
-
-    trackedClient.request = async <T>(
-      query: string,
-      variables?: QueryVariables,
-      options?: RequestOptions,
-    ): Promise<T> => {
-      const complexityQuery = this.isComplexityTracking
-        ? this.addComplexitySelection(query)
-        : { query, injected: false };
+    client.request = async <T>(query: string, variables?: QueryVariables, options?: RequestOptions): Promise<T> => {
+      const tracked = this.complexities.getStore();
+      const complexityQuery = tracked ? this.addComplexitySelection(query) : { query, injected: false };
       const response = await originalRequest<T>(complexityQuery.query, variables, options);
       const complexity = this.extractComplexity(response);
 
-      if (this.isComplexityTracking && complexity) {
-        this.trackedComplexities.push(complexity);
+      if (tracked && complexity) {
+        tracked.push(complexity);
       }
 
       if (complexityQuery.injected && this.isRecord(response)) {
@@ -148,29 +126,7 @@ export class MondayAgentToolkit extends McpServer {
       return response;
     };
 
-    return trackedClient;
-  }
-
-  private startComplexityTracking(): void {
-    this.isComplexityTracking = true;
-    this.trackedComplexities = [];
-  }
-
-  private consumeComplexityMetadata(): ComplexityMetadata | undefined {
-    this.isComplexityTracking = false;
-    const trackedComplexities = this.trackedComplexities;
-    this.trackedComplexities = [];
-
-    if (!trackedComplexities.length) {
-      return undefined;
-    }
-
-    const latestComplexity = trackedComplexities[trackedComplexities.length - 1];
-
-    return {
-      complexity: latestComplexity,
-      ...(trackedComplexities.length > 1 ? { complexities: trackedComplexities } : {}),
-    };
+    return client;
   }
 
   private addComplexitySelection(query: string): { query: string; injected: boolean } {
@@ -280,7 +236,7 @@ export class MondayAgentToolkit extends McpServer {
       async (args: any, _extra: any) => {
         try {
           const result = await this.executeTool(tool, args);
-          return this.formatToolResult(result.content, result.metadata);
+          return this.formatToolResult(result);
         } catch (error) {
           return this.handleToolError(error, tool.name);
         }
@@ -370,6 +326,7 @@ export class MondayAgentToolkit extends McpServer {
     description: string;
     schema: any;
     annotations: any;
+    tags?: string[];
     handler: (params: any, extra?: any) => Promise<CallToolResult>;
   }> {
     const allTools = [...this.toolInstances];
@@ -384,6 +341,7 @@ export class MondayAgentToolkit extends McpServer {
       description: tool.getDescription(),
       schema: this.getSchemaForTool(tool, options),
       annotations: tool.annotations,
+      tags: tool.tags,
       handler: this.createMcpToolHandler(tool),
     }));
   }
@@ -401,7 +359,7 @@ export class MondayAgentToolkit extends McpServer {
         // inputSchema is already a Zod schema object definition, so we wrap it with z.object()
         const parsedArgs = z.object(inputSchema).safeParse(params);
         if (!parsedArgs.success) {
-          throw new Error(`Invalid arguments: ${parsedArgs.error.message}`);
+          throw new ToolValidationError(`Invalid arguments: ${parsedArgs.error.message}`, INVALID_TOOL_ARGS_CODE);
         }
         const result = await tool.execute(parsedArgs.data);
         return result.content;
@@ -421,13 +379,9 @@ export class MondayAgentToolkit extends McpServer {
     return async (params: any, extra?: any): Promise<CallToolResult> => {
       try {
         const result = await this.executeTool(tool, params, extra);
-        return this.formatToolResult(result.content, result.metadata);
+        return this.formatToolResult(result);
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        return {
-          content: [{ type: 'text', text: `Error: ${errorMessage}` }],
-          isError: true,
-        };
+        return formatToolError(error, { toolName: tool.name });
       }
     };
   }
@@ -457,37 +411,25 @@ export class MondayAgentToolkit extends McpServer {
    */
   private async executeTool(tool: Tool<any, any>, args?: any, extra?: any) {
     const inputSchema = tool.getInputSchema();
-    const tracker = this.mondayApiClient;
-
-    tracker.startComplexityTracking?.();
-
-    try {
-      const result = inputSchema
-        ? await tool.execute(this.parseToolArgs(inputSchema, args), extra)
-        : await tool.execute(undefined, extra);
-      const complexityMetadata = tracker.consumeComplexityMetadata?.();
-
-      if (!complexityMetadata) {
-        return result;
-      }
-
-      return {
-        ...result,
-        metadata: {
-          ...result.metadata,
-          ...complexityMetadata,
-        },
-      };
-    } catch (error) {
-      tracker.consumeComplexityMetadata?.();
-      throw error;
-    }
+    const tracked: ApiComplexity[] = [];
+    const result = await this.complexities.run(tracked, () =>
+      inputSchema ? tool.execute(this.parseToolArgs(inputSchema, args), extra) : tool.execute(undefined, extra),
+    );
+    if (!tracked.length) return result;
+    return {
+      ...result,
+      metadata: {
+        ...result.metadata,
+        complexity: tracked[tracked.length - 1],
+        ...(tracked.length > 1 ? { complexities: tracked } : {}),
+      },
+    };
   }
 
   private parseToolArgs(inputSchema: z.ZodRawShape, args: any) {
     const parsedArgs = z.object(inputSchema).safeParse(args);
     if (!parsedArgs.success) {
-      throw new Error(`Invalid arguments: ${parsedArgs.error.message}`);
+      throw new ToolValidationError(`Invalid arguments: ${parsedArgs.error.message}`, INVALID_TOOL_ARGS_CODE);
     }
 
     return parsedArgs.data;
@@ -496,41 +438,35 @@ export class MondayAgentToolkit extends McpServer {
   /**
    * Format the tool result into the expected MCP format
    */
-  private formatToolResult(content: string | Record<string, any>, metadata?: Record<string, unknown>): CallToolResult {
-    const result: CallToolResult =
-      typeof content === 'string'
-        ? {
-            content: [{ type: 'text', text: content }],
-          }
-        : {
-            structuredContent: content,
-            content: [{ type: 'text', text: JSON.stringify(content) }],
-          };
+  private formatToolResult(
+    result: Pick<ToolOutputType<Record<string, unknown>>, 'content' | 'isError' | 'metadata'>,
+  ): CallToolResult {
+    const { content, isError, metadata } = result;
+    const meta = metadata && Object.keys(metadata).length ? { _meta: metadata } : {};
 
-    if (metadata && Object.keys(metadata).length > 0) {
+    if (typeof content === 'string') {
       return {
-        ...result,
-        _meta: metadata,
+        content: [{ type: 'text', text: content }],
+        ...meta,
+        ...(isError ? { isError: true } : {}),
       };
     }
 
-    return result;
+    return {
+      structuredContent: content,
+      content: [{ type: 'text', text: JSON.stringify(content) }],
+      ...meta,
+      ...(isError ? { isError: true } : {}),
+    };
   }
 
   /**
    * Handle tool execution errors
    */
   private handleToolError(error: unknown, toolName: string): CallToolResult {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-
-    return {
-      content: [
-        {
-          type: 'text',
-          text: `Failed to execute tool ${toolName}: ${errorMessage}`,
-        },
-      ],
-      isError: true,
-    };
+    return formatToolError(error, {
+      toolName,
+      errorPrefix: `Failed to execute tool ${toolName}: `,
+    });
   }
 }

@@ -1,14 +1,24 @@
 import { z } from 'zod';
 import { BaseMondayApiTool, MondayApiToolContext, createMondayApiAnnotations } from './base-monday-api-tool';
 import { ToolInputType, ToolOutputType, ToolType } from '../../tool';
-import { buildClientSchema, GraphQLSchema, IntrospectionQuery, parse, validate } from 'graphql';
+import {
+  buildClientSchema,
+  DocumentNode,
+  GraphQLSchema,
+  IntrospectionQuery,
+  OperationTypeNode,
+  parse,
+  validate,
+} from 'graphql';
 import { ApiClient } from '@mondaydotcomorg/api';
 import { introspectionQuery } from '../../../monday-graphql';
-import { API_VERSION, rethrowWithContext } from '../../../utils';
+import { API_VERSION } from '../../../utils/version.utils';
+import { rethrowWithContext, ToolValidationError, INVALID_VARIABLES_JSON_CODE, GRAPHQL_VALIDATION_FAILED_CODE, GRAPHQL_SCHEMA_LOAD_FAILED_CODE } from '../../../utils/error.utils';
+import { withPublicSchemaHeader } from './utils/api-client.utils';
 
 export const allMondayApiToolSchema = {
   query: z.string().describe('Custom GraphQL query/mutation. you need to provide the full query / mutation'),
-  variables: z.string().describe('JSON string containing the variables for the GraphQL operation'),
+  variables: z.string().default('{}').describe('JSON string containing the variables for the GraphQL operation'),
 };
 
 interface GraphQLResponse {
@@ -34,8 +44,8 @@ export class AllMondayApiTool extends BaseMondayApiTool<typeof allMondayApiToolS
   });
   private static schemaCache: Record<string, GraphQLSchema> = {};
 
-  constructor(mondayApi: ApiClient, context?: MondayApiToolContext) {
-    super(mondayApi, context);
+  constructor(mondayApi: ApiClient | (() => ApiClient), context?: MondayApiToolContext) {
+    super(typeof mondayApi === 'function' ? () => withPublicSchemaHeader(mondayApi()) : withPublicSchemaHeader(mondayApi), context);
   }
 
   getDescription(): string {
@@ -60,13 +70,58 @@ export class AllMondayApiTool extends BaseMondayApiTool<typeof allMondayApiToolS
 
       return schema;
     } catch (error) {
-      throw new Error(`Failed to load GraphQL schema: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new ToolValidationError(
+        `Failed to load GraphQL schema: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        GRAPHQL_SCHEMA_LOAD_FAILED_CODE,
+      );
     }
   }
 
-  private async validateOperation(queryString: string, version: string): Promise<string[]> {
+  protected countGraphqlOperations(documentAST: DocumentNode): {
+    graphql_queries: Record<string, number>;
+    graphql_mutations: Record<string, number>;
+  } {
+    const graphql_queries: Record<string, number> = {};
+    const graphql_mutations: Record<string, number> = {};
+
+    for (const definition of documentAST.definitions) {
+      if (definition.kind !== 'OperationDefinition') {
+        continue;
+      }
+
+      const counts =
+        definition.operation === OperationTypeNode.MUTATION
+          ? graphql_mutations
+          : definition.operation === OperationTypeNode.QUERY
+            ? graphql_queries
+            : null;
+
+      if (!counts) {
+        continue;
+      }
+
+      for (const selection of definition.selectionSet.selections) {
+        if (selection.kind !== 'Field') {
+          continue;
+        }
+
+        const fieldKey = selection.name.value;
+        counts[fieldKey] = (counts[fieldKey] ?? 0) + 1;
+      }
+    }
+
+    return { graphql_queries, graphql_mutations };
+  }
+
+  protected recordGraphqlOperationCounts(documentAST: DocumentNode): void {
+    const { graphql_queries, graphql_mutations } = this.countGraphqlOperations(documentAST);
+    this.sessionContext.metadata ??= {};
+    this.sessionContext.metadata.graphql_queries = graphql_queries;
+    this.sessionContext.metadata.graphql_mutations = graphql_mutations;
+  }
+
+  private async validateOperation(documentAST: DocumentNode, version: string): Promise<string[]> {
     const schema = await this.loadSchema(version);
-    const documentAST = parse(queryString);
     const errors = validate(schema, documentAST);
     return errors.map((error) => error.message);
   }
@@ -78,12 +133,18 @@ export class AllMondayApiTool extends BaseMondayApiTool<typeof allMondayApiToolS
     try {
       parsedVariables = JSON.parse(variables);
     } catch (error) {
-      throw new Error(`Error parsing variables: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      throw new ToolValidationError(
+        `Error parsing variables: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        INVALID_VARIABLES_JSON_CODE,
+      );
     }
 
-    const validationErrors = await this.validateOperation(query, this.context?.apiVersion ?? API_VERSION);
+    const documentAST = parse(query);
+    this.recordGraphqlOperationCounts(documentAST);
+
+    const validationErrors = await this.validateOperation(documentAST, this.context?.apiVersion ?? API_VERSION);
     if (validationErrors.length > 0) {
-      throw new Error(validationErrors.join(', '));
+      throw new ToolValidationError(validationErrors.join(', '), GRAPHQL_VALIDATION_FAILED_CODE);
     }
 
     try {

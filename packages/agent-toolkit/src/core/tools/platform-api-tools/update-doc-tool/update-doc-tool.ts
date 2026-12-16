@@ -1,6 +1,7 @@
 import {
   updateDocBlock,
   deleteDocBlock,
+  deleteDocBlocks,
   createDocBlocks,
   updateDocName,
   addContentToDocFromMarkdown,
@@ -16,6 +17,8 @@ import {
   UpdateDocBlockMutationVariables,
   DeleteDocBlockMutation,
   DeleteDocBlockMutationVariables,
+  DeleteDocBlocksMutation,
+  DeleteDocBlocksMutationVariables,
   CreateDocBlocksMutation,
   CreateDocBlocksMutationVariables,
   UpdateDocNameMutation,
@@ -28,7 +31,17 @@ import { ToolInputType, ToolOutputType, ToolType } from '../../../tool';
 import { BaseMondayApiTool, createMondayApiAnnotations } from '../base-monday-api-tool';
 import { buildUpdateBlockContent, buildCreateBlockInput, applyCommentToDelta } from './update-doc-tool.helpers';
 import { updateDocToolSchema, UpdateBlockContent, CreateBlock } from './update-doc-tool.schema';
+import { resolveBoardViewDoc } from '../utils/board-view-doc.utils';
 import { mentionsListSchema } from '../create-update-tool/create-update-tool';
+import {
+  buildToolErrorStructuredContent,
+  EMPTY_API_RESPONSE_CODE,
+  MISSING_REQUIRED_PARAMETER_CODE,
+  rethrowWithContext,
+  TOOL_EXECUTION_FAILED_CODE,
+  ToolValidationError,
+} from '../../../../utils';
+import { ToolErrorEntry } from '../../../../utils/graphql-error.types';
 
 export { updateDocToolSchema };
 
@@ -71,21 +84,23 @@ export class UpdateDocTool extends BaseMondayApiTool<typeof updateDocToolSchema>
   });
 
   getDescription(): string {
-    return `Update an existing monday.com document. Provide doc_id (preferred) or object_id, plus an ordered operations array (executed sequentially, stops on first failure).
+    return `Update an existing monday.com document. Provide doc_id (preferred), object_id, or board_id + view_id, plus an ordered operations array (executed sequentially, stops on first failure).
+
+IDENTIFYING THE DOC: A doc can live in a workspace, on an item, or as a board view. For a doc that lives as a board view, you only have a board URL — pass board_id and view_id from https://<slug>.monday.com/boards/<board_id>/views/<view_id> and they will be resolved to the doc.
 
 OPERATIONS:
 - set_name: Rename the document.
 - add_markdown_content: Append markdown as blocks (or insert after a block). Best for text, headings, lists, simple tables — no block IDs needed.
 - update_block: Update content of an existing text, code, or list_item block in-place.
-- create_block: Create a new block at a precise position. Use parent_block_id to nest inside notice_box, table cell, or layout cell.
-- delete_block: Remove any block. The ONLY option for BOARD, WIDGET, DOC embed, and GIPHY blocks.
+- create_block: Create a new block at a precise position. Use parent_block_id to nest inside a notice_box. Table and layout cells cannot be nested into.
+- delete_blocks: Permanently delete 1–100 blocks in one call. Provide all block IDs in the block_ids array. The ONLY option for BOARD, WIDGET, DOC embed, and GIPHY blocks.
 - replace_block: Delete a block and create a new one in its place (use when update_block is not supported).
 - add_comment: Create a new comment or reply on the document (doc-level, block-level, or text-selection).
 
 WHEN TO USE EACH OPERATION:
 - text / code / list_item → update_block. Use replace_block to change subtype (e.g. NORMAL_TEXT→LARGE_TITLE)
 - divider / table / image / video / notice_box / layout → replace_block (properties immutable after creation)
-- BOARD / WIDGET / DOC / GIPHY → delete_block only
+- BOARD / WIDGET / DOC / GIPHY → delete_blocks only
 
 GETTING BLOCK IDs: Call read_docs with include_blocks: true — returns id, type, position, and content per block.
 
@@ -97,6 +112,8 @@ BLOCK CONTENT (delta_format): Array of insert ops. Last op MUST be {insert: {tex
 - Supported attributes: bold, italic, underline, strike, code, link, color, background (not applicable to mention/column_value ops)
 
 IMAGE WITH ASSET: For asset-based images, use create_block with block_type "image" and asset_id (instead of public_url). add_markdown_content does NOT support asset images — for mixed content, alternate add_markdown_content (text) and create_block (image) operations in sequence.
+
+BATCHING DELETES: delete_blocks accepts 1..100 IDs. Put ALL IDs in one operation's block_ids array. Never emit multiple delete_blocks operations in a row.
 
 COMMENTS:
 - add_comment: Create a new comment or reply on the document. Three scopes:
@@ -112,42 +129,70 @@ COMMENTS:
   }
 
   protected async executeInternal(input: ToolInputType<typeof updateDocToolSchema>): Promise<ToolOutputType<never>> {
-    if (!input.doc_id && !input.object_id) {
-      return { content: 'Error: Either doc_id or object_id must be provided.' };
+    if (!input.doc_id && !input.object_id && !input.board_id) {
+      throw new ToolValidationError(
+        'Either doc_id, object_id, or board_id (with view_id) must be provided.',
+        MISSING_REQUIRED_PARAMETER_CODE,
+      );
     }
 
     this.sessionContext.metadata = {
       ...this.sessionContext.metadata,
       operation_types: input.operations?.map((op) => op.operation_type),
       operation_count: input.operations?.length ?? 0,
+      items_count: input.operations?.length ?? 0,
       ...(input.object_id && { object_id: input.object_id }),
+      ...(input.board_id && { board_id: input.board_id, view_id: input.view_id }),
     };
 
     try {
-      // Resolve doc_id from object_id if needed
       let docId = input.doc_id;
+      let objectId = input.object_id;
+
+      // A doc that lives as a board view has to be resolved through its board first.
+      if (!docId && !objectId && input.board_id) {
+        const resolved = await resolveBoardViewDoc(this.mondayApi, input.board_id, input.view_id);
+        if (!resolved.ok) {
+          throw new ToolValidationError(resolved.error, TOOL_EXECUTION_FAILED_CODE);
+        }
+        docId = resolved.doc.id;
+        objectId = resolved.doc.object_id;
+      }
+
+      // Resolve doc_id from object_id if needed
       if (!docId) {
         const res = await this.mondayApi.request<GetDocByObjectIdQuery>(getDocByObjectId, {
-          objectId: [input.object_id],
+          objectId,
         });
         const doc = res.docs?.[0];
         if (!doc) {
-          return { content: `Error: No document found for object_id ${input.object_id}.` };
+          throw new ToolValidationError(
+            `No document found for object_id ${objectId}.`,
+            EMPTY_API_RESPONSE_CODE,
+          );
         }
         docId = doc.id;
       }
 
       const results: string[] = [];
+      const errors: ToolErrorEntry[] = [];
       let failedAt: number | null = null;
 
       for (let i = 0; i < input.operations.length; i++) {
         const op = input.operations[i];
         try {
-          const result = await this.executeOperation(docId, op, input.object_id);
+          const result = await this.executeOperation(docId, op, objectId);
           results.push(`- [OK] ${op.operation_type}${result ? `: ${result}` : ''}`);
         } catch (err) {
-          const errMsg = err instanceof Error ? err.message : 'Unknown error';
+          const structuredError = buildToolErrorStructuredContent(err);
+          const errMsg = structuredError.message;
           results.push(`- [FAILED] ${op.operation_type}: ${errMsg}`);
+          errors.push(
+            ...(structuredError.errors ?? []).map((entry) => ({
+              ...entry,
+              path: ['operations', i, ...(entry.path ?? [])],
+            })),
+          );
           failedAt = i;
           break;
         }
@@ -162,14 +207,24 @@ COMMENTS:
         doc_id: docId,
       };
 
+      if (failedAt !== null) {
+        return {
+          content: {
+            message: summary,
+            results,
+            is_partial_success: completed > 0,
+            errors,
+            doc_id: docId,
+          },
+          ...(completed === 0 ? { isError: true } : {}),
+        };
+      }
+
       return {
         content: `${summary}\n\nResults:\n${results.join('\n')}\n\nDoc ID: ${docId}`,
       };
     } catch (error) {
-      const errMsg = error instanceof Error ? error.message : String(error);
-      return {
-        content: `Error: ${errMsg}`,
-      };
+      rethrowWithContext(error, 'update document');
     }
   }
 
@@ -187,8 +242,8 @@ COMMENTS:
         return this.executeUpdateBlock(op.block_id, op.content as UpdateBlockContent);
       case 'create_block':
         return this.executeCreateBlock(docId, op.block as CreateBlock, op.after_block_id, op.parent_block_id);
-      case 'delete_block':
-        return this.executeDeleteBlock(op.block_id);
+      case 'delete_blocks':
+        return this.executeDeleteBlocks(op.block_ids);
       case 'replace_block':
         return this.executeReplaceBlock(
           docId,
@@ -302,11 +357,28 @@ COMMENTS:
     return `Block ${blockId} deleted`;
   }
 
+  private async executeDeleteBlocks(blockIds: string[]): Promise<string> {
+    if (blockIds.length === 0) {
+      throw new Error('block_ids must not be empty');
+    }
+
+    const variables: DeleteDocBlocksMutationVariables = { blockIds };
+    const res = await this.mondayApi.request<DeleteDocBlocksMutation>(deleteDocBlocks, variables);
+
+    if (!res?.delete_doc_blocks || res.delete_doc_blocks.length === 0) {
+      throw new Error('No response from delete_doc_blocks');
+    }
+
+    const deletedIds = res.delete_doc_blocks.map((block) => block.id).join(', ');
+    const count = res.delete_doc_blocks.length;
+    return `${count} block(s) deleted (IDs: ${deletedIds})`;
+  }
+
   private async resolveObjectId(docId: string, objectId?: string): Promise<string> {
     if (objectId) return objectId;
 
     const res = await this.mondayApi.request<GetDocObjectIdByDocIdQuery>(getDocObjectIdByDocId, {
-      docId: [docId],
+      docId,
     });
     const doc = res.docs?.[0];
     if (!doc?.object_id) {
@@ -330,7 +402,7 @@ COMMENTS:
   private async fetchAllBlockContent(
     docId: string,
   ): Promise<Array<{ id: string; type: string; content: Record<string, unknown> }>> {
-    const res = await this.mondayApi.request<GetDocBlockContentQuery>(getDocBlockContent, { docId: [docId] });
+    const res = await this.mondayApi.request<GetDocBlockContentQuery>(getDocBlockContent, { docId });
     const blocks = (res.docs?.[0]?.blocks ?? []).filter((b): b is NonNullable<typeof b> => b != null);
     return blocks.map((block) => {
       // GraphQL JSON scalar may return content as a string — parse it

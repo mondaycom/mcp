@@ -1,15 +1,14 @@
 import { z } from 'zod';
+import { formTokenSchema } from '../form-token.schema';
 import { GraphQLDescriptions } from '../workforms.consts';
-import { Alignment, BackgroundType, Direction, FontSize, Format, LogoPosition, LogoSize } from '../workforms.types';
+import { Alignment, BackgroundType, Direction, FontSize, LayoutType, LogoPosition, LogoSize } from '../workforms.types';
 
 export enum FormActions {
   activate = 'activate',
   deactivate = 'deactivate',
   shortenFormUrl = 'shortenFormUrl',
-  setFormPassword = 'setFormPassword',
   createTag = 'createTag',
   deleteTag = 'deleteTag',
-  updateTag = 'updateTag',
   updateAppearance = 'updateAppearance',
   updateAccessibility = 'updateAccessibility',
   updateFeatures = 'updateFeatures',
@@ -20,7 +19,6 @@ export enum FormActions {
 const tagSchema = z.object({
   id: z.string().describe(GraphQLDescriptions.form.properties.tags.id).optional(),
   name: z.string().describe(GraphQLDescriptions.form.properties.tags.name).optional(),
-  value: z.string().describe(GraphQLDescriptions.form.properties.tags.value).optional(),
   columnId: z.string().describe(GraphQLDescriptions.form.properties.tags.columnId).optional(),
 });
 
@@ -30,7 +28,7 @@ const backgroundSchema = z.object({
 });
 
 const layoutSchema = z.object({
-  format: z.nativeEnum(Format).optional(),
+  type: z.nativeEnum(LayoutType).optional(),
   alignment: z.nativeEnum(Alignment).optional(),
   direction: z.nativeEnum(Direction).optional(),
 });
@@ -50,9 +48,22 @@ const textSchema = z.object({
   size: z.nativeEnum(FontSize).optional(),
 });
 
+export const isHttpsUrl = (value: string): boolean => {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 const redirectAfterSubmissionSchema = z.object({
   enabled: z.boolean().optional(),
-  redirectUrl: z.string().optional(),
+  redirectUrl: z
+    .string()
+    .url()
+    .regex(/^https:\/\/\S+$/, 'redirectUrl must start with https://')
+    .describe(GraphQLDescriptions.formSettings.properties.redirectUrl)
+    .optional(),
 });
 
 const afterSubmissionViewSchema = z.object({
@@ -162,9 +173,8 @@ const formSchema = z.object({
 });
 
 export const updateFormToolSchema = {
-  formToken: z.string(),
+  formToken: formTokenSchema,
   action: z.nativeEnum(FormActions).describe(GraphQLDescriptions.form.operations.updateForm.action),
-  formPassword: z.string().describe(GraphQLDescriptions.formSettings.operations.setFormPassword).optional(),
   tag: tagSchema.describe(GraphQLDescriptions.form.inputs.tag).optional(),
   form: formSchema.describe(GraphQLDescriptions.form.inputs.form.describe).optional(),
 };

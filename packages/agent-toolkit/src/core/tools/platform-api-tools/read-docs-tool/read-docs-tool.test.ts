@@ -4,6 +4,8 @@ import { ReadDocsTool } from './read-docs-tool';
 
 const TOOL_NAME = 'read_docs';
 const DOC_ID = 'doc_123';
+const BOARD_ID = '18429976879';
+const VIEW_ID = '279510271';
 
 // --- shared mocks ---
 
@@ -92,7 +94,13 @@ describe('ReadDocsTool', () => {
     it('should return error when type or ids are missing in content mode', async () => {
       const result = await callToolByNameRawAsync(TOOL_NAME, { mode: 'content' });
 
+      expect(result.isError).toBe(true);
       expect(result.content[0].text).toContain('type and ids are required');
+      expect(result.structuredContent).toEqual(
+        expect.objectContaining({
+          errors: [expect.objectContaining({ code: 'MISSING_REQUIRED_PARAMETER' })],
+        }),
+      );
     });
 
     it('should fall back to object_ids when ids returns no results', async () => {
@@ -120,8 +128,94 @@ describe('ReadDocsTool', () => {
 
       const result = await callToolByNameRawAsync(TOOL_NAME, { type: 'ids', ids: [DOC_ID] });
 
-      expect(result.content[0].text).toContain('Error reading documents');
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain('Failed to read documents');
       expect(result.content[0].text).toContain('Network error');
+      expect(result.structuredContent).toEqual(
+        expect.objectContaining({
+          errors: [expect.objectContaining({ code: 'TOOL_EXECUTION_FAILED' })],
+        }),
+      );
+    });
+  });
+
+  // ─── docs that live as a board view ─────────────────────────────────────────
+
+  describe('board view docs', () => {
+    it('should read the doc of a board view without going through docs()', async () => {
+      mocks.mockRequest
+        .mockResolvedValueOnce({ board_view_docs: [mockDoc] })
+        .mockResolvedValueOnce(mockMarkdownResponse);
+
+      const result = await callToolByNameAsync(TOOL_NAME, { board_id: BOARD_ID, view_id: VIEW_ID });
+
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].id).toBe(DOC_ID);
+      expect(mocks.getMockRequest()).toHaveBeenNthCalledWith(
+        1,
+        expect.anything(),
+        expect.objectContaining({ boardId: BOARD_ID, viewId: VIEW_ID }),
+        // board_view_docs is absent from the default version, so it must be requested explicitly.
+        { versionOverride: '2027-01' },
+      );
+    });
+
+    it('should read every doc view of the board when view_id is omitted', async () => {
+      const secondDoc = { ...mockDoc, id: 'doc_456', name: 'Second Doc' };
+      mocks.mockRequest
+        .mockResolvedValueOnce({ board_view_docs: [mockDoc, secondDoc] })
+        .mockResolvedValue(mockMarkdownResponse);
+
+      const result = await callToolByNameAsync(TOOL_NAME, { board_id: BOARD_ID });
+
+      expect(result.data).toHaveLength(2);
+      expect(mocks.getMockRequest()).toHaveBeenNthCalledWith(
+        1,
+        expect.anything(),
+        expect.objectContaining({ boardId: BOARD_ID, viewId: undefined }),
+        { versionOverride: '2027-01' },
+      );
+    });
+
+    it('should not require type and ids when board_id is provided', async () => {
+      mocks.mockRequest
+        .mockResolvedValueOnce({ board_view_docs: [mockDoc] })
+        .mockResolvedValueOnce(mockMarkdownResponse);
+
+      const result = await callToolByNameRawAsync(TOOL_NAME, { board_id: BOARD_ID, view_id: VIEW_ID });
+
+      expect(result.content[0].text).not.toContain('type and ids are required');
+    });
+
+    it('should explain when the view holds no doc', async () => {
+      mocks.mockRequest.mockResolvedValueOnce({ board_view_docs: [] });
+
+      const result = await callToolByNameRawAsync(TOOL_NAME, { board_id: BOARD_ID, view_id: VIEW_ID });
+
+      expect(result.content[0].text).toContain(`No doc found for view ${VIEW_ID} on board ${BOARD_ID}`);
+    });
+
+    it('should report when the board has no doc views', async () => {
+      mocks.mockRequest.mockResolvedValueOnce({ board_view_docs: [] });
+
+      const result = await callToolByNameRawAsync(TOOL_NAME, { board_id: BOARD_ID });
+
+      expect(result.content[0].text).toContain(`Board ${BOARD_ID} has no doc views`);
+    });
+
+    it('should request blocks when include_blocks is set', async () => {
+      mocks.mockRequest
+        .mockResolvedValueOnce({ board_view_docs: [{ ...mockDoc, blocks: [] }] })
+        .mockResolvedValueOnce(mockMarkdownResponse);
+
+      await callToolByNameAsync(TOOL_NAME, { board_id: BOARD_ID, view_id: VIEW_ID, include_blocks: true });
+
+      expect(mocks.getMockRequest()).toHaveBeenNthCalledWith(
+        1,
+        expect.anything(),
+        expect.objectContaining({ includeBlocks: true }),
+        { versionOverride: '2027-01' },
+      );
     });
   });
 
@@ -150,7 +244,13 @@ describe('ReadDocsTool', () => {
     it('should return error when doc_id is missing in version_history mode', async () => {
       const result = await callToolByNameRawAsync(TOOL_NAME, { mode: 'version_history' });
 
+      expect(result.isError).toBe(true);
       expect(result.content[0].text).toContain('ids is required');
+      expect(result.structuredContent).toEqual(
+        expect.objectContaining({
+          errors: [expect.objectContaining({ code: 'MISSING_REQUIRED_PARAMETER' })],
+        }),
+      );
     });
 
     it('should return no history message when no restoring points found', async () => {
@@ -288,8 +388,14 @@ describe('ReadDocsTool', () => {
 
       const result = await callToolByNameRawAsync(TOOL_NAME, { mode: 'version_history', ids: [DOC_ID] });
 
-      expect(result.content[0].text).toContain('Error fetching version history');
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain('Failed to fetch version history');
       expect(result.content[0].text).toContain('Network error');
+      expect(result.structuredContent).toEqual(
+        expect.objectContaining({
+          errors: [expect.objectContaining({ code: 'TOOL_EXECUTION_FAILED' })],
+        }),
+      );
     });
   });
 
@@ -498,6 +604,26 @@ describe('ReadDocsTool', () => {
         expect.stringContaining('GetDocComments'),
         expect.objectContaining({ boardId: 'obj_456', updatesLimit: 10 }),
       );
+    });
+
+    it('should not pass a limit to boards() so docs attached to an item are returned', async () => {
+      mocks.mockRequest
+        .mockResolvedValueOnce(mockDocsResponse)
+        .mockResolvedValueOnce(mockMarkdownResponse)
+        .mockResolvedValueOnce(mockCommentsResponse)
+        .mockResolvedValueOnce(mockBlockContentResponse);
+
+      await callToolByNameAsync(TOOL_NAME, {
+        type: 'ids',
+        ids: [DOC_ID],
+        include_comments: true,
+      });
+
+      const commentsCall = mocks
+        .getMockRequest()
+        .mock.calls.find(([query]: [string]) => query.includes('GetDocComments'));
+      expect(commentsCall?.[0]).toContain('boards(ids: [$boardId])');
+      expect(commentsCall?.[0]).not.toMatch(/boards\(ids: \[\$boardId\], limit/);
     });
 
     it('should skip items with no updates', async () => {

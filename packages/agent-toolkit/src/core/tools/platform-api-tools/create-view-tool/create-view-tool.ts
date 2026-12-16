@@ -10,6 +10,8 @@ import {
 import { createView } from './create-view-tool.graphql';
 import { ToolInputType, ToolOutputType, ToolType } from '../../../tool';
 import { BaseMondayApiTool, createMondayApiAnnotations } from '../base-monday-api-tool';
+import { ColumnTypeInfoFetchMode } from '../get-column-type-info/get-column-type-info-fetch-mode';
+import { parseFormViewToken } from '../utils/form-view-token';
 
 export const createViewToolSchema = {
   boardId: z.string().describe('The board ID to create the view on'),
@@ -67,6 +69,8 @@ export class CreateViewTool extends BaseMondayApiTool<typeof createViewToolSchem
   getDescription(): string {
     return `Create a new board view (tab) with optional filters and sorting. This creates a saved view on a monday.com board that users can switch to.
 
+[REQUIRED PRECONDITION]: If you pass filters or sorting, call get_board_info first with filters.columns.only to get the board column IDs, column types, and status label indexes without fetching views. Filter rules reference real column IDs and, for status columns, numeric label indexes — do not guess them. Before sending the filters, use get_column_type_info with fetchMode "${ColumnTypeInfoFetchMode.Guidelines}" and use data.guidelines.filter (null if that type has no documented rules).
+
 Filter operators: any_of, not_any_of, is_empty, is_not_empty, greater_than, lower_than, between, contains_text, not_contains_text
 
 Example filter for people column: { "rules": [{ "column_id": "people", "compare_value": ["person-12345"], "operator": "any_of" }] }
@@ -95,8 +99,14 @@ Example filter for status column: { "rules": [{ "column_id": "status", "compare_
       return { content: 'Failed to create view - no response from API' };
     }
 
+    const created = `View "${res.create_view.name}" (ID: ${res.create_view.id}, type: ${res.create_view.type}) successfully created`;
+    const formToken = parseFormViewToken(res.create_view.view_specific_data_str);
+    if (!formToken) {
+      return { content: created };
+    }
+
     return {
-      content: `View "${res.create_view.name}" (ID: ${res.create_view.id}, type: ${res.create_view.type}) successfully created`,
+      content: `${created}. formToken: ${formToken}. Configure this form with update_form and form_questions_editor using this formToken; update_view cannot change form settings.`,
     };
   }
 }

@@ -1,6 +1,7 @@
 export const GraphQLDescriptions = {
   commonArgs: {
     questionId: 'Question ID. Required for update/delete.',
+    formToken: 'The bare WorkForm token (e.g. "abc123"), as returned by create_form or get_form. Not a URL.',
   },
   form: {
     operations: {
@@ -33,9 +34,8 @@ export const GraphQLDescriptions = {
       tags: {
         description:
           'Array of tracking tags for categorization and analytics (e.g., UTM parameters for marketing tracking).',
-        id: 'Required for update/delete. Auto-generated.',
+        id: 'Required for delete. Auto-generated.',
         name: 'Required for create. Cannot be updated.',
-        value: 'Required for create/update.',
         columnId: 'Auto-generated. Cannot be updated.',
       },
     },
@@ -45,7 +45,7 @@ export const GraphQLDescriptions = {
       input: 'Complete form configuration object containing properties to create or update.',
       questions: 'All question IDs in order. Must include every existing ID. Required for updateQuestionOrder.',
       questionId: 'Question ID. Required for update/delete.',
-      tag: 'Tag to create/update/delete. Delete: id only. Create: name+value (id/columnId auto-generated). Update: id+new value.',
+      tag: 'Tag to create/delete. Delete: id only. Create: name (id/columnId auto-generated).',
       form: {
         describe: 'Form data to update (patch semantics).',
         appearance: 'Patch. Required for updateAppearance.',
@@ -56,6 +56,13 @@ export const GraphQLDescriptions = {
       },
     },
     args: {
+      destinationWorkspaceId: 'ID of the workspace in which the form and its board are created.',
+      destinationFolderId: 'ID of the folder for the form board in the destination workspace.',
+      destinationFolderName: 'Name of the folder for the form board in the destination workspace.',
+      boardKind:
+        'Board kind for the board that stores form responses. "private": a private board, "public": a public board, "share": a shareable board.',
+      boardOwnerIds: 'User IDs to set as owners of the board that stores form responses.',
+      boardOwnerTeamIds: 'Team IDs to set as owners of the board that stores form responses.',
       destinationName: 'Board name (stores form responses).',
       boardSubscriberIds: 'User IDs to notify on board activity.',
       boardSubscriberTeamsIds: 'Team IDs to notify on board activity.',
@@ -64,12 +71,13 @@ export const GraphQLDescriptions = {
   formSettings: {
     operations: {
       updateFormSettings: 'Update form configuration including features, appearance, and accessibility options.',
-      setFormPassword: 'Required for setFormPassword action.',
       shortenUrl: 'Shorten a URL for a form and store it in the form settings. Returns the shortened link object.',
     },
     properties: {
-      passwordEnabled: 'Can only be set to false. Use setFormPassword to enable.',
+      passwordEnabled: 'Can only be set to false. A password is set in the WorkForms UI.',
       closeDateValue: 'ISO timestamp.',
+      redirectUrl:
+        'Absolute URL to send respondents to after they submit. Must start with https:// (http:, javascript: and data: URLs are rejected).',
       includeNameQuestion: 'Adds name column as a form question.',
       includeUpdateQuestion: 'Adds updates/comments field linked to the board item.',
       syncQuestionAndColumnsTitles: 'Syncs question titles with board column names.',
@@ -83,9 +91,6 @@ export const GraphQLDescriptions = {
       features: 'Form features configuration including security, limits, and access controls.',
       appearance: 'Visual styling configuration including colors, layout, and branding.',
       accessibility: 'Accessibility configuration including language and reading direction.',
-      password:
-        'Password configuration for the form. Only setting enabled to false is supported. To enable a form to be password protected, please use the set_form_password mutation instead.',
-      passwordValue: 'The password to set for the form. Must be at least 1 character long.',
     },
   },
   question: {
@@ -110,7 +115,6 @@ export const GraphQLDescriptions = {
       insertAfterQuestionId: 'ID to insert after. Omit to append. Null for first position.',
       pageBlockId:
         'Page block ID to group this question within. Set to null to remove from page block. Omit to leave unchanged.',
-
     },
     showIfRules: 'Conditional visibility. All operators must be OR.',
 
@@ -154,18 +158,15 @@ export const GraphQLDescriptions = {
     operations: {
       createTag: 'Create a new tag for a form. Tags are used to categorize and track responses. (e.g. UTM tags)',
       deleteTag: 'Delete a tag from a form',
-      updateTag: 'Update an existing tag in a form',
     },
     properties: {
       id: 'The unique identifier for the tag',
       name: 'The name of the tag',
-      value: 'The value of the tag',
       columnId: 'The ID of the column this tag is associated with',
     },
     inputs: {
       tagInput: 'The tag data to create',
       name: 'The name of the tag. Must be unique within the form and not reserved.',
-      value: 'The value of the tag',
       deleteTagInput: 'Options for deleting the tag',
     },
   },

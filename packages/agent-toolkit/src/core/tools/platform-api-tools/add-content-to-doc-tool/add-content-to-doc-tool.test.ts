@@ -52,7 +52,7 @@ describe('AddContentToDocTool', () => {
 
       const getDocCall = mockCalls.find((call: any) => call[0].includes('query getDocById'));
       expect(getDocCall).toBeDefined();
-      expect(getDocCall[1]).toEqual({ docId: ['doc_123'] });
+      expect(getDocCall[1]).toEqual({ docId: 'doc_123' });
 
       const addContentCall = mockCalls.find((call: any) => call[0].includes('mutation addContentToDocFromMarkdown'));
       expect(addContentCall).toBeDefined();
@@ -99,7 +99,7 @@ describe('AddContentToDocTool', () => {
 
       const resolveCall = mockCalls.find((call: any) => call[0].includes('query getDocByObjectId'));
       expect(resolveCall).toBeDefined();
-      expect(resolveCall[1]).toEqual({ objectId: ['obj_789'] });
+      expect(resolveCall[1]).toEqual({ objectId: 'obj_789' });
 
       const addContentCall = mockCalls.find((call: any) => call[0].includes('mutation addContentToDocFromMarkdown'));
       expect(addContentCall).toBeDefined();
@@ -328,8 +328,55 @@ describe('AddContentToDocTool', () => {
         markdown: 'Bad content',
       });
 
-      expect(result.content[0].text).toContain('Error adding content to document');
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toEqual(
+        expect.objectContaining({
+          errors: [expect.objectContaining({ code: 'TOOL_EXECUTION_FAILED' })],
+        }),
+      );
+      expect(result.content[0].text).toContain('Failed to add content to document');
       expect(result.content[0].text).toContain('Invalid markdown format');
+    });
+
+    it('returns a structured error when the document is at the block limit', async () => {
+      jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+        if (query.includes('query getDocById')) {
+          return Promise.resolve({
+            docs: [{ id: 'doc_123', name: 'Test Doc', url: 'https://example.com/doc' }],
+          });
+        }
+        if (query.includes('mutation addContentToDocFromMarkdown')) {
+          return Promise.reject(
+            Object.assign(new Error('Document cannot grow beyond 12000 active blocks'), {
+              response: {
+                errors: [
+                  {
+                    message: 'Document cannot grow beyond 12000 active blocks',
+                    extensions: { code: 'ACTIVE_BLOCKS_PER_DOC' },
+                  },
+                ],
+              },
+            }),
+          );
+        }
+        return Promise.resolve({});
+      });
+
+      const result = await callToolByNameRawAsync('add_content_to_doc', {
+        doc_id: 'doc_123',
+        markdown: 'Content',
+      });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toEqual(
+        expect.objectContaining({
+          errors: [
+            expect.objectContaining({
+              code: 'ACTIVE_BLOCKS_PER_DOC',
+            }),
+          ],
+        }),
+      );
     });
 
     it('should return error with unknown error fallback when mutation returns success=false without error', async () => {
@@ -360,7 +407,7 @@ describe('AddContentToDocTool', () => {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error adding content to document');
+      expect(result.content[0].text).toContain('Failed to add content to document');
       expect(result.content[0].text).toContain('Unknown error');
     });
 
@@ -388,7 +435,7 @@ describe('AddContentToDocTool', () => {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error: Failed to add content to document');
+      expect(result.content[0].text).toContain('Failed to add content to document');
       expect(result.content[0].text).toContain('no response from API');
     });
 
@@ -409,7 +456,7 @@ describe('AddContentToDocTool', () => {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error: No document found for object_id nonexistent_obj');
+      expect(result.content[0].text).toContain('No document found for object_id nonexistent_obj');
 
       // Mutation should not have been called
       const mockCalls = mocks.getMockRequest().mock.calls;
@@ -430,7 +477,7 @@ describe('AddContentToDocTool', () => {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error: No document found for object_id obj_null_docs');
+      expect(result.content[0].text).toContain('No document found for object_id obj_null_docs');
     });
 
     it('should return error when doc_id resolution finds no documents', async () => {
@@ -446,7 +493,7 @@ describe('AddContentToDocTool', () => {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error: No document found for doc_id nonexistent_doc');
+      expect(result.content[0].text).toContain('No document found for doc_id nonexistent_doc');
 
       // Mutation should not have been called
       const mockCalls = mocks.getMockRequest().mock.calls;
@@ -467,7 +514,7 @@ describe('AddContentToDocTool', () => {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error: No document found for doc_id doc_null_docs');
+      expect(result.content[0].text).toContain('No document found for doc_id doc_null_docs');
     });
 
     it('should handle exception during object_id resolution', async () => {
@@ -483,17 +530,66 @@ describe('AddContentToDocTool', () => {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error adding content to document');
+      expect(result.content[0].text).toContain('Failed to add content to document');
       expect(result.content[0].text).toContain('Resolution service unavailable');
     });
 
-    it('should return error when neither doc_id nor object_id is provided', async () => {
+    it('should return error when no way to identify the doc is provided', async () => {
       const result = await callToolByNameRawAsync('add_content_to_doc', {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error: Either doc_id or object_id must be provided');
+      expect(result.content[0].text).toContain(
+        'Either doc_id, object_id, or board_id (with view_id) must be provided',
+      );
       expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+    });
+
+    it('should resolve board_id and view_id to the doc behind the board view', async () => {
+      jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+        if (query.includes('query boardViewDocs')) {
+          return Promise.resolve({
+            board_view_docs: [
+              { id: 'view_doc_1', object_id: 'view_obj_1', name: 'Specs', url: 'https://example.com/specs' },
+            ],
+          });
+        }
+        if (query.includes('mutation addContentToDocFromMarkdown')) {
+          return Promise.resolve({
+            add_content_to_doc_from_markdown: { success: true, block_ids: ['block_9'], error: null },
+          });
+        }
+        return Promise.resolve({});
+      });
+
+      const result = await callToolByNameRawAsync('add_content_to_doc', {
+        board_id: '18429976879',
+        view_id: '279510271',
+        markdown: 'Some content',
+      });
+
+      const parsed = parseToolResult(result);
+      expect(parsed.message).toContain('Successfully added content to document view_doc_1');
+      expect(parsed.doc_name).toBe('Specs');
+
+      const mockCalls = mocks.getMockRequest().mock.calls;
+      const resolveCall = mockCalls.find((call: any) => call[0].includes('query boardViewDocs'));
+      expect(resolveCall[1]).toMatchObject({ boardId: '18429976879', viewId: '279510271' });
+    });
+
+    it('should return error when the board view holds no doc', async () => {
+      jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+        if (query.includes('query boardViewDocs')) return Promise.resolve({ board_view_docs: [] });
+        return Promise.resolve({});
+      });
+
+      const result = await callToolByNameRawAsync('add_content_to_doc', {
+        board_id: '111',
+        view_id: '222',
+        markdown: 'Content',
+      });
+
+      expect(result.content[0].text).toContain('No doc found for view 222 on board 111');
     });
 
     it('should return schema error when markdown is missing', async () => {
@@ -516,7 +612,7 @@ describe('AddContentToDocTool', () => {
         markdown: 'Content',
       });
 
-      expect(result.content[0].text).toContain('Error adding content to document');
+      expect(result.content[0].text).toContain('Failed to add content to document');
       expect(result.content[0].text).toContain(errorMessage);
     });
   });

@@ -2,9 +2,9 @@ import { ApiClient } from '@mondaydotcomorg/api';
 import { z } from 'zod';
 import { ToolInputType, ToolOutputType, ToolType } from '../../../../tool';
 import { BaseMondayApiTool, MondayApiToolContext, createMondayApiAnnotations } from '../../base-monday-api-tool';
-import { rethrowWithContext } from '../../../../../utils';
+import { rethrowWithContext, ToolValidationError, UPSTREAM_HTTP_ERROR_CODE } from '../../../../../utils';
+import { LITE_BUILDER_AGENT_PATH, PLATFORM_AGENT_SERVICE_NAME, resolveMondayFetch } from '../../ai-agent.utils';
 
-const LITE_BUILDER_AGENT_URL = 'https://api.monday.com/platform-ai-gateway/agents/lite-builder';
 const REQUEST_TIMEOUT_MS = 180_000;
 
 export const createAutomationToolSchema = {
@@ -29,8 +29,8 @@ export class CreateAutomationTool extends BaseMondayApiTool<typeof createAutomat
   });
 
   constructor(
-    api: ApiClient,
-    private readonly apiToken: string,
+    api: ApiClient | (() => ApiClient),
+    private readonly apiToken: string | (() => string),
     context?: MondayApiToolContext,
   ) {
     super(api, context);
@@ -106,10 +106,14 @@ Actions:
     input: ToolInputType<typeof createAutomationToolSchema>,
   ): Promise<ToolOutputType<never>> {
     try {
-      const response = await fetch(LITE_BUILDER_AGENT_URL, {
+      const apiToken = typeof this.apiToken === 'function' ? this.apiToken() : this.apiToken;
+      const mondayFetch = resolveMondayFetch(this.context);
+      const response = await mondayFetch({
+        serviceName: PLATFORM_AGENT_SERVICE_NAME,
+        path: LITE_BUILDER_AGENT_PATH,
         method: 'POST',
         headers: {
-          Authorization: this.apiToken,
+          ...(this.context?.fetchConfig?.fetch ? {} : { Authorization: apiToken }),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -121,7 +125,10 @@ Actions:
 
       if (!response.ok) {
         const body = await response.text().catch(() => '');
-        throw new Error(`lite-builder responded with HTTP ${response.status}${body ? `: ${body}` : ''}`);
+        throw new ToolValidationError(
+          `lite-builder responded with HTTP ${response.status}${body ? `: ${body}` : ''}`,
+          UPSTREAM_HTTP_ERROR_CODE,
+        );
       }
 
       const body = (await response.json()) as Record<string, unknown>;

@@ -1,7 +1,16 @@
 import { MondayAgentToolkit } from 'src/mcp/toolkit';
 import { callToolByNameRawAsync, createMockApiClient } from '../test-utils/mock-api-client';
+import { UpdateDocTool } from './update-doc-tool';
 
 const DELTA = [{ insert: { text: 'Hello' } }, { insert: { text: '\n' } }];
+
+function isBatchDeleteMutation(query: string): boolean {
+  return query.includes('mutation deleteDocBlocks');
+}
+
+function isSingleDeleteMutation(query: string): boolean {
+  return query.includes('mutation deleteDocBlock') && !isBatchDeleteMutation(query);
+}
 
 describe('UpdateDocTool', () => {
   let mocks: ReturnType<typeof createMockApiClient>;
@@ -18,11 +27,17 @@ describe('UpdateDocTool', () => {
 
   // ─── Validation ───────────────────────────────────────────────────────────
 
-  it('returns error when neither doc_id nor object_id is provided', async () => {
+  it('returns error when no way to identify the doc is provided', async () => {
     const result = await callToolByNameRawAsync('update_doc', {
       operations: [{ operation_type: 'set_name', name: 'New Name' }],
     });
-    expect(result.content[0].text).toContain('Error: Either doc_id or object_id must be provided');
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('Either doc_id, object_id, or board_id (with view_id) must be provided');
+    expect(result.structuredContent).toEqual(
+      expect.objectContaining({
+        errors: [expect.objectContaining({ code: 'MISSING_REQUIRED_PARAMETER' })],
+      }),
+    );
     expect(mocks.getMockRequest()).not.toHaveBeenCalled();
   });
 
@@ -33,6 +48,30 @@ describe('UpdateDocTool', () => {
     });
     expect(result.content[0].text).toContain('Invalid arguments');
     expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+  });
+
+  it('records bulk operation metadata', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockResolvedValue({ update_doc_name: true });
+    const tool = new UpdateDocTool(mocks.mockApiClient);
+    const sessionContext = { metadata: {} as Record<string, unknown> };
+
+    await tool.execute(
+      {
+        doc_id: 'doc_123',
+        operations: [
+          { operation_type: 'set_name', name: 'First name' },
+          { operation_type: 'set_name', name: 'Final name' },
+        ],
+      },
+      sessionContext,
+    );
+
+    expect(sessionContext.metadata).toEqual({
+      operation_types: ['set_name', 'set_name'],
+      operation_count: 2,
+      items_count: 2,
+      doc_id: 'doc_123',
+    });
   });
 
   // ─── Object ID resolution ─────────────────────────────────────────────────
@@ -60,7 +99,7 @@ describe('UpdateDocTool', () => {
     const calls = mocks.getMockRequest().mock.calls;
     const resolveCall = calls.find((c: any) => c[0].includes('query getDocIdByObjectId'));
     expect(resolveCall).toBeDefined();
-    expect(resolveCall[1]).toEqual({ objectId: ['obj_abc'] });
+    expect(resolveCall[1]).toEqual({ objectId: 'obj_abc' });
   });
 
   it('returns error when object_id resolves to no document', async () => {
@@ -74,7 +113,104 @@ describe('UpdateDocTool', () => {
       operations: [{ operation_type: 'set_name', name: 'X' }],
     });
 
+    expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('No document found for object_id missing_obj');
+    expect(result.structuredContent).toEqual(
+      expect.objectContaining({
+        errors: [expect.objectContaining({ code: 'EMPTY_API_RESPONSE' })],
+      }),
+    );
+  });
+
+  // ─── Board view resolution ────────────────────────────────────────────────
+
+  it('resolves board_id and view_id to the doc behind the board view', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+      if (query.includes('query boardViewDocs')) {
+        return Promise.resolve({ board_view_docs: [{ id: 'view_doc_1', object_id: 'view_obj_1', name: 'Specs' }] });
+      }
+      if (query.includes('mutation updateDocName')) return Promise.resolve({ update_doc_name: true });
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      board_id: '18429976879',
+      view_id: '279510271',
+      operations: [{ operation_type: 'set_name', name: 'Renamed' }],
+    });
+
+    expect(result.content[0].text).toContain('Doc ID: view_doc_1');
+
+    const calls = mocks.getMockRequest().mock.calls;
+    const resolveCall = calls.find((c: any) => c[0].includes('query boardViewDocs'));
+    expect(resolveCall[1]).toMatchObject({ boardId: '18429976879', viewId: '279510271' });
+  });
+
+  it('returns error when the board view holds no doc', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+      if (query.includes('query boardViewDocs')) return Promise.resolve({ board_view_docs: [] });
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      board_id: '111',
+      view_id: '222',
+      operations: [{ operation_type: 'set_name', name: 'X' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('No doc found for view 222 on board 111');
+    expect(result.structuredContent).toEqual(
+      expect.objectContaining({
+        errors: [expect.objectContaining({ code: 'TOOL_EXECUTION_FAILED' })],
+      }),
+    );
+  });
+
+  it('asks for a view_id when the board has more than one doc view', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+      if (query.includes('query boardViewDocs')) {
+        return Promise.resolve({
+          board_view_docs: [
+            { id: 'doc_a', object_id: 'obj_a', name: 'Specs' },
+            { id: 'doc_b', object_id: 'obj_b', name: 'Retro' },
+          ],
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      board_id: '111',
+      operations: [{ operation_type: 'set_name', name: 'X' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('has 2 doc views (Specs, Retro)');
+    expect(result.content[0].text).toContain('Pass view_id');
+    expect(result.structuredContent).toEqual(
+      expect.objectContaining({
+        errors: [expect.objectContaining({ code: 'TOOL_EXECUTION_FAILED' })],
+      }),
+    );
+  });
+
+  it('prefers doc_id over board_id when both are provided', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+      if (query.includes('mutation updateDocName')) return Promise.resolve({ update_doc_name: true });
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      board_id: '111',
+      view_id: '222',
+      operations: [{ operation_type: 'set_name', name: 'X' }],
+    });
+
+    expect(result.content[0].text).toContain('Doc ID: doc_123');
+    const calls = mocks.getMockRequest().mock.calls;
+    expect(calls.find((c: any) => c[0].includes('query boardViewDocs'))).toBeUndefined();
   });
 
   // ─── set_name ────────────────────────────────────────────────────────────
@@ -165,8 +301,57 @@ describe('UpdateDocTool', () => {
       operations: [{ operation_type: 'add_markdown_content', markdown: 'bad' }],
     });
 
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toEqual(
+      expect.objectContaining({
+        errors: [
+          expect.objectContaining({
+            code: 'TOOL_EXECUTION_FAILED',
+            path: ['operations', 0],
+          }),
+        ],
+      }),
+    );
     expect(result.content[0].text).toContain('[FAILED] add_markdown_content');
     expect(result.content[0].text).toContain('Bad markdown');
+  });
+
+  it('returns a structured failure when add_markdown_content reaches the document block limit', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+      if (query.includes('mutation addContentToDocFromMarkdown')) {
+        return Promise.reject(
+          Object.assign(new Error('Document cannot grow beyond 12,000 active blocks'), {
+            response: {
+              errors: [
+                {
+                  message: 'Document cannot grow beyond 12,000 active blocks',
+                  extensions: { code: 'ACTIVE_BLOCKS_PER_DOC' },
+                },
+              ],
+            },
+          }),
+        );
+      }
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [{ operation_type: 'add_markdown_content', markdown: 'content' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toEqual(
+      expect.objectContaining({
+        is_partial_success: false,
+        errors: [
+          expect.objectContaining({
+            code: 'ACTIVE_BLOCKS_PER_DOC',
+            path: ['operations', 0],
+          }),
+        ],
+      }),
+    );
   });
 
   // ─── update_block ────────────────────────────────────────────────────────
@@ -395,39 +580,208 @@ describe('UpdateDocTool', () => {
     expect(result.content[0].text).toContain('[FAILED] create_block');
   });
 
-  // ─── delete_block ────────────────────────────────────────────────────────
+  // ─── delete_blocks ───────────────────────────────────────────────────────
 
-  it('executes delete_block operation', async () => {
+  it('executes delete_blocks operation with a single ID via delete_doc_blocks', async () => {
     jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
-      if (query.includes('mutation deleteDocBlock')) return Promise.resolve({ delete_doc_block: { id: 'block_del' } });
+      if (isBatchDeleteMutation(query)) {
+        return Promise.resolve({ delete_doc_blocks: [{ id: 'block_del' }] });
+      }
+      if (isSingleDeleteMutation(query)) {
+        throw new Error('deleteDocBlock should not be called for delete_blocks operation');
+      }
       return Promise.resolve({});
     });
 
     const result = await callToolByNameRawAsync('update_doc', {
       doc_id: 'doc_123',
-      operations: [{ operation_type: 'delete_block', block_id: 'block_del' }],
+      operations: [{ operation_type: 'delete_blocks', block_ids: ['block_del'] }],
     });
 
-    expect(result.content[0].text).toContain('[OK] delete_block');
+    expect(result.content[0].text).toContain('[OK] delete_blocks');
     expect(result.content[0].text).toContain('block_del');
 
     const calls = mocks.getMockRequest().mock.calls;
-    const deleteCall = calls.find((c: any) => c[0].includes('mutation deleteDocBlock'));
-    expect(deleteCall[1]).toEqual({ blockId: 'block_del' });
+    const batchCall = calls.find((c: any) => isBatchDeleteMutation(c[0]));
+    expect(batchCall[1]).toEqual({ blockIds: ['block_del'] });
+    expect(calls.some((c: any) => isSingleDeleteMutation(c[0]))).toBe(false);
   });
 
-  it('throws when delete_doc_block returns null', async () => {
+  it('throws when delete_doc_blocks returns null for single ID delete', async () => {
     jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
-      if (query.includes('mutation deleteDocBlock')) return Promise.resolve({ delete_doc_block: null });
+      if (isBatchDeleteMutation(query)) return Promise.resolve({ delete_doc_blocks: null });
       return Promise.resolve({});
     });
 
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [{ operation_type: 'delete_blocks', block_ids: ['blk'] }],
+    });
+
+    expect(result.content[0].text).toContain('[FAILED] delete_blocks');
+  });
+
+  it('executes delete_blocks with multiple IDs via delete_doc_blocks', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+      if (isBatchDeleteMutation(query)) {
+        return Promise.resolve({
+          delete_doc_blocks: [{ id: 'b1' }, { id: 'b2' }, { id: 'b3' }],
+        });
+      }
+      if (isSingleDeleteMutation(query)) {
+        throw new Error('deleteDocBlock should not be called for batch delete');
+      }
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [{ operation_type: 'delete_blocks', block_ids: ['b1', 'b2', 'b3'] }],
+    });
+
+    expect(result.content[0].text).toContain('[OK] delete_blocks');
+    expect(result.content[0].text).toContain('3 block(s) deleted');
+    expect(result.content[0].text).toContain('b1, b2, b3');
+
+    const calls = mocks.getMockRequest().mock.calls;
+    const batchCall = calls.find((c: any) => isBatchDeleteMutation(c[0]));
+    expect(batchCall[1]).toEqual({ blockIds: ['b1', 'b2', 'b3'] });
+    expect(calls.some((c: any) => isSingleDeleteMutation(c[0]))).toBe(false);
+  });
+
+  it('executes consecutive delete_blocks operations separately', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string, vars?: { blockIds?: string[] }) => {
+      if (isBatchDeleteMutation(query)) {
+        const ids = vars?.blockIds ?? [];
+        return Promise.resolve({
+          delete_doc_blocks: ids.map((id) => ({ id })),
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [
+        { operation_type: 'delete_blocks', block_ids: ['b1'] },
+        { operation_type: 'delete_blocks', block_ids: ['b2'] },
+        { operation_type: 'delete_blocks', block_ids: ['b3'] },
+      ],
+    });
+
+    expect(result.content[0].text).toContain('Completed 3/3');
+    expect(result.content[0].text).toContain('[OK] delete_blocks');
+
+    const calls = mocks.getMockRequest().mock.calls;
+    const batchCalls = calls.filter((c: any) => isBatchDeleteMutation(c[0]));
+    expect(batchCalls).toHaveLength(3);
+    expect(batchCalls[0][1]).toEqual({ blockIds: ['b1'] });
+    expect(batchCalls[1][1]).toEqual({ blockIds: ['b2'] });
+    expect(batchCalls[2][1]).toEqual({ blockIds: ['b3'] });
+  });
+
+  it('executes delete_blocks operations separated by other operations', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string, vars?: { blockIds?: string[] }) => {
+      if (isBatchDeleteMutation(query)) {
+        const ids = vars?.blockIds ?? [];
+        return Promise.resolve({
+          delete_doc_blocks: ids.map((id) => ({ id })),
+        });
+      }
+      if (query.includes('mutation updateDocBlock')) {
+        return Promise.resolve({ update_doc_block: { id: 'blk' } });
+      }
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [
+        { operation_type: 'delete_blocks', block_ids: ['del_1'] },
+        {
+          operation_type: 'update_block',
+          block_id: 'blk',
+          content: { block_content_type: 'text', delta_format: DELTA },
+        },
+        { operation_type: 'delete_blocks', block_ids: ['del_2'] },
+      ],
+    });
+
+    expect(result.content[0].text).toContain('Completed 3/3');
+    expect(result.content[0].text).toContain('[OK] delete_blocks');
+    expect(result.content[0].text).toContain('[OK] update_block');
+
+    const calls = mocks.getMockRequest().mock.calls;
+    const batchCalls = calls.filter((c: any) => isBatchDeleteMutation(c[0]));
+    expect(batchCalls).toHaveLength(2);
+    expect(batchCalls[0][1]).toEqual({ blockIds: ['del_1'] });
+    expect(batchCalls[1][1]).toEqual({ blockIds: ['del_2'] });
+  });
+
+  it('throws when delete_doc_blocks returns empty', async () => {
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+      if (isBatchDeleteMutation(query)) return Promise.resolve({ delete_doc_blocks: [] });
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [{ operation_type: 'delete_blocks', block_ids: ['b1', 'b2'] }],
+    });
+
+    expect(result.content[0].text).toContain('[FAILED] delete_blocks');
+    expect(result.content[0].text).toContain('No response from delete_doc_blocks');
+  });
+
+  it('returns schema error when delete_block operation_type is used', async () => {
     const result = await callToolByNameRawAsync('update_doc', {
       doc_id: 'doc_123',
       operations: [{ operation_type: 'delete_block', block_id: 'blk' }],
     });
 
-    expect(result.content[0].text).toContain('[FAILED] delete_block');
+    expect(result.content[0].text).toContain('Invalid arguments');
+    expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+  });
+
+  it('returns schema error when delete_blocks has empty block_ids', async () => {
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [{ operation_type: 'delete_blocks', block_ids: [] }],
+    });
+
+    expect(result.content[0].text).toContain('Invalid arguments');
+    expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+  });
+
+  it('accepts delete_blocks with 100 block IDs', async () => {
+    const blockIds = Array.from({ length: 100 }, (_, index) => `block_${index}`);
+    jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+      if (isBatchDeleteMutation(query)) {
+        return Promise.resolve({ delete_doc_blocks: blockIds.map((id) => ({ id })) });
+      }
+      return Promise.resolve({});
+    });
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [{ operation_type: 'delete_blocks', block_ids: blockIds }],
+    });
+
+    expect(result.content[0].text).toContain('[OK] delete_blocks');
+    const batchCall = mocks.getMockRequest().mock.calls.find((call: any) => isBatchDeleteMutation(call[0]));
+    expect(batchCall[1]).toEqual({ blockIds });
+  });
+
+  it('rejects delete_blocks with more than 100 block IDs', async () => {
+    const blockIds = Array.from({ length: 101 }, (_, index) => `block_${index}`);
+
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [{ operation_type: 'delete_blocks', block_ids: blockIds }],
+    });
+
+    expect(result.content[0].text).toContain('Invalid arguments');
+    expect(mocks.getMockRequest()).not.toHaveBeenCalled();
   });
 
   // ─── replace_block ───────────────────────────────────────────────────────
@@ -435,7 +789,7 @@ describe('UpdateDocTool', () => {
   it('executes replace_block: delete then create', async () => {
     const callOrder: string[] = [];
     jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
-      if (query.includes('mutation deleteDocBlock')) {
+      if (isSingleDeleteMutation(query)) {
         callOrder.push('delete');
         return Promise.resolve({ delete_doc_block: { id: 'old_block' } });
       }
@@ -466,7 +820,7 @@ describe('UpdateDocTool', () => {
     expect(callOrder).toEqual(['delete', 'create']);
 
     const calls = mocks.getMockRequest().mock.calls;
-    const deleteCall = calls.find((c: any) => c[0].includes('mutation deleteDocBlock'));
+    const deleteCall = calls.find((c: any) => isSingleDeleteMutation(c[0]));
     expect(deleteCall[1]).toEqual({ blockId: 'old_block' });
 
     const createCall = calls.find((c: any) => c[0].includes('mutation createDocBlocks'));
@@ -476,7 +830,7 @@ describe('UpdateDocTool', () => {
 
   it('reports partial failure when replace_block delete succeeds but create fails', async () => {
     jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
-      if (query.includes('mutation deleteDocBlock')) return Promise.resolve({ delete_doc_block: { id: 'old_block' } });
+      if (isSingleDeleteMutation(query)) return Promise.resolve({ delete_doc_block: { id: 'old_block' } });
       if (query.includes('mutation createDocBlocks')) return Promise.resolve({ create_doc_blocks: [] });
       return Promise.resolve({});
     });
@@ -500,7 +854,7 @@ describe('UpdateDocTool', () => {
 
   it('reports failure when replace_block delete step fails', async () => {
     jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
-      if (query.includes('mutation deleteDocBlock')) return Promise.resolve({ delete_doc_block: null });
+      if (isSingleDeleteMutation(query)) return Promise.resolve({ delete_doc_block: null });
       return Promise.resolve({});
     });
 
@@ -513,6 +867,23 @@ describe('UpdateDocTool', () => {
     expect(result.content[0].text).toContain('No response from delete_doc_block');
     // Should NOT contain "original block is gone" since delete itself failed
     expect(result.content[0].text).not.toContain('original block is gone');
+  });
+
+  // ─── https-only URLs ─────────────────────────────────────────────────────
+
+  it.each([
+    ['image', { block_type: 'image', public_url: 'http://example.com/img.png' }],
+    ['image', { block_type: 'image', public_url: 'file:///etc/passwd' }],
+    ['video', { block_type: 'video', raw_url: 'http://youtube.com/watch?v=abc' }],
+    ['video', { block_type: 'video', raw_url: 'ftp://example.com/video.mp4' }],
+  ])('rejects a non-https %s URL', async (_type, block) => {
+    const result = await callToolByNameRawAsync('update_doc', {
+      doc_id: 'doc_123',
+      operations: [{ operation_type: 'create_block', block }],
+    });
+
+    expect(result.content[0].text).toContain('Invalid arguments');
+    expect(mocks.getMockRequest()).not.toHaveBeenCalled();
   });
 
   // ─── create_block with asset_id ──────────────────────────────────────────
@@ -592,7 +963,7 @@ describe('UpdateDocTool', () => {
 
   it('handles replace_block with asset_id image', async () => {
     jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
-      if (query.includes('mutation deleteDocBlock')) {
+      if (isSingleDeleteMutation(query)) {
         return Promise.resolve({ delete_doc_block: { id: 'old_img' } });
       }
       if (query.includes('mutation createDocBlocks')) {
@@ -629,7 +1000,9 @@ describe('UpdateDocTool', () => {
     jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
       if (query.includes('mutation updateDocName')) return Promise.resolve({ update_doc_name: true });
       if (query.includes('mutation updateDocBlock')) return Promise.resolve({ update_doc_block: { id: 'blk' } });
-      if (query.includes('mutation deleteDocBlock')) return Promise.resolve({ delete_doc_block: { id: 'del_blk' } });
+      if (isBatchDeleteMutation(query)) {
+        return Promise.resolve({ delete_doc_blocks: [{ id: 'del_blk' }] });
+      }
       return Promise.resolve({});
     });
 
@@ -642,14 +1015,14 @@ describe('UpdateDocTool', () => {
           block_id: 'blk',
           content: { block_content_type: 'text', delta_format: DELTA },
         },
-        { operation_type: 'delete_block', block_id: 'del_blk' },
+        { operation_type: 'delete_blocks', block_ids: ['del_blk'] },
       ],
     });
 
     expect(result.content[0].text).toContain('Completed 3/3');
     expect(result.content[0].text).toContain('[OK] set_name');
     expect(result.content[0].text).toContain('[OK] update_block');
-    expect(result.content[0].text).toContain('[OK] delete_block');
+    expect(result.content[0].text).toContain('[OK] delete_blocks');
   });
 
   it('stops at first failure (fail-fast) and does not execute subsequent operations', async () => {
@@ -657,9 +1030,9 @@ describe('UpdateDocTool', () => {
 
     jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
       if (query.includes('mutation updateDocName')) return Promise.reject(new Error('Name service down'));
-      if (query.includes('mutation deleteDocBlock')) {
+      if (isBatchDeleteMutation(query)) {
         deleteCalled = true;
-        return Promise.resolve({ delete_doc_block: { id: 'blk' } });
+        return Promise.resolve({ delete_doc_blocks: [{ id: 'blk' }] });
       }
       return Promise.resolve({});
     });
@@ -668,7 +1041,7 @@ describe('UpdateDocTool', () => {
       doc_id: 'doc_123',
       operations: [
         { operation_type: 'set_name', name: 'Title' },
-        { operation_type: 'delete_block', block_id: 'blk' },
+        { operation_type: 'delete_blocks', block_ids: ['blk'] },
       ],
     });
 

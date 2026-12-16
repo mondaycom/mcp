@@ -1,9 +1,6 @@
 import { MondayAgentToolkit } from 'src/mcp/toolkit';
 import { callToolByNameAsync, callToolByNameRawAsync, createMockApiClient } from '../test-utils/mock-api-client';
-import {
-  GetBoardItemsPageTool,
-  GetBoardItemsPageToolInput
-} from './get-board-items-page-tool';
+import { GetBoardItemsPageTool, GetBoardItemsPageToolInput } from './get-board-items-page-tool';
 import { z, ZodTypeAny } from 'zod';
 import {
   GetBoardItemsPageQuery,
@@ -42,12 +39,14 @@ describe('GetBoardItemsPageTool', () => {
                   type: NonDeprecatedColumnType.Status,
                   text: 'In Progress',
                   value: '{"label":{"text":"In Progress"}}',
+                  is_leaf: true,
                 },
                 {
                   id: 'priority',
                   type: NonDeprecatedColumnType.Status,
                   text: 'High',
                   value: '{"label":{"text":"High"}}',
+                  is_leaf: true,
                 },
               ],
               subitems: [
@@ -79,12 +78,14 @@ describe('GetBoardItemsPageTool', () => {
                   type: NonDeprecatedColumnType.Status,
                   text: 'Done',
                   value: '{"label":{"text":"Done"}}',
+                  is_leaf: true,
                 },
                 {
                   id: 'priority',
                   type: NonDeprecatedColumnType.Status,
                   text: 'Low',
                   value: '{"label":{"text":"Low"}}',
+                  is_leaf: true,
                 },
               ],
             },
@@ -108,6 +109,7 @@ describe('GetBoardItemsPageTool', () => {
               url: 'https://monday.com/boards/123456789/pulses/item1',
               created_at: '2024-01-15T10:30:00Z',
               updated_at: '2024-01-16T14:20:00Z',
+              group: { id: 'topics', title: 'Live' },
             },
             {
               id: 'item2',
@@ -115,6 +117,7 @@ describe('GetBoardItemsPageTool', () => {
               url: 'https://monday.com/boards/123456789/pulses/item2',
               created_at: '2024-01-14T09:15:00Z',
               updated_at: '2024-01-15T16:45:00Z',
+              group: { id: 'planned', title: 'Planned' },
             },
           ],
           cursor: null,
@@ -152,6 +155,7 @@ describe('GetBoardItemsPageTool', () => {
         url: 'https://monday.com/boards/123456789/pulses/item1',
         created_at: '2024-01-15T10:30:00Z',
         updated_at: '2024-01-16T14:20:00Z',
+        group: { id: 'topics', title: 'Live' },
       });
       expect(parsedResult.items[1]).toEqual({
         id: 'item2',
@@ -159,6 +163,7 @@ describe('GetBoardItemsPageTool', () => {
         url: 'https://monday.com/boards/123456789/pulses/item2',
         created_at: '2024-01-14T09:15:00Z',
         updated_at: '2024-01-15T16:45:00Z',
+        group: { id: 'planned', title: 'Planned' },
       });
       expect(parsedResult.pagination.has_more).toBe(false);
       expect(parsedResult.pagination.nextCursor).toBeNull();
@@ -170,6 +175,7 @@ describe('GetBoardItemsPageTool', () => {
         includeColumns: false,
         includeSubItems: false,
         includeDescription: false,
+        includeGroup: true,
       });
     });
 
@@ -188,6 +194,7 @@ describe('GetBoardItemsPageTool', () => {
         includeColumns: false,
         includeSubItems: false,
         includeDescription: false,
+        includeGroup: true,
       });
     });
 
@@ -207,6 +214,7 @@ describe('GetBoardItemsPageTool', () => {
         includeColumns: false,
         includeSubItems: false,
         includeDescription: false,
+        includeGroup: true,
       });
     });
   });
@@ -242,6 +250,7 @@ describe('GetBoardItemsPageTool', () => {
         queryParams: undefined,
         includeSubItems: false,
         includeDescription: false,
+        includeGroup: true,
       });
     });
 
@@ -274,6 +283,7 @@ describe('GetBoardItemsPageTool', () => {
         columnIds: undefined,
         includeSubItems: false,
         includeDescription: false,
+        includeGroup: true,
         queryParams: {
           ids: undefined,
           operator: 'and',
@@ -397,6 +407,26 @@ describe('GetBoardItemsPageTool', () => {
   });
 
   describe('Column Values Functionality', () => {
+    it('should omit group when includeGroup is false', async () => {
+      mocks.setResponse(successfulResponseWithoutColumns);
+
+      const parsedResult = await callToolByNameAsync('get_board_items_page', {
+        boardId: 123456789,
+        includeGroup: false,
+      });
+
+      expect(parsedResult.items[0].group).toBeUndefined();
+      expect(mocks.getMockRequest()).toHaveBeenCalledWith(expect.stringContaining('query GetBoardItemsPage'), {
+        boardId: '123456789',
+        limit: 25,
+        cursor: undefined,
+        includeColumns: false,
+        includeSubItems: false,
+        includeDescription: false,
+        includeGroup: false,
+      });
+    });
+
     it('should include column values when includeColumns is true', async () => {
       mocks.setResponse(successfulResponseWithItems);
 
@@ -437,6 +467,7 @@ describe('GetBoardItemsPageTool', () => {
         includeColumns: true,
         includeSubItems: false,
         includeDescription: false,
+        includeGroup: true,
       });
     });
 
@@ -483,6 +514,115 @@ describe('GetBoardItemsPageTool', () => {
           status: null,
           priority: null,
         },
+      });
+    });
+
+    it('returns a status label or null when the label is missing', async () => {
+      mocks.setResponse({
+        boards: [
+          {
+            id: '123456789',
+            name: 'Test Board',
+            items_page: {
+              items: [
+                {
+                  id: 'item1',
+                  name: 'Item with status labels',
+                  created_at: '2024-01-15T10:30:00Z',
+                  updated_at: '2024-01-16T14:20:00Z',
+                  column_values: [
+                    {
+                      id: 'status',
+                      type: NonDeprecatedColumnType.Status,
+                      text: 'Done',
+                      value: '{"index":1}',
+                    },
+                    {
+                      id: 'status_blank',
+                      type: NonDeprecatedColumnType.Status,
+                      text: '',
+                      value: '{"index":7}',
+                    },
+                    {
+                      id: 'status_empty',
+                      type: NonDeprecatedColumnType.Status,
+                      text: null,
+                      value: '{"index":5}',
+                    },
+                    {
+                      id: 'status_unresolved',
+                      type: NonDeprecatedColumnType.Status,
+                      text: null,
+                      value: '{"index":9}',
+                    },
+                    {
+                      id: 'status_missing',
+                      type: NonDeprecatedColumnType.Status,
+                      text: null,
+                      value: null,
+                    },
+                    { id: 'text', type: NonDeprecatedColumnType.Text, text: '', value: '{"raw":"kept"}' },
+                  ],
+                },
+              ],
+              cursor: null,
+            },
+          },
+        ],
+      });
+
+      const parsedResult = await callToolByNameAsync('get_board_items_page', {
+        boardId: 123456789,
+        includeColumns: true,
+      });
+
+      expect(parsedResult.items[0].column_values).toEqual({
+        status: 'Done',
+        status_blank: '',
+        status_empty: null,
+        status_unresolved: null,
+        status_missing: null,
+        text: { raw: 'kept' },
+      });
+    });
+
+    it('keeps rollup battery values ahead of status label handling', async () => {
+      mocks.setResponse({
+        boards: [
+          {
+            id: '123456789',
+            name: 'Test Board',
+            items_page: {
+              items: [
+                {
+                  id: 'item1',
+                  name: 'Rollup status',
+                  created_at: '2024-01-15T10:30:00Z',
+                  updated_at: '2024-01-16T14:20:00Z',
+                  column_values: [
+                    {
+                      id: 'status',
+                      type: NonDeprecatedColumnType.Status,
+                      text: '',
+                      value: null,
+                      battery_value: [{ key: '1', count: 2 }],
+                    },
+                  ],
+                },
+              ],
+              cursor: null,
+            },
+          },
+        ],
+      });
+
+      const parsedResult = await callToolByNameAsync('get_board_items_page', {
+        boardId: 123456789,
+        includeColumns: true,
+      });
+
+      expect(parsedResult.items[0].column_values).toEqual({
+        status: [{ key: '1', count: 2 }],
       });
     });
 
@@ -892,6 +1032,7 @@ describe('GetBoardItemsPageTool', () => {
           includeColumns: false,
           includeSubItems: includeSubItems,
           includeDescription: false,
+          includeGroup: true,
         });
       },
     );
@@ -926,6 +1067,7 @@ describe('GetBoardItemsPageTool', () => {
         includeColumns: false,
         includeSubItems: true,
         includeDescription: false,
+        includeGroup: true,
       });
     });
   });
