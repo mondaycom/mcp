@@ -1,6 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolResult, ServerCapabilities } from '@modelcontextprotocol/sdk/types';
-import { ApiClient } from '@mondaydotcomorg/api';
+import { ApiClient, QueryVariables, RequestOptions } from '@mondaydotcomorg/api';
 import { getFilteredToolInstances } from '../utils/tools/tools-filtering.utils';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
@@ -15,6 +16,20 @@ export interface GetToolsOptions {
   schemaFormat?: 'zod' | 'json';
 }
 
+type ApiComplexity = {
+  query?: number | null;
+  before?: number | null;
+  after?: number | null;
+  reset_in_x_seconds?: number | null;
+};
+
+const COMPLEXITY_SELECTION = `complexity {
+      query
+      before
+      after
+      reset_in_x_seconds
+    }`;
+
 /**
  * Monday Agent Toolkit providing an MCP server with monday.com tools
  */
@@ -26,6 +41,7 @@ export class MondayAgentToolkit extends McpServer {
   private readonly dynamicToolManager: DynamicToolManager = new DynamicToolManager();
   private toolInstances: Tool<any, any>[] = [];
   private managementTool: Tool<any, any> | null = null;
+  private readonly complexities = new AsyncLocalStorage<ApiComplexity[]>();
 
   /**
    * Creates a new instance of the Monday Agent Toolkit
@@ -69,7 +85,7 @@ export class MondayAgentToolkit extends McpServer {
    * Create and configure the Monday API client
    */
   private createApiClient(token: string, config: MondayAgentToolkitConfig): ApiClient {
-    return new ApiClient({
+    const client = new ApiClient({
       token,
       apiVersion: config.mondayApiVersion ?? API_VERSION,
       endpoint: config.mondayApiEndpoint,
@@ -81,6 +97,81 @@ export class MondayAgentToolkit extends McpServer {
         },
       },
     });
+
+    return this.createComplexityTrackingClient(client);
+  }
+
+  private createComplexityTrackingClient(client: ApiClient): ApiClient {
+    if (typeof client.request !== 'function') {
+      return client;
+    }
+
+    const originalRequest = client.request.bind(client);
+
+    client.request = async <T>(query: string, variables?: QueryVariables, options?: RequestOptions): Promise<T> => {
+      const tracked = this.complexities.getStore();
+      const complexityQuery = tracked ? this.addComplexitySelection(query) : { query, injected: false };
+      const response = await originalRequest<T>(complexityQuery.query, variables, options);
+      const complexity = this.extractComplexity(response);
+
+      if (tracked && complexity) {
+        tracked.push(complexity);
+      }
+
+      if (complexityQuery.injected && this.isRecord(response)) {
+        const { complexity: _complexity, ...responseWithoutComplexity } = response;
+        return responseWithoutComplexity as T;
+      }
+
+      return response;
+    };
+
+    return client;
+  }
+
+  private addComplexitySelection(query: string): { query: string; injected: boolean } {
+    if (!query || /\bcomplexity\s*\{/i.test(query)) {
+      return { query, injected: false };
+    }
+
+    const operationStart = query.search(/\b(query|mutation)\b/i);
+    if (operationStart === -1) {
+      return { query, injected: false };
+    }
+
+    const selectionStart = query.indexOf('{', operationStart);
+    if (selectionStart === -1) {
+      return { query, injected: false };
+    }
+
+    return {
+      query: `${query.slice(0, selectionStart + 1)}
+    ${COMPLEXITY_SELECTION}${query.slice(selectionStart + 1)}`,
+      injected: true,
+    };
+  }
+
+  private extractComplexity(response: unknown): ApiComplexity | undefined {
+    if (!this.isRecord(response) || !this.isRecord(response.complexity)) {
+      return undefined;
+    }
+
+    const complexity = response.complexity;
+
+    return {
+      query: this.getNullableNumber(complexity.query),
+      before: this.getNullableNumber(complexity.before),
+      after: this.getNullableNumber(complexity.after),
+      reset_in_x_seconds: this.getNullableNumber(complexity.reset_in_x_seconds),
+    };
+  }
+
+  private getNullableNumber(value: unknown): number | null | undefined {
+    return typeof value === 'number' || value === null ? value : undefined;
+  }
+
+  private isRecord(value: unknown): value is Record<string, any> {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
   }
 
   /**
@@ -117,7 +208,8 @@ export class MondayAgentToolkit extends McpServer {
    */
   private initializeTools(config: MondayAgentToolkitConfig): Tool<any, any>[] {
     const instanceOptions = {
-      apiClient: typeof this.mondayApiToken === 'function' ? () => this.createApiClientFromToken() : this.mondayApiClient,
+      apiClient:
+        typeof this.mondayApiToken === 'function' ? () => this.createApiClientFromToken() : this.mondayApiClient,
       apiToken: this.mondayApiToken,
       context: this.context,
     };
@@ -143,19 +235,7 @@ export class MondayAgentToolkit extends McpServer {
       },
       async (args: any, _extra: any) => {
         try {
-          let result;
-          if (inputSchema) {
-            const parsedArgs = z.object(inputSchema).safeParse(args);
-            if (!parsedArgs.success) {
-              throw new ToolValidationError(
-                `Invalid arguments: ${parsedArgs.error.message}`,
-                INVALID_TOOL_ARGS_CODE,
-              );
-            }
-            result = await tool.execute(parsedArgs.data);
-          } else {
-            result = await tool.execute();
-          }
+          const result = await this.executeTool(tool, args);
           return this.formatToolResult(result);
         } catch (error) {
           return this.handleToolError(error, tool.name);
@@ -279,10 +359,7 @@ export class MondayAgentToolkit extends McpServer {
         // inputSchema is already a Zod schema object definition, so we wrap it with z.object()
         const parsedArgs = z.object(inputSchema).safeParse(params);
         if (!parsedArgs.success) {
-          throw new ToolValidationError(
-            `Invalid arguments: ${parsedArgs.error.message}`,
-            INVALID_TOOL_ARGS_CODE,
-          );
+          throw new ToolValidationError(`Invalid arguments: ${parsedArgs.error.message}`, INVALID_TOOL_ARGS_CODE);
         }
         const result = await tool.execute(parsedArgs.data);
         return result.content;
@@ -301,23 +378,8 @@ export class MondayAgentToolkit extends McpServer {
   private createMcpToolHandler(tool: Tool<any, any>) {
     return async (params: any, extra?: any): Promise<CallToolResult> => {
       try {
-        const inputSchema = tool.getInputSchema();
-
-        if (inputSchema) {
-          // inputSchema is already a Zod schema object definition, so we wrap it with z.object()
-          const parsedArgs = z.object(inputSchema).safeParse(params);
-          if (!parsedArgs.success) {
-            throw new ToolValidationError(
-              `Invalid arguments: ${parsedArgs.error.message}`,
-              INVALID_TOOL_ARGS_CODE,
-            );
-          }
-          const result = await tool.execute(parsedArgs.data, extra);
-          return this.formatToolResult(result);
-        } else {
-          const result = await tool.execute(undefined, extra);
-          return this.formatToolResult(result);
-        }
+        const result = await this.executeTool(tool, params, extra);
+        return this.formatToolResult(result);
       } catch (error) {
         return formatToolError(error, { toolName: tool.name });
       }
@@ -338,23 +400,54 @@ export class MondayAgentToolkit extends McpServer {
     }
 
     if (options?.schemaFormat === 'json') {
-      return zodToJsonSchema(z.object(inputSchema));
+      return zodToJsonSchema(z.object(inputSchema) as any);
     }
 
     return inputSchema;
   }
 
   /**
+   * Execute a tool and attach any API complexity data captured during the call.
+   */
+  private async executeTool(tool: Tool<any, any>, args?: any, extra?: any) {
+    const inputSchema = tool.getInputSchema();
+    const tracked: ApiComplexity[] = [];
+    const result = await this.complexities.run(tracked, () =>
+      inputSchema ? tool.execute(this.parseToolArgs(inputSchema, args), extra) : tool.execute(undefined, extra),
+    );
+    if (!tracked.length) return result;
+    return {
+      ...result,
+      metadata: {
+        ...result.metadata,
+        complexity: tracked[tracked.length - 1],
+        ...(tracked.length > 1 ? { complexities: tracked } : {}),
+      },
+    };
+  }
+
+  private parseToolArgs(inputSchema: z.ZodRawShape, args: any) {
+    const parsedArgs = z.object(inputSchema).safeParse(args);
+    if (!parsedArgs.success) {
+      throw new ToolValidationError(`Invalid arguments: ${parsedArgs.error.message}`, INVALID_TOOL_ARGS_CODE);
+    }
+
+    return parsedArgs.data;
+  }
+
+  /**
    * Format the tool result into the expected MCP format
    */
   private formatToolResult(
-    result: Pick<ToolOutputType<Record<string, unknown>>, 'content' | 'isError'>,
+    result: Pick<ToolOutputType<Record<string, unknown>>, 'content' | 'isError' | 'metadata'>,
   ): CallToolResult {
-    const { content, isError } = result;
+    const { content, isError, metadata } = result;
+    const meta = metadata && Object.keys(metadata).length ? { _meta: metadata } : {};
 
     if (typeof content === 'string') {
       return {
         content: [{ type: 'text', text: content }],
+        ...meta,
         ...(isError ? { isError: true } : {}),
       };
     }
@@ -362,6 +455,7 @@ export class MondayAgentToolkit extends McpServer {
     return {
       structuredContent: content,
       content: [{ type: 'text', text: JSON.stringify(content) }],
+      ...meta,
       ...(isError ? { isError: true } : {}),
     };
   }
