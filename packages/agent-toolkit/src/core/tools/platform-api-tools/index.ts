@@ -1,6 +1,9 @@
 import { AllMondayApiTool } from './all-monday-api-tool';
+import { AllApiReadTool } from './all-api-read-tool';
+import { AllApiWriteTool } from './all-api-write-tool';
 import { BaseMondayApiToolConstructor } from './base-monday-api-tool';
 import { ChangeItemColumnValuesTool } from './change-item-column-values-tool';
+import { UpdateItemsTool } from './update-items-tool/update-items-tool';
 import { GetObjectSchemasTool } from './get-object-schemas-tool/get-object-schemas-tool';
 import { CreateObjectSchemaTool } from './create-object-schema-tool/create-object-schema-tool';
 import { UpdateObjectSchemaTool } from './update-object-schema-tool/update-object-schema-tool';
@@ -10,6 +13,8 @@ import { ManageObjectSchemaBoardConnectionTool } from './manage-object-schema-bo
 import { ManageObjectSchemaColumnsTool } from './manage-object-schema-columns-tool/manage-object-schema-columns-tool';
 import { SetObjectSchemaColumnActiveStateTool } from './set-object-schema-column-active-state-tool/set-object-schema-column-active-state-tool';
 import { CreateBoardTool } from './create-board-tool';
+import { UseTemplateTool } from './use-template-tool';
+import { CheckTemplateStatusTool } from './check-template-status-tool';
 import { CreateViewTool } from './create-view-tool/create-view-tool';
 import { UpdateViewTool } from './update-view-tool/update-view-tool';
 import { CreateViewTableTool } from './create-view-table-tool/create-view-table-tool';
@@ -25,8 +30,11 @@ import { CreateCustomActivityTool } from './create-custom-activity-tool';
 import { CreateNotificationTool } from './create-notification-tool/create-notification-tool';
 import { CreateGroupTool } from './create-group/create-group-tool';
 import { CreateItemTool } from './create-item-tool/create-item-tool';
+import { CreateItemsTool } from './create-items-tool/create-items-tool';
 import { CreateTimelineItemTool } from './create-timeline-item-tool';
 import { CreateUpdateTool } from './create-update-tool/create-update-tool';
+import { CreateUpdatesTool } from './create-updates-tool/create-updates-tool';
+import { DeleteUpdateTool } from './delete-update-tool/delete-update-tool';
 import { GetUpdatesTool } from './get-updates-tool/get-updates-tool';
 import { DeleteColumnTool } from './delete-column-tool';
 import { DeleteItemTool } from './delete-item-tool';
@@ -61,21 +69,29 @@ import { CreateUpdateInMondayTool } from './create-update-tool-ui/create-update-
 import { UpdateAssetsOnItemTool } from './update-assets-on-item-tool/update-assets-on-item-tool';
 import { GetAssetsTool } from './get-assets-tool/get-assets-tool';
 import { UserContextTool } from './user-context-tool/user-context-tool';
-import { GetNotetakerMeetingsTool } from './get-notetaker-meetings-tool/get-notetaker-meetings-tool';
 import { UndoActionTool } from './undo-action-tool/undo-action-tool';
 import { GetAssetUploadUrlTool } from './get-asset-upload-url-tool/get-asset-upload-url-tool';
 import { FinalizeAssetUploadTool } from './finalize-asset-upload-tool/finalize-asset-upload-tool';
 import { LinkBoardItemsWorkflowTool } from './link-board-items-workflow-tool/link-board-items-workflow-tool';
 import { FetchFileContentTool } from './fetch-file-content-tool/fetch-file-content-tool';
-import { GetAgentTool } from './agents-tools/get-agent/get-agent-tool';
-import { CreateAgentTool } from './agents-tools/create-agent/create-agent-tool';
-import { DeleteAgentTool } from './agents-tools/delete-agent/delete-agent-tool';
+import { ListAutomationsTool } from './automations-tools/list-automations/list-automations-tool';
+import { ManageAutomationsTool } from './automations-tools/manage-automations/manage-automations-tool';
+import { CreateAutomationTool } from './automations-tools/create-automation/create-automation-tool';
+import { GetAutomationRunsTool } from './automations-tools/get-automation-runs/get-automation-runs-tool';
+import { GetAutomationStatisticsTool } from './automations-tools/get-automation-statistics/get-automation-statistics-tool';
+import { ConfigureAiColumnTool } from './configure-ai-column-tool/configure-ai-column-tool';
+import { RemoveAiFromColumnTool } from './remove-ai-from-column-tool/remove-ai-from-column-tool';
+import { SubmitBugOrFeatureRequestTool } from './submit-bug-or-feature-request-tool/submit-bug-or-feature-request-tool';
+import { GetMondayKnowledgeTool } from './get-monday-knowledge/get-monday-knowledge';
 
 export const allGraphqlApiTools: BaseMondayApiToolConstructor[] = [
   DeleteItemTool,
   GetBoardItemsPageTool,
   CreateItemTool,
+  CreateItemsTool,
   CreateUpdateTool,
+  CreateUpdatesTool,
+  DeleteUpdateTool,
   GetUpdatesTool,
   CreateUpdateInMondayTool,
   GetBoardSchemaTool,
@@ -84,8 +100,11 @@ export const allGraphqlApiTools: BaseMondayApiToolConstructor[] = [
   FullBoardDataTool,
   ListUsersAndTeamsTool,
   ChangeItemColumnValuesTool,
+  UpdateItemsTool,
   MoveItemToGroupTool,
   CreateBoardTool,
+  UseTemplateTool,
+  CheckTemplateStatusTool,
   CreateFormTool,
   UpdateFormTool,
   GetFormTool,
@@ -96,6 +115,8 @@ export const allGraphqlApiTools: BaseMondayApiToolConstructor[] = [
   CreateGroupTool,
   DeleteColumnTool,
   AllMondayApiTool,
+  AllApiReadTool,
+  AllApiWriteTool,
   GetGraphQLSchemaTool,
   GetColumnTypeInfoTool,
   GetTypeDetailsTool,
@@ -123,7 +144,6 @@ export const allGraphqlApiTools: BaseMondayApiToolConstructor[] = [
   UserContextTool,
   UpdateAssetsOnItemTool,
   GetAssetsTool,
-  GetNotetakerMeetingsTool,
   CreateViewTool,
   UpdateViewTool,
   CreateViewTableTool,
@@ -141,13 +161,23 @@ export const allGraphqlApiTools: BaseMondayApiToolConstructor[] = [
   FinalizeAssetUploadTool,
   LinkBoardItemsWorkflowTool,
   FetchFileContentTool,
-  // monday Platform Agents (subgraph still on dev API version)
-  GetAgentTool,
-  CreateAgentTool,
-  DeleteAgentTool,
+  // Automations (subgraph still on dev API version)
+  ListAutomationsTool,
+  ManageAutomationsTool,
+  // Cast: ctor signature (api, apiToken, context?) doesn't match BaseMondayApiToolConstructor.
+  CreateAutomationTool as unknown as BaseMondayApiToolConstructor,
+  GetAutomationRunsTool,
+  GetAutomationStatisticsTool,
+  // AI Column Tools
+  ConfigureAiColumnTool,
+  RemoveAiFromColumnTool,
+  SubmitBugOrFeatureRequestTool,
+  GetMondayKnowledgeTool,
 ];
 
 export * from './all-monday-api-tool';
+export * from './all-api-read-tool';
+export * from './all-api-write-tool';
 export * from './get-object-schemas-tool/get-object-schemas-tool';
 export * from './create-object-schema-tool/create-object-schema-tool';
 export * from './update-object-schema-tool/update-object-schema-tool';
@@ -157,7 +187,10 @@ export * from './manage-object-schema-board-connection-tool/manage-object-schema
 export * from './manage-object-schema-columns-tool/manage-object-schema-columns-tool';
 export * from './set-object-schema-column-active-state-tool/set-object-schema-column-active-state-tool';
 export * from './change-item-column-values-tool';
+export * from './update-items-tool/update-items-tool';
 export * from './create-board-tool';
+export * from './use-template-tool';
+export * from './check-template-status-tool';
 export * from './workforms-tools/create-form-tool';
 export * from './workforms-tools/update-form-tool';
 export * from './workforms-tools/get-form-tool';
@@ -169,8 +202,11 @@ export * from './create-group/create-group-tool';
 export * from './create-custom-activity-tool';
 export * from './create-notification-tool/create-notification-tool';
 export * from './create-item-tool/create-item-tool';
+export * from './create-items-tool/create-items-tool';
 export * from './create-timeline-item-tool';
 export * from './create-update-tool/create-update-tool';
+export * from './create-updates-tool/create-updates-tool';
+export * from './delete-update-tool/delete-update-tool';
 export * from './get-updates-tool/get-updates-tool';
 export * from './create-view-tool/create-view-tool';
 export * from './update-view-tool/update-view-tool';
@@ -210,12 +246,15 @@ export * from './update-assets-on-item-tool/update-assets-on-item-tool';
 export * from './get-assets-tool/get-assets-tool';
 export * from './get-asset-upload-url-tool/get-asset-upload-url-tool';
 export * from './finalize-asset-upload-tool/finalize-asset-upload-tool';
-// Notetaker Tools
-export * from './get-notetaker-meetings-tool/get-notetaker-meetings-tool';
 export * from './fetch-file-content-tool/fetch-file-content-tool';
-// monday Platform Agents
-export * from './agents-tools';
+// Automations
+export * from './automations-tools';
 // Dashboard Tools
 export * from './dashboard-tools';
+// AI Column Tools
+export * from './configure-ai-column-tool/configure-ai-column-tool';
+export * from './remove-ai-from-column-tool/remove-ai-from-column-tool';
+export * from './submit-bug-or-feature-request-tool/submit-bug-or-feature-request-tool';
+export * from './get-monday-knowledge/get-monday-knowledge';
 // Monday Dev Tools
 export * from '../monday-dev-tools';

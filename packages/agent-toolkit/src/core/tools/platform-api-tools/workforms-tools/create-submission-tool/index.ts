@@ -8,6 +8,10 @@ import { BaseMondayApiTool, createMondayApiAnnotations } from '../../base-monday
 import { rethrowWithContext } from '../../../../../utils';
 import { createSubmissionMutationDev } from './create-submission-tool.graphql.dev';
 import { createSubmissionToolSchema } from './schema';
+import { formTokenSchema } from '../form-token.schema';
+
+const SHORT_LINK_HOST = 'wkf.ms';
+const SHORT_LINK_TIMEOUT_MS = 5000;
 
 export class CreateSubmissionTool extends BaseMondayApiTool<typeof createSubmissionToolSchema, never> {
   name = 'create_form_submission';
@@ -27,8 +31,8 @@ export class CreateSubmissionTool extends BaseMondayApiTool<typeof createSubmiss
       '- Take note of any titles, descriptions, and content blocks to present the form naturally as you walk the user through it.\n' +
       '- Take note of pages and question order to present questions in the correct sequence.\n' +
       'Gather all answers upfront before calling this tool — do not submit one question at a time. ' +
-      'Accepts a bare form token, a full WorkForm URL (e.g. https://forms.monday.com/forms/{form_token}?r=use1), or a shortened wkf.ms URL ' +
-      '(e.g. https://wkf.ms/4tqP28t) — shortened URLs are automatically resolved by following the redirect. ' +
+      'Accepts a bare form token, a full WorkForm URL (e.g. https://forms.monday.com/forms/{form_token}?r=use1), or a shortened https://wkf.ms URL ' +
+      '(e.g. https://wkf.ms/4tqP28t) — a wkf.ms link is resolved by reading its redirect target without following it. No other host is contacted. ' +
       'Returns the submission ID.'
     );
   }
@@ -37,27 +41,67 @@ export class CreateSubmissionTool extends BaseMondayApiTool<typeof createSubmiss
     return createSubmissionToolSchema;
   }
 
-  private extractTokenFromUrl(url: string): string | null {
-    const match = url.match(/\/forms\/([^/?]+)/);
+  private parseUrl(value: string, base?: URL): URL | null {
+    try {
+      return new URL(value, base);
+    } catch {
+      return null;
+    }
+  }
+
+  private extractTokenFromUrl(url: URL): string | null {
+    const match = url.pathname.match(/^\/forms\/([^/]+)/);
     return match ? match[1] : null;
   }
 
+  // The only URL we ever send a request to: https://wkf.ms/<path>, no credentials, no explicit port.
+  private isShortLink(url: URL): boolean {
+    return (
+      url.protocol === 'https:' &&
+      url.hostname.toLowerCase() === SHORT_LINK_HOST &&
+      !url.username &&
+      !url.password &&
+      !url.port
+    );
+  }
+
+  private async resolveRawToken(formTokenOrUrl: string): Promise<string | null> {
+    const input = formTokenOrUrl.trim();
+
+    // Bare token. The pattern has no ':' or '/', so it can never be mistaken for a URL.
+    if (formTokenSchema.safeParse(input).success) {
+      return input;
+    }
+
+    const url = this.parseUrl(input);
+    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
+      return null;
+    }
+
+    // Any URL that is not a plain https://wkf.ms short link (other hosts, http, explicit port, credentials):
+    // read the token from /forms/<token> only. No request is made.
+    if (!this.isShortLink(url)) {
+      return this.extractTokenFromUrl(url);
+    }
+
+    // Short link: read the redirect target from the Location header. Redirects are not followed
+    // and the Location value is only parsed (relative values resolve against the short link), never requested.
+    const response = await axios.head(url.toString(), {
+      maxRedirects: 0,
+      timeout: SHORT_LINK_TIMEOUT_MS,
+      validateStatus: (s) => s < 400,
+    });
+    const location = response.headers['location'];
+    if (!location) {
+      return null;
+    }
+    const locationUrl = this.parseUrl(String(location), url);
+    return locationUrl ? this.extractTokenFromUrl(locationUrl) : null;
+  }
+
   private async resolveFormToken(formTokenOrUrl: string): Promise<string | null> {
-    // Shortened wkf.ms URL — follow the redirect to get the full URL
-    if (formTokenOrUrl.includes('wkf.ms')) {
-      const response = await axios.head(formTokenOrUrl, { maxRedirects: 0, validateStatus: (s) => s < 400 });
-      const location = response.headers['location'];
-      if (!location) {
-        return null;
-      }
-      return this.extractTokenFromUrl(location);
-    }
-    // Full URL with /forms/<token>
-    if (formTokenOrUrl.startsWith('http://') || formTokenOrUrl.startsWith('https://')) {
-      return this.extractTokenFromUrl(formTokenOrUrl);
-    }
-    // Bare token
-    return formTokenOrUrl;
+    const token = await this.resolveRawToken(formTokenOrUrl);
+    return token && formTokenSchema.safeParse(token).success ? token : null;
   }
 
   protected async executeInternal(
@@ -77,7 +121,6 @@ export class CreateSubmissionTool extends BaseMondayApiTool<typeof createSubmiss
       form_token: formToken,
       answers: input.answers,
       form_timezone_offset: input.form_timezone_offset,
-      password: input.password,
       tags: input.tags,
     };
 
@@ -90,7 +133,8 @@ export class CreateSubmissionTool extends BaseMondayApiTool<typeof createSubmiss
         return {
           content:
             `WorkForm with token ${formToken} was not found or is not accepting submissions. ` +
-            `Verify the WorkForm token is correct, the WorkForm is active, and any required password was provided.`,
+            `Verify the WorkForm token is correct and the WorkForm is active. ` +
+            `Password-protected forms cannot be submitted through this tool; ask the user to open the form link instead.`,
         };
       }
 

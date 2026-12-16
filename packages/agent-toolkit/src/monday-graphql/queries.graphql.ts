@@ -9,8 +9,20 @@ export const deleteItem = gql`
 `;
 
 export const createItem = gql`
-  mutation createItem($boardId: ID!, $itemName: String!, $groupId: String, $columnValues: JSON) {
-    create_item(board_id: $boardId, item_name: $itemName, group_id: $groupId, column_values: $columnValues) {
+  mutation createItem(
+    $boardId: ID!
+    $itemName: String!
+    $groupId: String
+    $columnValues: JSON
+    $createLabelsIfMissing: Boolean
+  ) {
+    create_item(
+      board_id: $boardId
+      item_name: $itemName
+      group_id: $groupId
+      column_values: $columnValues
+      create_labels_if_missing: $createLabelsIfMissing
+    ) {
       id
       name
       url
@@ -19,7 +31,7 @@ export const createItem = gql`
 `;
 export const getBoardSchema = gql`
   query getBoardSchema($boardId: ID!) {
-    boards(ids: [$boardId]) {
+    boards(ids: [$boardId], limit: 1) {
       groups {
         id
         title
@@ -40,6 +52,7 @@ export const changeItemColumnValues = gql`
     $itemId: ID!
     $columnValues: JSON!
     $createLabelsIfMissing: Boolean
+    $columnIds: [String!]
   ) {
     change_multiple_column_values(
       board_id: $boardId
@@ -50,6 +63,17 @@ export const changeItemColumnValues = gql`
       id
       name
       url
+      column_values(ids: $columnIds) {
+        id
+        type
+        value
+        ... on BoardRelationValue {
+          linked_item_ids
+        }
+        ... on DependencyValue {
+          linked_item_ids
+        }
+      }
     }
   }
 `;
@@ -69,6 +93,8 @@ export const createBoard = gql`
     $boardDescription: String
     $workspaceId: ID
     $boardOwnerIds: [ID!]
+    $useMlsTemplate: Boolean
+    $useDatasetTemplate: Boolean
   ) {
     create_board(
       board_kind: $boardKind
@@ -76,6 +102,8 @@ export const createBoard = gql`
       description: $boardDescription
       workspace_id: $workspaceId
       board_owner_ids: $boardOwnerIds
+      use_mls_template: $useMlsTemplate
+      use_dataset_template: $useDatasetTemplate
       empty: true
     ) {
       id
@@ -123,6 +151,7 @@ export const updateColumn = gql`
     $columnTitle: String
     $columnDescription: String
     $columnSettings: JSON
+    $capabilities: ColumnCapabilitiesInput
   ) {
     update_column(
       board_id: $boardId
@@ -132,6 +161,7 @@ export const updateColumn = gql`
       title: $columnTitle
       description: $columnDescription
       settings: $columnSettings
+      capabilities: $capabilities
     ) {
       id
       title
@@ -465,7 +495,7 @@ export const exportMarkdownFromDoc = gql`
 
 export const getWorkspaceInfo = gql`
   query getWorkspaceInfo($workspace_id: ID!) {
-    workspaces(ids: [$workspace_id]) {
+    workspaces(ids: [$workspace_id], limit: 1) {
       id
       name
       description
@@ -492,6 +522,38 @@ export const getWorkspaceInfo = gql`
     folders(workspace_ids: [$workspace_id], limit: 100) {
       id
       name
+    }
+  }
+`;
+
+export const useTemplate = gql`
+  mutation useTemplate(
+    $templateId: Int!
+    $destinationWorkspaceId: Int
+    $destinationName: String
+    $boardKind: BoardKind
+  ) {
+    use_template(
+      template_id: $templateId
+      destination_workspace_id: $destinationWorkspaceId
+      destination_name: $destinationName
+      board_kind: $boardKind
+    ) {
+      process_id
+    }
+  }
+`;
+
+export const useTemplateStatus = gql`
+  query useTemplateStatus($processId: ID!) {
+    template_installation_status(process_id: $processId) {
+      process_id
+      status
+      board_ids
+      board_ids_map {
+        source_board_id
+        created_board_id
+      }
     }
   }
 `;

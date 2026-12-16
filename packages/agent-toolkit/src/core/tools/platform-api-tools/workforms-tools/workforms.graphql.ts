@@ -64,7 +64,7 @@ const QuestionCompleteFragment = gql`
     ...QuestionBasic
     ...QuestionOptions
     ...QuestionSettings
-    showIfRules
+    show_if_rules
   }
   ${QuestionBasicFragment}
   ${QuestionOptionsFragment}
@@ -174,7 +174,6 @@ const FormTagFragment = gql`
   fragment FormTag on FormTag {
     id
     name
-    value
     columnId
   }
 `;
@@ -313,14 +312,6 @@ export const updateFormSettings = gql`
   ${FormAccessibilityFragment}
 `;
 
-export const setFormPassword = gql`
-  mutation setFormPassword($formToken: String!, $input: SetFormPasswordInput!) {
-    set_form_password(formToken: $formToken, input: $input) {
-      id
-    }
-  }
-`;
-
 export const shortenFormUrl = gql`
   mutation shortenFormUrl($formToken: String!) {
     shorten_form_url(formToken: $formToken) {
@@ -355,12 +346,6 @@ export const createFormTag = gql`
     }
   }
   ${FormTagFragment}
-`;
-
-export const updateFormTag = gql`
-  mutation updateFormTag($formToken: String!, $tagId: String!, $tag: UpdateFormTagInput!) {
-    update_form_tag(formToken: $formToken, tagId: $tagId, tag: $tag)
-  }
 `;
 
 export const updateFormAppearance = gql`

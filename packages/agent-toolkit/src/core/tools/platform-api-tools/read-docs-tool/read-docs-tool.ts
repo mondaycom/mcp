@@ -7,10 +7,14 @@ import {
   GetDocVersionHistoryQueryVariables,
   GetDocVersionDiffQuery,
   GetDocVersionDiffQueryVariables,
+  GetDocBlockContentQuery,
 } from '../../../../monday-graphql/generated/graphql/graphql';
 import { getDocVersionHistory, getDocVersionDiff } from './read-docs-tool.graphql';
+import { getDocBlockContent } from '../update-doc-tool/update-doc-tool.graphql';
 import { ToolInputType, ToolOutputType, ToolType } from '../../../tool';
 import { BaseMondayApiTool, createMondayApiAnnotations } from '../base-monday-api-tool';
+import { fetchBoardViewDocs, noDocsFoundMessage } from '../utils/board-view-doc.utils';
+import { MISSING_REQUIRED_PARAMETER_CODE, rethrowWithContext, ToolValidationError } from '../../../../utils';
 
 // Types for the GetDocComments query (manually defined as codegen has a pre-existing conflict)
 type GetDocCommentsQueryVariables = {
@@ -55,6 +59,14 @@ type GetDocCommentsQuery = {
   }> | null;
 };
 
+type CommentAnchor = {
+  block_id: string;
+  selection_from: number;
+  selection_length: number;
+};
+
+type CommentAnchorMap = Map<string, CommentAnchor>;
+
 const CONTENT_MODE = 'content' as const;
 const VERSION_HISTORY_MODE = 'version_history' as const;
 
@@ -73,8 +85,22 @@ export const readDocsToolSchema = {
 
   // --- content mode fields ---
   type: QueryByIdEnum.optional().describe(
-    'Query type for content mode: "ids", "object_ids", or "workspace_ids". Required when mode is "content".',
+    'Query type for content mode: "ids", "object_ids", or "workspace_ids". Required when mode is "content", unless board_id is provided. Default to "object_ids" — the number in a doc URL is an object_id. Use "ids" only for the internal doc id field returned by read_docs, and "workspace_ids" only to list all docs in a workspace.',
   ),
+  board_id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'For docs that live as a board view: the <board_id> in https://<slug>.monday.com/boards/<board_id>/views/<view_id>. Use this instead of type/ids when all you have is a board view URL. Only used in content mode.',
+    ),
+  view_id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'For a doc that lives as a board view: the <view_id> in https://<slug>.monday.com/boards/<board_id>/views/<view_id>. Requires board_id. Omit to read every doc view of the board.',
+    ),
   ids: z
     .array(z.string())
     .optional()
@@ -164,11 +190,12 @@ export class ReadDocsTool extends BaseMondayApiTool<typeof readDocsToolSchema> {
 
 MODE: "content" (default) — Fetch documents with their full markdown content.
 - Requires: type ("ids" | "object_ids" | "workspace_ids") and ids array
+- For a doc that lives as a board view, pass board_id and view_id instead of type/ids. They are the ids in the board URL: https://<slug>.monday.com/boards/<board_id>/views/<view_id>. Omit view_id to read every doc view of the board. Such docs cannot be found by type "ids"/"object_ids".
 - Supports pagination via page/limit. Check has_more_pages in response.
 - If type "ids" returns no results, automatically retries with object_ids.
 - Set include_blocks: true to include block IDs, types, and positions in the response — required before calling update_doc.
 - Blocks default to 25 per page. Use blocks_limit and blocks_page to paginate through long documents.
-- Set include_comments: true to fetch all comments and replies on the document. Use comments_limit to control how many comments per item (default 50).
+- Set include_comments: true to fetch all comments and replies on the document. Each comment is enriched with anchor info (block_id, selection_from, selection_length) indicating which block and text range it's attached to. Use comments_limit to control how many comments per item (default 50).
 
 MODE: "version_history" — Fetch the edit history of a single document.
 - Requires: ids with the document's object_id (use the object_id field from content mode results, NOT the id field).
@@ -194,8 +221,11 @@ MODE: "version_history" — Fetch the edit history of a single document.
 
   private async executeContent(input: ToolInputType<typeof readDocsToolSchema>): Promise<ToolOutputType<never>> {
     try {
-      if (!input.type || !input.ids || input.ids.length === 0) {
-        return { content: 'Error: type and ids are required when mode is "content".' };
+      if (!input.board_id && (!input.type || !input.ids || input.ids.length === 0)) {
+        throw new ToolValidationError(
+          'type and ids are required when mode is "content", unless board_id is provided.',
+          MISSING_REQUIRED_PARAMETER_CODE,
+        );
       }
 
       this.sessionContext.metadata = {
@@ -203,6 +233,7 @@ MODE: "version_history" — Fetch the edit history of a single document.
         mode: input.mode ?? CONTENT_MODE,
         include_comments: input.include_comments ?? false,
         include_blocks: input.include_blocks ?? false,
+        ...(input.board_id && { board_id: input.board_id, view_id: input.view_id }),
       };
 
       let ids: string[] | undefined;
@@ -221,7 +252,11 @@ MODE: "version_history" — Fetch the edit history of a single document.
           break;
       }
 
-      type ReadDocsVariables = ReadDocsQueryVariables & { includeBlocks: boolean; blocksLimit?: number; blocksPage?: number };
+      type ReadDocsVariables = ReadDocsQueryVariables & {
+        includeBlocks: boolean;
+        blocksLimit?: number;
+        blocksPage?: number;
+      };
 
       const includeBlocks = input.include_blocks ?? false;
       const blocksPagination = includeBlocks ? { blocksLimit: input.blocks_limit, blocksPage: input.blocks_page } : {};
@@ -235,6 +270,36 @@ MODE: "version_history" — Fetch the edit history of a single document.
         includeBlocks,
         ...blocksPagination,
       };
+
+      // A doc that lives as a board view is resolved through its board, and the resolution already
+      // returns the doc itself - the docs() query cannot be used as a second hop for it.
+      if (input.board_id) {
+        const docs = await fetchBoardViewDocs(this.mondayApi, input.board_id, input.view_id, {
+          includeBlocks,
+          blocksLimit: input.blocks_limit,
+          blocksPage: input.blocks_page,
+        });
+
+        if (docs.length === 0) {
+          return { content: noDocsFoundMessage(input.board_id, input.view_id) };
+        }
+
+        this.sessionContext.metadata = {
+          ...this.sessionContext.metadata,
+          doc_ids: docs.map((doc) => doc.id),
+          object_ids: docs.flatMap((doc) => (doc.object_id ? [doc.object_id] : [])),
+        };
+
+        return this.enrichDocsWithMarkdown(
+          docs,
+          variables,
+          includeBlocks,
+          input.include_comments ?? false,
+          input.comments_limit ?? 50,
+          input.blocks_limit,
+          input.blocks_page,
+        );
+      }
 
       let res = await this.mondayApi.request<ReadDocsQuery>(readDocs, variables);
 
@@ -262,8 +327,8 @@ MODE: "version_history" — Fetch the edit history of a single document.
 
       this.sessionContext.metadata = {
         ...this.sessionContext.metadata,
-        doc_ids: res.docs.flatMap((d) => d ? [d.id] : []),
-        object_ids: res.docs.flatMap((d) => d?.object_id ? [d.object_id] : []),
+        doc_ids: res.docs.flatMap((d) => (d ? [d.id] : [])),
+        object_ids: res.docs.flatMap((d) => (d?.object_id ? [d.object_id] : [])),
       };
 
       return this.enrichDocsWithMarkdown(
@@ -276,9 +341,7 @@ MODE: "version_history" — Fetch the edit history of a single document.
         input.blocks_page,
       );
     } catch (error) {
-      return {
-        content: `Error reading documents: ${error instanceof Error ? error.message : 'Unknown error occurred'}`,
-      };
+      rethrowWithContext(error, 'read documents');
     }
   }
 
@@ -287,7 +350,10 @@ MODE: "version_history" — Fetch the edit history of a single document.
     const objectId = input.ids?.[0];
 
     if (!objectId) {
-      return { content: 'Error: ids is required when mode is "version_history". Provide the document object_id.' };
+      throw new ToolValidationError(
+        'ids is required when mode is "version_history". Provide the document object_id.',
+        MISSING_REQUIRED_PARAMETER_CODE,
+      );
     }
 
     this.sessionContext.metadata = {
@@ -357,13 +423,53 @@ MODE: "version_history" — Fetch the edit history of a single document.
         },
       };
     } catch (error) {
-      return {
-        content: `Error fetching version history for document ${objectId}: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      };
+      rethrowWithContext(error, `fetch version history for document ${objectId}`);
     }
   }
 
-  private async fetchDocComments(objectId: string, commentsLimit: number) {
+  private buildCommentAnchorMap(
+    blocks: Array<{ id: string; type: string; content: Record<string, unknown> }>,
+  ): CommentAnchorMap {
+    const anchorMap: CommentAnchorMap = new Map();
+
+    for (const block of blocks) {
+      const deltaFormat = block.content?.deltaFormat as Record<string, unknown>[] | undefined;
+      if (!deltaFormat || !Array.isArray(deltaFormat)) continue;
+
+      let cursor = 0;
+      for (const op of deltaFormat) {
+        const insert = op.insert;
+        const opLen = typeof insert === 'string' ? insert.length : 1;
+        const attrs = op.attributes as Record<string, unknown> | undefined;
+        const comments = attrs?.comments as Array<string | number> | undefined;
+
+        if (comments && Array.isArray(comments)) {
+          for (const commentId of comments) {
+            const key = String(commentId);
+            const existing = anchorMap.get(key);
+            if (existing && existing.block_id === block.id) {
+              // Extend selection to cover contiguous annotated ops
+              const newEnd = Math.max(existing.selection_from + existing.selection_length, cursor + opLen);
+              existing.selection_length = newEnd - existing.selection_from;
+            } else if (!existing) {
+              // A comment can only anchor to one block; ignore duplicates from malformed data
+              anchorMap.set(key, {
+                block_id: block.id,
+                selection_from: cursor,
+                selection_length: opLen,
+              });
+            }
+          }
+        }
+
+        cursor += opLen;
+      }
+    }
+
+    return anchorMap;
+  }
+
+  private async fetchDocComments(objectId: string, docId: string, commentsLimit: number) {
     try {
       const variables: GetDocCommentsQueryVariables = {
         boardId: objectId,
@@ -371,10 +477,33 @@ MODE: "version_history" — Fetch the edit history of a single document.
         updatesLimit: commentsLimit,
       };
 
-      const res = await this.mondayApi.request<GetDocCommentsQuery>(getDocComments, variables);
-      const items = res.boards?.[0]?.items_page?.items;
+      const [commentsRes, blocksRes] = await Promise.all([
+        this.mondayApi.request<GetDocCommentsQuery>(getDocComments, variables),
+        this.mondayApi.request<GetDocBlockContentQuery>(getDocBlockContent, { docId }).catch(() => null),
+      ]);
 
+      const items = commentsRes.boards?.[0]?.items_page?.items;
       if (!items) return [];
+
+      // Build anchor map from block content (graceful degradation: if blocks fetch fails, comments still work without anchors)
+      let anchorMap: CommentAnchorMap = new Map();
+      if (blocksRes) {
+        const rawBlocks = (blocksRes.docs?.[0]?.blocks ?? []).filter((b): b is NonNullable<typeof b> => b != null);
+        const parsedBlocks = rawBlocks.map((block) => {
+          let content: Record<string, unknown>;
+          if (typeof block.content === 'string') {
+            try {
+              content = JSON.parse(block.content);
+            } catch {
+              content = {};
+            }
+          } else {
+            content = (block.content as Record<string, unknown>) ?? {};
+          }
+          return { id: block.id ?? '', type: block.type ?? '', content };
+        });
+        anchorMap = this.buildCommentAnchorMap(parsedBlocks);
+      }
 
       const comments: Array<{
         id: string;
@@ -384,6 +513,7 @@ MODE: "version_history" — Fetch the edit history of a single document.
         creator: { id: string; name: string } | null;
         item_id: string;
         item_name: string;
+        anchor: CommentAnchor | null;
         replies: Array<{
           id: string;
           text_body?: string | null;
@@ -405,6 +535,7 @@ MODE: "version_history" — Fetch the edit history of a single document.
             creator: update.creator ? { id: update.creator.id, name: update.creator.name } : null,
             item_id: item.id,
             item_name: item.name,
+            anchor: anchorMap.get(update.id) ?? null,
             replies: (update.replies ?? []).map((reply) => ({
               id: reply.id,
               text_body: reply.text_body,
@@ -466,7 +597,7 @@ MODE: "version_history" — Fetch the edit history of a single document.
 
           let comments: Awaited<ReturnType<ReadDocsTool['fetchDocComments']>> | undefined;
           if (includeComments && doc.object_id) {
-            comments = await this.fetchDocComments(doc.object_id, commentsLimit);
+            comments = await this.fetchDocComments(doc.object_id, doc.id, commentsLimit);
           }
 
           return {

@@ -1,8 +1,15 @@
 import { gql } from 'graphql-request';
 
 export const getBoardInfo = gql`
-  query GetBoardInfo($boardId: ID!) {
-    boards(ids: [$boardId]) {
+  query GetBoardInfo(
+    $boardId: ID!
+    $columnIds: [String]
+    $viewIds: [ID!]
+    $includeColumns: Boolean!
+    $includeViews: Boolean!
+    $includeSubscribers: Boolean!
+  ) {
+    boards(ids: [$boardId], limit: 1) {
       # Basic Board Metadata
       id
       name
@@ -16,6 +23,7 @@ export const getBoardInfo = gql`
       updated_at
 
       # Board Configuration
+      hierarchy_type
       item_terminology
       items_count
       items_limit
@@ -37,8 +45,8 @@ export const getBoardInfo = gql`
 
       board_folder_id
 
-      # All Columns with Full Metadata
-      columns {
+      # Columns (optionally filtered by id; omitted entirely when includeColumns is false)
+      columns(ids: $columnIds) @include(if: $includeColumns) {
         id
         title
         description
@@ -66,6 +74,18 @@ export const getBoardInfo = gql`
         picture_url
       }
 
+      # Board Subscribers (opt-in; omitted entirely when includeSubscribers is false)
+      subscribers @include(if: $includeSubscribers) {
+        id
+        name
+      }
+
+      # Team Subscribers (opt-in; omitted entirely when includeSubscribers is false)
+      team_subscribers @include(if: $includeSubscribers) {
+        id
+        name
+      }
+
       # Board Tags
       tags {
         id
@@ -77,14 +97,28 @@ export const getBoardInfo = gql`
         id
       }
 
-      # Board Views (filters, sorts, and display configurations)
-      views {
+      # Views (optionally filtered by id; omitted entirely when includeViews is false)
+      views(ids: $viewIds) @include(if: $includeViews) {
         id
         name
         type
         settings
         filter
         sort
+        view_specific_data_str
+      }
+    }
+  }
+`;
+
+/** Lean view index — id/name only, no settings/filter/sort (avoids multi-MB payloads on large boards). */
+export const getBoardInfoViewIndex = gql`
+  query GetBoardInfoViewIndex($boardId: ID!) {
+    boards(ids: [$boardId], limit: 1) {
+      id
+      views {
+        id
+        name
       }
     }
   }
@@ -92,7 +126,7 @@ export const getBoardInfo = gql`
 
 export const getBoardInfoJustColumns = gql`
   query GetBoardInfoJustColumns($boardId: ID!) {
-    boards(ids: [$boardId]) {
+    boards(ids: [$boardId], limit: 1) {
       columns {
         id
         title

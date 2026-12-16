@@ -18,13 +18,12 @@ export type Scalars = {
   CompareValue: { input: any; output: any; }
   /** A date. */
   Date: { input: any; output: any; }
-  /** A file */
+  /** A multipart file */
   File: { input: any; output: any; }
   /** An ISO 8601-encoded datetime (e.g., 2024-04-09T13:45:30Z) */
   ISO8601DateTime: { input: any; output: any; }
   /** A JSON formatted string. */
   JSON: { input: any; output: any; }
-  policy__Policy: { input: any; output: any; }
 };
 
 /** Your monday.com account */
@@ -60,6 +59,26 @@ export type Account = {
   slug: Scalars['String']['output'];
   /** The account's tier. */
   tier?: Maybe<Scalars['String']['output']>;
+};
+
+/** An administrator of an account. */
+export type AccountAdmin = {
+  __typename?: 'AccountAdmin';
+  /** The email address of the administrator. */
+  email: Scalars['String']['output'];
+  /** The unique identifier of the administrator. */
+  id: Scalars['ID']['output'];
+  /** The full name of the administrator. */
+  name: Scalars['String']['output'];
+};
+
+/** The account-level default work schedule and time off schedule */
+export type AccountAvailabilityDefaults = {
+  __typename?: 'AccountAvailabilityDefaults';
+  /** The account-level default time off schedule */
+  time_off: TimeOff;
+  /** The account-level default work schedule */
+  work_schedule: WorkSchedule;
 };
 
 /** Account context information. */
@@ -99,6 +118,18 @@ export type AccountProduct = {
   tier?: Maybe<Scalars['String']['output']>;
 };
 
+/** The data residency region an account is hosted in. */
+export enum AccountRegion {
+  /** Australia. */
+  Au = 'AU',
+  /** European Union. */
+  Eu = 'EU',
+  /** Israel. */
+  Il = 'IL',
+  /** United States. */
+  Us = 'US'
+}
+
 /** A role in the account */
 export type AccountRole = {
   __typename?: 'AccountRole';
@@ -109,6 +140,22 @@ export type AccountRole = {
   /** The type of the role */
   roleType?: Maybe<Scalars['String']['output']>;
 };
+
+/** The status of an account within the organisation. */
+export enum AccountStatus {
+  /** The account is linked to the organisation and active. */
+  Active = 'ACTIVE',
+  /** The account declined the organisation's latest invitation. */
+  Declined = 'DECLINED',
+  /** The organisation's latest invitation to the account expired before it was answered. */
+  Expired = 'EXPIRED',
+  /** The account has been invited to the organisation and has not answered yet. */
+  Invited = 'INVITED',
+  /** The account has not completed linking to the organisation. */
+  Pending = 'PENDING',
+  /** The account is no longer linked to the organisation. */
+  Unlinked = 'UNLINKED'
+}
 
 /** Aggregated automation runs statistics in the account */
 export type AccountTriggerStatistics = {
@@ -151,6 +198,13 @@ export type AccountTriggersByEntityIdFiltersInput = {
   /** Filter by multiple user Ids */
   user_ids?: InputMaybe<Array<Scalars['Int']['input']>>;
 };
+
+export enum Action {
+  Create = 'CREATE',
+  Destroy = 'DESTROY',
+  Show = 'SHOW',
+  Update = 'UPDATE'
+}
 
 /** An action item from a meeting. */
 export type ActionItem = {
@@ -203,11 +257,21 @@ export type ActivateWorkflowResult = {
   is_success: Scalars['Boolean']['output'];
 };
 
+/** Dimension to group event counts by */
+export enum ActivityGroupBy {
+  /** Group counts by board ID */
+  Board = 'BOARD',
+  /** Group counts by user ID */
+  User = 'USER'
+}
+
 /** Represents a single activity log entry */
 export type ActivityLog = {
   __typename?: 'ActivityLog';
   /** The account this activity log entry belongs to */
   account_id?: Maybe<Scalars['ID']['output']>;
+  /** Groups all activity log entries belonging to the same logical session (e.g. agent conversation) */
+  correlation_id?: Maybe<Scalars['ID']['output']>;
   /** The timestamp when the activity log entry was created */
   created_at?: Maybe<Scalars['String']['output']>;
   /** Additional data associated with the event as a JSON string */
@@ -218,8 +282,88 @@ export type ActivityLog = {
   event?: Maybe<Scalars['String']['output']>;
   /** The unique identifier of the activity log entry */
   id?: Maybe<Scalars['ID']['output']>;
+  /** True when this entry belongs to the subitems board of a board named in board_ids, which is always covered alongside it. False otherwise, including when the caller named the subitems board in board_ids directly or the subitems lookup is switched off for the account. */
+  is_subitem?: Maybe<Scalars['Boolean']['output']>;
+  /** The ID of the triggering flow (e.g. agent run UUID) */
+  triggering_flow_id?: Maybe<Scalars['ID']['output']>;
+  /** The type of triggering flow (e.g. 'agent_run') */
+  triggering_flow_type?: Maybe<Scalars['String']['output']>;
   /** The user who performed the action */
   user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Entry point for internal activity log queries */
+export type ActivityLogInternalQueries = {
+  __typename?: 'ActivityLogInternalQueries';
+  /** Per-board list of users who changed something on the board since a per-board `from_seconds`, with each user's last change time. Each board carries its own window, so a single call covers boards the caller last visited at different times. Changes on columns hidden from the caller are excluded, and boards whose hidden columns cannot be resolved are omitted. */
+  board_user_activity?: Maybe<BoardUserActivityResult>;
+  /** Event counts grouped by board or user in a single aggregation request (no per-entity fan-out). group_by BOARD always requires board_ids; group_by USER needs a scope — board_ids, user_ids, or document_ids. Provide user_ids to count specific users; omit them (with group_by USER) to discover the top-N users active on the given scope. */
+  event_counts?: Maybe<EventCountsResult>;
+  /** Internal activity log entries for boards or users — skips authorization, entity whitelisting, and always includes boardless events */
+  logs?: Maybe<ActivityLogsPage>;
+};
+
+
+/** Entry point for internal activity log queries */
+export type ActivityLogInternalQueriesBoard_User_ActivityArgs = {
+  boards: Array<BoardActivityScopeInput>;
+};
+
+
+/** Entry point for internal activity log queries */
+export type ActivityLogInternalQueriesEvent_CountsArgs = {
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  correlation_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  document_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  entities?: InputMaybe<Array<Scalars['String']['input']>>;
+  event_types?: InputMaybe<Array<Scalars['String']['input']>>;
+  from?: InputMaybe<Scalars['String']['input']>;
+  group_by: ActivityGroupBy;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  to?: InputMaybe<Scalars['String']['input']>;
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Entry point for internal activity log queries */
+export type ActivityLogInternalQueriesLogsArgs = {
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  correlation_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  document_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  entities?: InputMaybe<Array<Scalars['String']['input']>>;
+  event_types?: InputMaybe<Array<Scalars['String']['input']>>;
+  from?: InputMaybe<Scalars['String']['input']>;
+  item_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  to?: InputMaybe<Scalars['String']['input']>;
+  triggering_flow_types?: InputMaybe<Array<Scalars['String']['input']>>;
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+/** Entry point for all activity log queries */
+export type ActivityLogQueries = {
+  __typename?: 'ActivityLogQueries';
+  /** Activity log entries for boards or users */
+  logs?: Maybe<ActivityLogsPage>;
+};
+
+
+/** Entry point for all activity log queries */
+export type ActivityLogQueriesLogsArgs = {
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  correlation_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  entities?: InputMaybe<Array<Scalars['String']['input']>>;
+  event_types?: InputMaybe<Array<Scalars['String']['input']>>;
+  from?: InputMaybe<Scalars['String']['input']>;
+  item_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  to?: InputMaybe<Scalars['String']['input']>;
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 /** An activity log event */
@@ -235,11 +379,50 @@ export type ActivityLogType = {
   user_id: Scalars['String']['output'];
 };
 
+/** A page of activity log entries with a cursor for fetching the next page */
+export type ActivityLogsPage = {
+  __typename?: 'ActivityLogsPage';
+  /** Cursor to pass to fetch the next page, null if this is the last page */
+  cursor?: Maybe<Scalars['String']['output']>;
+  /** The activity log entries for this page */
+  logs?: Maybe<Array<ActivityLog>>;
+};
+
 /** Response containing per-item results for adding allocations to resources */
 export type AddAllocationsToResourcesResponse = {
   __typename?: 'AddAllocationsToResourcesResponse';
   /** Per-item results for each allocation in the request */
   results: Array<AllocationToResourceResult>;
+};
+
+/** Result of promoting an existing asset to a workspace left-pane object */
+export type AddAssetToLeftPaneResult = {
+  __typename?: 'AddAssetToLeftPaneResult';
+  /** ID of the stream artifact row */
+  artifact_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the workspace object */
+  object_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Input for adding a tool to an already-connected integration */
+export type AddIntegrationToolInput = {
+  /** The ID of the AI app */
+  ai_app_id: Scalars['ID']['input'];
+  /** The block-app-feature reference ID of the tool to add */
+  block_reference_id: Scalars['ID']['input'];
+};
+
+/** Result of adding an integration tool */
+export type AddIntegrationToolResult = {
+  __typename?: 'AddIntegrationToolResult';
+  /** The block reference ID */
+  block_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** The ID of the created or existing instance */
+  instance_id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the operation succeeded */
+  success?: Maybe<Scalars['Boolean']['output']>;
+  /** True if the tool was already active or was restored from a disabled state (config preserved, no reconfiguration needed). False if a brand new instance was created (needs configuration). */
+  was_restored?: Maybe<Scalars['Boolean']['output']>;
 };
 
 /** A successfully added allocated resource */
@@ -251,29 +434,484 @@ export type AddedAllocatedResource = {
   resource_type: PlannerResourceKind;
 };
 
-/** An AI agent on the monday.com platform */
+/** A monday.com agent. */
 export type Agent = {
   __typename?: 'Agent';
-  /** The timestamp when the agent was created. Null on create mutation responses — use the agent query to fetch it. */
-  created_at?: Maybe<Scalars['Date']['output']>;
-  /** The goal or objective of the agent */
-  goal?: Maybe<Scalars['String']['output']>;
-  /** The unique identifier of the agent */
+  /** The ID of the agent. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The users and teams subscribed to this agent. */
+  subscribers: Array<AgentSubscriber>;
+  /** The agent's user data. */
+  user: User;
+};
+
+
+/** A monday.com agent. */
+export type AgentSubscribersArgs = {
+  entity?: InputMaybe<Array<AgentSubscriberKind>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  roles?: InputMaybe<Array<AgentMembershipRole>>;
+};
+
+/** A trigger currently attached to an agent */
+export type AgentActiveTrigger = {
+  __typename?: 'AgentActiveTrigger';
+  /** The trigger type, matching block_reference_id in the catalog */
+  block_reference_id: Scalars['ID']['output'];
+  /** Description of the trigger type */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Human-readable summary of how this trigger is configured (e.g. "type=Weekly, hour=9, days=3/4") */
+  field_summary?: Maybe<Scalars['String']['output']>;
+  /** Display name of the trigger type */
+  name: Scalars['String']['output'];
+  /** Stable identifier of this trigger instance — use this as node_id when calling remove_trigger_from_agent */
+  node_id: Scalars['ID']['output'];
+};
+
+/** Base interface for all board activity events produced by an agent run. */
+export type AgentActivityEvent = {
+  /** Raw activity-log event name (e.g. create_pulse, update_column_value). */
+  event: Scalars['String']['output'];
+  /** ISO 8601 timestamp when this activity occurred. */
+  occurred_at: Scalars['String']['output'];
+};
+
+/** A single execution of an agent. */
+export type AgentActivityRun = {
+  __typename?: 'AgentActivityRun';
+  /** Number of credits consumed by this run. */
+  credits_used?: Maybe<Scalars['Int']['output']>;
+  /** Human-readable description of what the run did. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** ISO 8601 timestamp when the run ended. */
+  ended_at?: Maybe<Scalars['String']['output']>;
+  /** Unique identifier for the run. */
   id: Scalars['ID']['output'];
-  /** The kind of agent (personal, account-level, or external) */
-  kind?: Maybe<AgentKind>;
-  /** The execution plan in markdown format, describing the agent capabilities and operating principles */
-  plan?: Maybe<Scalars['String']['output']>;
-  /** The agent profile with name, role, and avatar */
-  profile?: Maybe<AgentProfile>;
-  /** The current state of the agent */
-  state?: Maybe<AgentState>;
-  /** The timestamp when the agent was last updated. Null on create mutation responses — use the agent query to fetch it. */
-  updated_at?: Maybe<Scalars['Date']['output']>;
-  /** The original user prompt used to create the agent */
-  user_prompt?: Maybe<Scalars['String']['output']>;
-  /** The current configuration version of the agent. Increments on each update. */
-  version_id: Scalars['ID']['output'];
+  /** ISO 8601 timestamp when the run started. */
+  started_at: Scalars['String']['output'];
+  /** The current or final status of the run. */
+  status: AgentActivityRunStatus;
+  /** The individual steps performed during this run. */
+  steps: Array<AgentActivityStep>;
+  /** List of tool names used during this run. */
+  tools?: Maybe<Array<Scalars['String']['output']>>;
+  /** What triggered this run (raw value as reported by the agent SDK, e.g. api, assign, chat). */
+  trigger?: Maybe<Scalars['String']['output']>;
+  /** ID of the user who triggered the run, if applicable. */
+  triggering_user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** The current or final status of an agent activity run. */
+export enum AgentActivityRunStatus {
+  /** The run was cancelled. */
+  Cancelled = 'CANCELLED',
+  /** The run failed. */
+  Failed = 'FAILED',
+  /** The run is currently in progress. */
+  Running = 'RUNNING',
+  /** The run completed successfully. */
+  Success = 'SUCCESS'
+}
+
+/** A paginated list of agent activity runs. */
+export type AgentActivityRunsConnection = {
+  __typename?: 'AgentActivityRunsConnection';
+  /** Cursor for fetching the next page. */
+  cursor?: Maybe<Scalars['String']['output']>;
+  /** The agent activity runs on this page. */
+  nodes: Array<Maybe<AgentActivityRun>>;
+};
+
+/** A single step within an agent activity run. */
+export type AgentActivityStep = {
+  __typename?: 'AgentActivityStep';
+  /** ISO 8601 timestamp when this step occurred. */
+  created_at: Scalars['String']['output'];
+  /** A description of what this step did. */
+  description?: Maybe<Scalars['String']['output']>;
+};
+
+/** An MCP server published as a monday app feature, to add to an existing agent. */
+export type AgentAppFeatureMcpToolAddInput = {
+  /** App feature reference ID of the MCP server app feature */
+  mcp_server_app_feature_reference_id: Scalars['ID']['input'];
+};
+
+/** An artifact created by an agent during a run */
+export type AgentArtifact = {
+  __typename?: 'AgentArtifact';
+  /** The external identifier of the artifact (e.g. board ID or asset ID) */
+  artifact_id: Scalars['ID']['output'];
+  /** The type of artifact */
+  artifact_type: AgentArtifactKind;
+  /** When the artifact was created */
+  created_at: Scalars['Date']['output'];
+  /** Unique identifier of the artifact record */
+  id: Scalars['ID']['output'];
+  /** Type-specific metadata (e.g. boardId for items) */
+  metadata?: Maybe<Scalars['JSON']['output']>;
+  /** Display name of the artifact */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Whether the artifact is a monday.com entity or a generated asset */
+  origin: AgentArtifactOrigin;
+  /** CDN public URL when the artifact is published; null otherwise */
+  publish_url?: Maybe<Scalars['String']['output']>;
+  /** Deep link or asset URL for the artifact */
+  url?: Maybe<Scalars['String']['output']>;
+  /** Identifier shared by all versions of the same logical artifact (the seed asset id when versioned) */
+  version_group_id: Scalars['ID']['output'];
+};
+
+/** The type of artifact an agent created */
+export enum AgentArtifactKind {
+  /** An application file (pdf, zip, json, docx, etc.) */
+  Application = 'APPLICATION',
+  /** A generated audio file */
+  Audio = 'AUDIO',
+  /** A monday.com board */
+  Board = 'BOARD',
+  /** A monday.com doc */
+  Doc = 'DOC',
+  /** A generated HTML page */
+  Html = 'HTML',
+  /** A generated image */
+  Image = 'IMAGE',
+  /** A monday.com item */
+  Item = 'ITEM',
+  /** A text file (csv, txt, markdown, source code, etc.) */
+  Text = 'TEXT',
+  /** A file with an unrecognized extension */
+  Unknown = 'UNKNOWN',
+  /** A monday.com update */
+  Update = 'UPDATE',
+  /** A vibe app */
+  VibeApp = 'VIBE_APP',
+  /** A generated video */
+  Video = 'VIDEO',
+  /** A monday.com view */
+  View = 'VIEW'
+}
+
+/** The source of an agent artifact */
+export enum AgentArtifactOrigin {
+  /** A generated media file such as an image, video, or HTML page */
+  Asset = 'ASSET',
+  /** A monday.com entity such as a board, item, or doc */
+  MondayEntity = 'MONDAY_ENTITY'
+}
+
+/** What the agent could have done on its board while the user was away. */
+export type AgentBoardLearnings = {
+  __typename?: 'AgentBoardLearnings';
+  /** The first board the suggestions were drawn from. Null when the agent has none. */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /**
+   * The suggestion titles. Empty unless status is ready.
+   * @deprecated Use suggestions.
+   */
+  impacts: Array<Scalars['String']['output']>;
+  /** Show the learnings only when this is ready. */
+  status: AgentBoardLearningsStatus;
+  /** Up to 3 suggestions, each with a number, drawn from the agent's boards. Empty unless status is ready. */
+  suggestions: Array<AgentBoardSuggestion>;
+};
+
+/** Whether the agent's board learnings can be shown. */
+export enum AgentBoardLearningsStatus {
+  /** The agent has no board. */
+  NoBoard = 'no_board',
+  /** The board has no knowledge the caller can read yet. A first request starts generating it. */
+  NoInsights = 'no_insights',
+  /** The impacts are ready to show. */
+  Ready = 'ready',
+  /** No measurable impact could be written for this board. */
+  Unavailable = 'unavailable'
+}
+
+/** One thing the agent could have done, with the number that sizes it. */
+export type AgentBoardSuggestion = {
+  __typename?: 'AgentBoardSuggestion';
+  /** What the agent would do about it. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** The icon to show next to the suggestion. Null when none fits; the client shows its default icon. */
+  icon?: Maybe<AgentBoardSuggestionIcon>;
+  /** A count and its subject, e.g. "24 Produce items". */
+  title: Scalars['String']['output'];
+};
+
+/** The icon shown next to a suggestion. */
+export enum AgentBoardSuggestionIcon {
+  /** The Alert icon, for at risk or needs attention. */
+  Alert = 'Alert',
+  /** The Bolt icon, for repetitive work to automate. */
+  Bolt = 'Bolt',
+  /** The Bug icon, for bugs and issues. */
+  Bug = 'Bug',
+  /** The CRApproval icon, for waiting for review or approval. */
+  CrApproval = 'CRApproval',
+  /** The Calendar icon, for dates and scheduling. */
+  Calendar = 'Calendar',
+  /** The Chart icon, for reports and metrics. */
+  Chart = 'Chart',
+  /** The CheckList icon, for tasks and to-dos. */
+  CheckList = 'CheckList',
+  /** The Country icon, for a flag: stuck or blocked work to raise. */
+  Country = 'Country',
+  /** The Doc icon, for docs and notes. */
+  Doc = 'Doc',
+  /** The DueDate icon, for due dates and deadlines. */
+  DueDate = 'DueDate',
+  /** The Email icon, for emails and outreach. */
+  Email = 'Email',
+  /** The Item icon, for a batch of items. */
+  Item = 'Item',
+  /** The Mention icon, for mentions and follow-ups. */
+  Mention = 'Mention',
+  /** The Person icon, for one owner or assignee. */
+  Person = 'Person',
+  /** The Recurring icon, for work that repeats. */
+  Recurring = 'Recurring',
+  /** The Sort icon, for ranking or prioritizing. */
+  Sort = 'Sort',
+  /** The Status icon, for items in a stage or status. */
+  Status = 'Status',
+  /** The Team icon, for hand-offs between people or teams. */
+  Team = 'Team',
+  /** The Time icon, for work that has been waiting. */
+  Time = 'Time',
+  /** The Update icon, for updates and comments. */
+  Update = 'Update'
+}
+
+/** Extracted text of a cloud file the agent may read */
+export type AgentCloudFileContent = {
+  __typename?: 'AgentCloudFileContent';
+  /** Extracted text */
+  content?: Maybe<Scalars['String']['output']>;
+  /** SHA-256 (hex) of the returned content */
+  content_sha256?: Maybe<Scalars['String']['output']>;
+  /** File name reported by the provider */
+  file_name?: Maybe<Scalars['String']['output']>;
+  /** MIME type reported by the provider */
+  file_type?: Maybe<Scalars['String']['output']>;
+  /** Outcome of the read; the other fields are set only when OK */
+  status?: Maybe<AgentCloudFileContentStatus>;
+  /** Whether the content was cut by the provider or by the size cap */
+  truncated?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Outcome of reading a cloud file for agent knowledge */
+export enum AgentCloudFileContentStatus {
+  /** Cloud file knowledge is not enabled for the account */
+  Disabled = 'DISABLED',
+  /** A transient failure (rate limit, provider error, timeout); retry later */
+  Failed = 'FAILED',
+  /** The file is not pinned on an enabled, Never ask Get file content tool of the agent */
+  NotPinned = 'NOT_PINNED',
+  /** The saved credential cannot read the file, or the file no longer exists */
+  NoAccess = 'NO_ACCESS',
+  /** Text was extracted */
+  Ok = 'OK',
+  /** The file has no text that can be extracted (unsupported, scanned, empty, too large) */
+  Unextractable = 'UNEXTRACTABLE'
+}
+
+/** A monday.com board or doc connected to the agent */
+export type AgentConnectedResource = {
+  __typename?: 'AgentConnectedResource';
+  /** The ID of the board or doc */
+  resource_id?: Maybe<Scalars['ID']['output']>;
+  /** Whether this resource is a board or a doc */
+  scope_type?: Maybe<KnowledgeScope>;
+};
+
+/** A single chat conversation between the caller and an agent, with its current attention state. */
+export type AgentConversation = {
+  __typename?: 'AgentConversation';
+  /** The id of the agent this conversation belongs to. */
+  agent_id?: Maybe<Scalars['ID']['output']>;
+  /** When the conversation was created. A conversation with no messages yet has no last_message_at, so it is ordered and paged by this time. */
+  created_at: Scalars['Date']['output'];
+  /** Unique conversation identifier. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** When the last message was posted to this conversation. */
+  last_message_at?: Maybe<Scalars['Date']['output']>;
+  /** The input the conversation is waiting on. Null unless the conversation is pending. */
+  pending_input?: Maybe<PendingUserInput>;
+  /** Current attention state. Null when there is nothing to surface. */
+  status?: Maybe<AgentConversationStatus>;
+  /** The id the chat API and Sidekick use for this conversation (their `conversationId`). Use this, not `id`, to open or fetch the conversation. */
+  thread_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Attention state of an agent conversation. Absent means nothing to surface. */
+export enum AgentConversationStatus {
+  /** The conversation ended in a failed run. */
+  Failed = 'FAILED',
+  /** The conversation is paused waiting for the user to answer a clarification. */
+  NeedsClarification = 'NEEDS_CLARIFICATION',
+  /** The conversation is paused waiting for the user to confirm a destructive action. */
+  NeedsConfirmation = 'NEEDS_CONFIRMATION',
+  /** Nothing to surface: the conversation is idle or finished. Only valid as a filter value; such conversations report a null `status`. */
+  None = 'NONE',
+  /** The conversation is awaiting the user, but the specific pending kind is unknown. */
+  PendingUserInput = 'PENDING_USER_INPUT'
+}
+
+/** One page of the caller's conversations with an agent, most-recent-first by last activity. */
+export type AgentConversationsPage = {
+  __typename?: 'AgentConversationsPage';
+  /** Conversations on this page. */
+  conversations?: Maybe<Array<AgentConversation>>;
+  /** Pass as the `cursor` argument to read the next page. Null when this is the last page. */
+  cursor?: Maybe<Scalars['String']['output']>;
+};
+
+/** A request to publish an agent to the organization directory. */
+export type AgentDirectorySubmissionRequest = {
+  __typename?: 'AgentDirectorySubmissionRequest';
+  /** Agent user ID */
+  agent_user_id: Scalars['ID']['output'];
+  /** When the request was created */
+  created_at: Scalars['Date']['output'];
+  /** Submitter description */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Submission request ID */
+  id: Scalars['ID']['output'];
+  /** User ID of the submitter */
+  submitted_by_user_id: Scalars['ID']['output'];
+};
+
+/** A user-managed job configured on an agent. */
+export type AgentJob = {
+  __typename?: 'AgentJob';
+  /** Whether the job and its triggers are enabled. */
+  enabled: Scalars['Boolean']['output'];
+  /** Instructions the agent follows when this job runs. */
+  instructions?: Maybe<Scalars['String']['output']>;
+  /** Whether this is a system-derived default job. */
+  is_default: Scalars['Boolean']['output'];
+  /** Stable job UUID used for job updates and removals. */
+  job_id: Scalars['ID']['output'];
+  /** The job's own model. Null when the job runs on the agent's model and thinking level. */
+  model_override?: Maybe<AgentJobModelOverride>;
+  /** Display name of the job. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Triggers that can start this job. */
+  triggers: Array<AgentJobTrigger>;
+};
+
+/** The model a job runs on: an AgentModel value, or AUTO for the platform default */
+export enum AgentJobModel {
+  /** The platform default model */
+  Auto = 'AUTO',
+  /** Claude Fable 5 (claude-fable-5) */
+  ClaudeFable_5 = 'CLAUDE_FABLE_5',
+  /** Claude Haiku 5.5 (claude-haiku-5-5) */
+  ClaudeHaiku_5_5 = 'CLAUDE_HAIKU_5_5',
+  /** Claude Opus 4.6 (claude-opus-4-6) */
+  ClaudeOpus_4_7 = 'CLAUDE_OPUS_4_7',
+  /** Claude Opus 5 (claude-opus-5) */
+  ClaudeOpus_5 = 'CLAUDE_OPUS_5',
+  /** Claude Opus 5.5 (claude-opus-5-5) */
+  ClaudeOpus_5_5 = 'CLAUDE_OPUS_5_5',
+  /** Claude Sonnet 4.6 (claude-sonnet-4-6) */
+  ClaudeSonnet_4_6 = 'CLAUDE_SONNET_4_6',
+  /** Claude Sonnet 5 (claude-sonnet-5) */
+  ClaudeSonnet_5 = 'CLAUDE_SONNET_5',
+  /** Claude Sonnet 5.5 (claude-sonnet-5-5) */
+  ClaudeSonnet_5_5 = 'CLAUDE_SONNET_5_5',
+  /** Gemini 2.5 Flash (gemini-2.5-flash). Superseded — still accepted for existing agents. */
+  Gemini_2_5Flash = 'GEMINI_2_5_FLASH',
+  /** Gemini 3.5 Flash Lite (gemini-3.5-flash-lite) */
+  Gemini_3_5FlashLite = 'GEMINI_3_5_FLASH_LITE',
+  /** Gemini 3.7 Flash (gemini-3.7-flash) */
+  Gemini_3_7Flash = 'GEMINI_3_7_FLASH',
+  /** Gemini 3.8 Flash (gemini-3.8-flash) */
+  Gemini_3_8Flash = 'GEMINI_3_8_FLASH',
+  /** Gemini 4 Argon (gemini-4-argon) */
+  Gemini_4Argon = 'GEMINI_4_ARGON',
+  /** GPT 5.2 (gpt-5.2). Superseded — still accepted for existing agents. */
+  Gpt_5_2 = 'GPT_5_2',
+  /** GPT 5.6 Terra (gpt-5.6-terra) */
+  Gpt_5_6 = 'GPT_5_6',
+  /** GPT 5.6 Luna (gpt-5.6-luna) */
+  Gpt_5_6Luna = 'GPT_5_6_LUNA',
+  /** GPT 5.6 Sol (gpt-5.6-sol) */
+  Gpt_5_6Sol = 'GPT_5_6_SOL',
+  /** GPT 6.1 Sol (gpt-6.1-sol) */
+  Gpt_6_1Sol = 'GPT_6_1_SOL',
+  /** GPT 6.1 Terra (gpt-6.1-terra) */
+  Gpt_6_1Terra = 'GPT_6_1_TERRA',
+  /** GPT 6 Astra (gpt-6-astra) */
+  Gpt_6Astra = 'GPT_6_ASTRA',
+  /** GPT 6 Luna (gpt-6-luna) */
+  Gpt_6Luna = 'GPT_6_LUNA',
+  /** GPT 6 Sol (gpt-6-sol) */
+  Gpt_6Sol = 'GPT_6_SOL'
+}
+
+/** A job's own model and thinking level, used instead of the agent's when the job runs. */
+export type AgentJobModelOverride = {
+  __typename?: 'AgentJobModelOverride';
+  /** The model the job runs on; null for a model the AgentJobModel enum does not list. */
+  agent_model?: Maybe<AgentJobModel>;
+  /**
+   * Catalog model id (e.g. "claude-sonnet-5-5", not the AgentModel enum name), or "auto" for the platform default.
+   * @deprecated Use agent_model.
+   */
+  model: Scalars['String']['output'];
+  /** Thinking level for the job's model; null for the model's default. */
+  thinking_level?: Maybe<AgentThinkingLevel>;
+};
+
+/** A job's own model and thinking level, used instead of the agent's when the job runs. */
+export type AgentJobModelOverrideInput = {
+  /** The model the job runs on. Required unless the deprecated model is passed. */
+  agent_model?: InputMaybe<AgentJobModel>;
+  /** Catalog model id (e.g. "claude-sonnet-5-5", not the AgentModel enum name), or "auto" for the platform default. When passed with agent_model, the two must name the same model. */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Thinking level for the job's model. Omit for the model's default. */
+  thinking_level?: InputMaybe<AgentThinkingLevel>;
+};
+
+/** A trigger owned by an agent job. */
+export type AgentJobTrigger = {
+  __typename?: 'AgentJobTrigger';
+  /** Reference id of the trigger block type. */
+  block_reference_id: Scalars['ID']['output'];
+  /** Draft trigger configuration, including field values and selections. */
+  config: Scalars['JSON']['output'];
+  /** Whether the trigger is enabled. */
+  enabled: Scalars['Boolean']['output'];
+  /** The draft field values, JSON-encoded, in the shape upsert_trigger_on_job and upsert_job_on_agent take as field_values: the bare value, or { value, label } for a selection. Parse it and pass the object as field_values to keep or reuse the configuration. */
+  field_values_json: Scalars['String']['output'];
+  /** Display name of the trigger type, as in agent_triggers_catalog. Null when the trigger type is unavailable. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Workflow node position used for trigger execution. */
+  node_id: Scalars['ID']['output'];
+  /** A short human-readable summary of the configured fields, such as "boardId=Leads" or a schedule. Null when nothing is configured. */
+  summary?: Maybe<Scalars['String']['output']>;
+  /** Stable trigger UUID used for trigger updates and removals. */
+  trigger_id: Scalars['ID']['output'];
+};
+
+/** A trigger to create or update under an agent job. */
+export type AgentJobTriggerInput = {
+  /** Reference id of the trigger block type. */
+  block_reference_id: Scalars['ID']['input'];
+  /** Credential id for trigger types that require one. The credential must be owned by the caller under the block's credentials app feature. */
+  credentials_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Whether the trigger is enabled. Defaults to true on create. */
+  enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Trigger field values. Shape depends on the trigger type; see agent_triggers_catalog. */
+  field_values?: InputMaybe<Scalars['JSON']['input']>;
+  /** Whose credentials the trigger runs under: 'personal' | 'agent' | 'personalWithConsent'. Omit to default to personal. A non-personal value requires a credential. */
+  identity_type?: InputMaybe<Scalars['String']['input']>;
+  /** Workflow node position. Assigned by the server when omitted. */
+  node_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Stable trigger UUID to update. Omit to create a trigger. */
+  trigger_id?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** The kind of AI agent */
@@ -286,19 +924,571 @@ export enum AgentKind {
   Personal = 'PERSONAL'
 }
 
-/** Visual and role identity of an agent. */
-export type AgentProfile = {
-  __typename?: 'AgentProfile';
+/** The full knowledge configuration of an agent — resources (boards/docs) and uploaded files */
+export type AgentKnowledge = {
+  __typename?: 'AgentKnowledge';
+  /** Cloud storage files the agent may read without asking for approval */
+  cloud_files?: Maybe<Array<AgentKnowledgeCloudFile>>;
+  /** Files uploaded as agent knowledge */
+  files?: Maybe<Array<AgentKnowledgeFile>>;
+  /** Boards and docs the agent has access to */
+  resources?: Maybe<Array<AgentKnowledgeResource>>;
+};
+
+/** A cloud storage file pinned on an enabled Get file content tool that runs without asking for approval */
+export type AgentKnowledgeCloudFile = {
+  __typename?: 'AgentKnowledgeCloudFile';
+  /** Cloud storage provider, e.g. google_drive */
+  provider?: Maybe<Scalars['String']['output']>;
+  /** Opaque, provider-specific file reference */
+  ref?: Maybe<Scalars['ID']['output']>;
+  /** File title as pinned on the tool */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** A knowledge entry attached to an agent */
+export type AgentKnowledgeEntry = {
+  __typename?: 'AgentKnowledgeEntry';
+  /** The unique identifier of the knowledge entry */
+  id: Scalars['ID']['output'];
+  /** Reference ID for the knowledge entry */
+  knowledge_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** File metadata for this knowledge entry */
+  metadata?: Maybe<AgentKnowledgeMetadata>;
+  /** The source type of this knowledge entry */
+  source_type?: Maybe<KnowledgeSource>;
+  /** The current state of this knowledge entry */
+  state?: Maybe<KnowledgeState>;
+};
+
+/** A file uploaded as agent knowledge */
+export type AgentKnowledgeFile = {
+  __typename?: 'AgentKnowledgeFile';
+  /** assets-core asset id of the uploaded file, for retrieving the file bytes */
+  asset_id?: Maybe<Scalars['ID']['output']>;
+  /** Original file name */
+  file_name?: Maybe<Scalars['String']['output']>;
+  /** File extension (e.g. pdf, docx, csv) */
+  file_type?: Maybe<Scalars['String']['output']>;
+  /** Unique identifier of the knowledge file */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Stable identifier of the knowledge file. Unlike id, it does not change when files are uploaded or removed, or when the agent is published */
+  reference_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Metadata about a knowledge file attachment */
+export type AgentKnowledgeMetadata = {
+  __typename?: 'AgentKnowledgeMetadata';
+  /** Cloudinary asset ID for image files */
+  asset_id?: Maybe<Scalars['ID']['output']>;
+  /** Original name of the uploaded file */
+  file_name?: Maybe<Scalars['String']['output']>;
+  /** MIME type of the file */
+  file_type?: Maybe<Scalars['String']['output']>;
+};
+
+/** A monday.com board or doc the agent has been granted access to */
+export type AgentKnowledgeResource = {
+  __typename?: 'AgentKnowledgeResource';
+  /** The permission level the agent has on this resource */
+  permission_type?: Maybe<KnowledgePermission>;
+  /** The ID of the board or doc */
+  resource_id?: Maybe<Scalars['ID']['output']>;
+  /** Whether this resource is a board or a doc */
+  scope_type?: Maybe<KnowledgeScope>;
+};
+
+/** The viewer's own session that decides how an agent looks to them: the newest request waiting on them, else their newest live turn, else their most recent session. */
+export type AgentLatestSession = {
+  __typename?: 'AgentLatestSession';
+  /** The conversation id the chat API takes. For a triggered run, the run id. */
+  conversation_id: Scalars['ID']['output'];
+  /** What the live turn is doing now. Null unless the state is running and the step has a description. */
+  current_step?: Maybe<Scalars['String']['output']>;
+  /** How the session started. */
+  origin: AgentSessionOrigin;
+  /** When the session started. */
+  started_at: Scalars['Date']['output'];
+  /** Where the session stands. */
+  state: AgentSessionState;
+  /** The conversation's title; for a triggered run, its short summary once it succeeds. */
+  title?: Maybe<Scalars['String']['output']>;
+  /** The last message, or the start of the live turn when later. */
+  updated_at: Scalars['Date']['output'];
+  /** What the session needs from the viewer. Null unless the state is waiting. */
+  waiting_kind?: Maybe<AgentSessionWaitingKind>;
+  /** The question the agent asked, flattened to one line and truncated. Null unless it asked one. */
+  waiting_prompt?: Maybe<Scalars['String']['output']>;
+};
+
+/** An MCP tool to attach to the agent. Use kind to select the variant: internal, external, or app-feature. */
+export type AgentMcpToolInput = {
+  /** Extra tools to expose beyond the default set */
+  additional_tools?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Credentials MS ID for stored external MCP server auth. Obtain a credentials_id from the Credentials MS before calling this mutation. */
+  credentials_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Description of what this tool does */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Display name shown in the UI for this tool */
+  display_name?: InputMaybe<Scalars['String']['input']>;
+  /** Whether the tool is active */
+  enabled: Scalars['Boolean']['input'];
+  /** Tool variant: "internal" | "external" | "app-feature" */
+  kind: Scalars['String']['input'];
+  /** Internal MCP server name (internal kind) or HTTPS URL (external kind) */
+  mcp_server?: InputMaybe<Scalars['String']['input']>;
+  /** App feature reference ID for app-feature kind */
+  mcp_server_app_feature_reference_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Restrict the tool to this subset of tool names */
+  tool_filter?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+/** An MCP tool attached to an agent. */
+export type AgentMcpTool = {
+  __typename?: 'AgentMcpTool';
+  /** Optional description of what this MCP tool does. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Human-readable name for the MCP tool. */
+  display_name?: Maybe<Scalars['String']['output']>;
+  /** Whether the tool is currently active. */
+  enabled: Scalars['Boolean']['output'];
+  /** The kind of MCP tool: "internal", "external", or "app-feature". */
+  kind: Scalars['String']['output'];
+  /** The MCP server identifier or URL. Null for app-feature tools (resolved at runtime). */
+  mcp_server?: Maybe<Scalars['String']['output']>;
+  /** Reference ID of the AppFeatureMcpServer app feature backing this tool. Only set when kind is "app-feature". Serialized as a String; pass as Int to create_agent. */
+  mcp_server_app_feature_reference_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** An entity's membership in an agent — the agent and the role held in it. */
+export type AgentMembership = {
+  __typename?: 'AgentMembership';
+  /** The agent this membership belongs to. */
+  agent: Agent;
+  /** The role assigned to the subscriber in this agent subscription. */
+  role: AgentMembershipRole;
+};
+
+/** Role assigned to a user or team subscribed to an agent */
+export enum AgentMembershipRole {
+  /** Can use the agent and edit its configuration, but cannot share, delete, or change the agent's state. */
+  Editor = 'EDITOR',
+  /** Member-level access to the agent. */
+  Member = 'MEMBER',
+  /** Owner-level access to the agent. */
+  Owner = 'OWNER'
+}
+
+/** Supported LLM models for an agent */
+export enum AgentModel {
+  /** Claude Fable 5 (claude-fable-5) */
+  ClaudeFable_5 = 'CLAUDE_FABLE_5',
+  /** Claude Haiku 5.5 (claude-haiku-5-5) */
+  ClaudeHaiku_5_5 = 'CLAUDE_HAIKU_5_5',
+  /** Claude Opus 4.6 (claude-opus-4-6) */
+  ClaudeOpus_4_7 = 'CLAUDE_OPUS_4_7',
+  /** Claude Opus 5 (claude-opus-5) */
+  ClaudeOpus_5 = 'CLAUDE_OPUS_5',
+  /** Claude Opus 5.5 (claude-opus-5-5) */
+  ClaudeOpus_5_5 = 'CLAUDE_OPUS_5_5',
+  /** Claude Sonnet 4.6 (claude-sonnet-4-6) */
+  ClaudeSonnet_4_6 = 'CLAUDE_SONNET_4_6',
+  /** Claude Sonnet 5 (claude-sonnet-5) */
+  ClaudeSonnet_5 = 'CLAUDE_SONNET_5',
+  /** Claude Sonnet 5.5 (claude-sonnet-5-5) */
+  ClaudeSonnet_5_5 = 'CLAUDE_SONNET_5_5',
+  /** Gemini 2.5 Flash (gemini-2.5-flash). Superseded — still accepted for existing agents. */
+  Gemini_2_5Flash = 'GEMINI_2_5_FLASH',
+  /** Gemini 3.5 Flash Lite (gemini-3.5-flash-lite) */
+  Gemini_3_5FlashLite = 'GEMINI_3_5_FLASH_LITE',
+  /** Gemini 3.7 Flash (gemini-3.7-flash) */
+  Gemini_3_7Flash = 'GEMINI_3_7_FLASH',
+  /** Gemini 3.8 Flash (gemini-3.8-flash) */
+  Gemini_3_8Flash = 'GEMINI_3_8_FLASH',
+  /** Gemini 4 Argon (gemini-4-argon) */
+  Gemini_4Argon = 'GEMINI_4_ARGON',
+  /** GPT 5.2 (gpt-5.2). Superseded — still accepted for existing agents. */
+  Gpt_5_2 = 'GPT_5_2',
+  /** GPT 5.6 Terra (gpt-5.6-terra) */
+  Gpt_5_6 = 'GPT_5_6',
+  /** GPT 5.6 Luna (gpt-5.6-luna) */
+  Gpt_5_6Luna = 'GPT_5_6_LUNA',
+  /** GPT 5.6 Sol (gpt-5.6-sol) */
+  Gpt_5_6Sol = 'GPT_5_6_SOL',
+  /** GPT 6.1 Sol (gpt-6.1-sol) */
+  Gpt_6_1Sol = 'GPT_6_1_SOL',
+  /** GPT 6.1 Terra (gpt-6.1-terra) */
+  Gpt_6_1Terra = 'GPT_6_1_TERRA',
+  /** GPT 6 Astra (gpt-6-astra) */
+  Gpt_6Astra = 'GPT_6_ASTRA',
+  /** GPT 6 Luna (gpt-6-luna) */
+  Gpt_6Luna = 'GPT_6_LUNA',
+  /** GPT 6 Sol (gpt-6-sol) */
+  Gpt_6Sol = 'GPT_6_SOL'
+}
+
+/** A policy applied to an agent tool (e.g. requires human approval before execution) */
+export type AgentPolicyInfo = {
+  __typename?: 'AgentPolicyInfo';
+  /** The unique identifier of the policy */
+  id: Scalars['ID']['output'];
+  /** Match conditions scoping this policy (e.g. {"boardId":"123"}); null matches all invocations */
+  metadata?: Maybe<Scalars['JSON']['output']>;
+  /** The type of policy (e.g. requires_approval) */
+  policy_type: Scalars['String']['output'];
+  /** The effective decision (ask | allow | deny) */
+  policy_value?: Maybe<Scalars['String']['output']>;
+  /** The tool or target this policy applies to */
+  target_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A policy to apply or remove from an agent tool */
+export type AgentPolicyPatchInput = {
+  /** Whether to enable or disable this policy */
+  enabled: Scalars['Boolean']['input'];
+  /** Match conditions scoping this policy (e.g. {"boardId":"123"}); omit for a board-less policy */
+  metadata?: InputMaybe<Scalars['JSON']['input']>;
+  /** The type of policy (e.g. requires_approval) */
+  policy_type: Scalars['String']['input'];
+  /** The effective decision (ask | allow | deny); defaults to ask when omitted */
+  policy_value?: InputMaybe<Scalars['String']['input']>;
+  /** The tool name this policy targets */
+  target_id: Scalars['ID']['input'];
+};
+
+/** Profile fields for an agent. Every field is optional: pass only the ones to set (e.g. just name), and the rest are AI-generated. */
+export type AgentProfileInput = {
+  /** Area the agent belongs to */
+  area?: InputMaybe<Scalars['String']['input']>;
+  /** Avatar type identifier */
+  avatar_type?: InputMaybe<Scalars['String']['input']>;
   /** URL of the agent avatar image */
-  avatar_url?: Maybe<Scalars['String']['output']>;
+  avatar_url?: InputMaybe<Scalars['String']['input']>;
   /** Background color for the agent card */
-  background_color?: Maybe<Scalars['String']['output']>;
-  /** The display name of the agent */
+  background_color?: InputMaybe<Scalars['String']['input']>;
+  /** URL of the agent card banner image */
+  card_banner_url?: InputMaybe<Scalars['String']['input']>;
+  /** Department the agent belongs to */
+  department?: InputMaybe<Scalars['String']['input']>;
+  /** Gender hint used for avatar and name generation: 'male', 'female' or 'neutral' */
+  gender?: InputMaybe<Scalars['String']['input']>;
+  /** Display name of the agent */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** Role title of the agent */
+  role?: InputMaybe<Scalars['String']['input']>;
+  /** Description of the agent role */
+  role_description?: InputMaybe<Scalars['String']['input']>;
+  /** Self-introduction text for the agent */
+  self_introduction?: InputMaybe<Scalars['String']['input']>;
+  /** URL of the transparent avatar variant */
+  transparent_avatar_url?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A recommendation shown to the authenticated user on an agent, with that user's own state. */
+export type AgentRecommendation = {
+  __typename?: 'AgentRecommendation';
+  /** The conversation the user started the recommendation in. Null when unlinked or when that conversation was deleted. */
+  conversation_id?: Maybe<Scalars['ID']['output']>;
+  /** When the user dismissed the right-panel card. Null while it shows. */
+  dismissed_at?: Maybe<Scalars['Date']['output']>;
+  /** Recommendation ID */
+  id: Scalars['ID']['output'];
+  /** True only on the response that first showed the recommendation to the user. */
+  is_first_visit: Scalars['Boolean']['output'];
+  /** The recommendation's content, by type: scope_expansion carries its gaps. Null for jobs_migration, whose preview is a separate, on-demand query, and on the recommendation a snooze, hide or dismiss returns. */
+  payload?: Maybe<AgentRecommendationPayload>;
+  /** The recommendation tab stays pinned until this time. */
+  pinned_until: Scalars['Date']['output'];
+  /** Recommendation type */
+  type: AgentRecommendationType;
+};
+
+/** The content a recommendation carries, which differs by type. Null for a type with none. */
+export type AgentRecommendationPayload = ScopeExpansionPayload;
+
+/** What a per-user agent recommendation asks the user to do. */
+export enum AgentRecommendationType {
+  /** Split the agent's general instructions into an Identity and named jobs. */
+  JobsMigration = 'jobs_migration',
+  /** Grant the agent access to a board a run needed, or raise its access from read to write. */
+  ScopeExpansion = 'scope_expansion'
+}
+
+/** The access the agent was actually given on a resource. A grant the platform refused fails with RESOURCE_GRANT_FAILED instead of returning a result. */
+export type AgentResourceAccessResult = {
+  __typename?: 'AgentResourceAccessResult';
+  /** True when the caller could not grant the requested level (typically write access on a board they do not own), so the agent was subscribed at the board default access, recorded as READ. A board owner can raise it. */
+  downgraded?: Maybe<Scalars['Boolean']['output']>;
+  /** The permission level the agent is guaranteed on the resource. Lower than requested when downgraded is true. */
+  effective_permission_type?: Maybe<KnowledgePermission>;
+  /** The ID of the board, doc or workspace */
+  resource_id?: Maybe<Scalars['ID']['output']>;
+  /** The kind of resource */
+  scope_type?: Maybe<KnowledgeScope>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+};
+
+/** An execution record for a single agent run. */
+export type AgentRun = {
+  __typename?: 'AgentRun';
+  /** The agent that executed this run. */
+  agent_id?: Maybe<Scalars['ID']['output']>;
+  /** The agent's final reply for the run, as its conversation shows it. Null until the run has finished, when it wrote no reply, or when it has no conversation (e.g. a workflow-builder run). */
+  agent_response?: Maybe<Scalars['String']['output']>;
+  /** Agent user identity, if applicable. */
+  agent_user_id?: Maybe<Scalars['ID']['output']>;
+  /**
+   * Capability IDs used during the run.
+   * @deprecated Not part of the agent run API. It will be removed once no client selects it.
+   */
+  capabilities_used?: Maybe<Array<Scalars['Int']['output']>>;
+  /** When the run ended. */
+  completed_at?: Maybe<Scalars['Date']['output']>;
+  /** Thread id of the run's own conversation, which holds its full transcript. Null when the run has none. */
+  conversation_id?: Maybe<Scalars['ID']['output']>;
+  /** Run duration in milliseconds. */
+  duration_ms?: Maybe<Scalars['Float']['output']>;
+  /** Ordered timeline of events for this run. Returns null when event data is unavailable. */
+  events?: Maybe<Array<AgentRunEvent>>;
+  /** Ordered timeline of events for this run, one page at a time. Unlike `events`, it reads past 200 events: pass each page's `cursor` back as the `cursor` argument until it is null. */
+  events_page?: Maybe<AgentRunEventsPage>;
+  /** User identity the agent executed under. */
+  executed_as_user_id?: Maybe<Scalars['ID']['output']>;
+  /** Number of feedback submissions. */
+  feedback_count?: Maybe<Scalars['Int']['output']>;
+  /** User feedback rating: positive or negative. */
+  feedback_rating?: Maybe<FeedbackRating>;
+  /**
+   * MCP server names used during the run.
+   * @deprecated Not part of the agent run API. It will be removed once no client selects it.
+   */
+  mcp_servers_used?: Maybe<Array<Scalars['String']['output']>>;
+  /** LLM models used during the run. */
+  models_used?: Maybe<Array<Scalars['String']['output']>>;
+  /** Human-readable reason for the outcome. */
+  outcome_reason?: Maybe<Scalars['String']['output']>;
+  /** Terminal outcome label (e.g. success, failure, stopped). */
+  outcome_status?: Maybe<Scalars['String']['output']>;
+  /**
+   * Outputs summary (resourcesCreated, resourcesModified, messagesSent) as a JSON-encoded string.
+   * @deprecated Not part of the agent run API. It will be removed once no client selects it.
+   */
+  outputs?: Maybe<Scalars['String']['output']>;
+  /** Owner of the agent at run time. */
+  owner_user_id?: Maybe<Scalars['ID']['output']>;
+  /** Unique run identifier. */
+  run_id?: Maybe<Scalars['ID']['output']>;
+  /** Short summary of the run. */
+  short_summary?: Maybe<Scalars['String']['output']>;
+  /** What triggered this run. */
+  source?: Maybe<RunSource>;
+  /** When the run started (epoch ms stored as Date). */
+  started_at?: Maybe<Scalars['Date']['output']>;
+  /** Current or final execution status. */
+  status?: Maybe<RunStatus>;
+  /**
+   * Number of steps executed.
+   * @deprecated Not part of the agent run API. It will be removed once no client selects it.
+   */
+  steps_count?: Maybe<Scalars['Int']['output']>;
+  /** Full narrative summary of the run. */
+  summary?: Maybe<Scalars['String']['output']>;
+  /** Auto-generated title for the run. */
+  title?: Maybe<Scalars['String']['output']>;
+  /**
+   * Number of tool calls made.
+   * @deprecated Not part of the agent run API. It will be removed once no client selects it.
+   */
+  tool_calls_count?: Maybe<Scalars['Int']['output']>;
+  /** Total AI credits consumed by the run (LLM + media, post-markup). */
+  total_cost?: Maybe<Scalars['Float']['output']>;
+  /** Aggregate token consumption for the entire run. */
+  total_tokens?: Maybe<AgentRunTokenUsage>;
+  /** Raw trigger context as stored in OpenSearch. */
+  trigger_context?: Maybe<Scalars['JSON']['output']>;
+  /** User who initiated this run. */
+  triggered_by_user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+
+/** An execution record for a single agent run. */
+export type AgentRunEventsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** An execution record for a single agent run. */
+export type AgentRunEvents_PageArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** A single event emitted during an agent run. */
+export type AgentRunEvent = {
+  __typename?: 'AgentRunEvent';
+  /**
+   * LLM cost for this event in USD.
+   * @deprecated Not part of the agent run API. It will be removed once no client selects it.
+   */
+  cost?: Maybe<Scalars['Float']['output']>;
+  /** Raw event payload as stored in OpenSearch. A payload carrying parentStepId was produced by a sub-agent under that parent step — it belongs to the run's timeline but is not a step of the run itself, so consumers counting the run's own steps should skip it. */
+  data: Scalars['JSON']['output'];
+  /** Unique event identifier. */
+  event_id?: Maybe<Scalars['ID']['output']>;
+  /** The kind of event. */
+  event_type?: Maybe<AgentRunEventKind>;
+  /**
+   * LLM model used in this event, if any.
+   * @deprecated Not part of the agent run API. It will be removed once no client selects it.
+   */
+  model?: Maybe<Scalars['String']['output']>;
+  /** The run this event belongs to. */
+  run_id?: Maybe<Scalars['ID']['output']>;
+  /** When the event occurred. */
+  timestamp?: Maybe<Scalars['Date']['output']>;
+  /**
+   * Token consumption for this event, if applicable.
+   * @deprecated Not part of the agent run API. It will be removed once no client selects it.
+   */
+  tokens?: Maybe<AgentRunTokenUsage>;
+};
+
+/** The kind of event emitted during an agent run. */
+export enum AgentRunEventKind {
+  /** The agent declared an action intent. */
+  ActionIntent = 'ACTION_INTENT',
+  /** The agent wrote a message to the user during the run. */
+  AgentMessage = 'AGENT_MESSAGE',
+  /** Clarification was received from the user. */
+  ClarificationReceived = 'CLARIFICATION_RECEIVED',
+  /** The agent requested clarification from the user. */
+  ClarificationRequested = 'CLARIFICATION_REQUESTED',
+  /** The agent asked the user to confirm tool calls before running them. */
+  ConfirmationRequested = 'CONFIRMATION_REQUESTED',
+  /** Feedback was given on the run. */
+  FeedbackGiven = 'FEEDBACK_GIVEN',
+  /** The execution plan was created. */
+  PlanCreated = 'PLAN_CREATED',
+  /** The run completed. */
+  RunCompleted = 'RUN_COMPLETED',
+  /** The run failed. */
+  RunFailed = 'RUN_FAILED',
+  /** The run started. */
+  RunStarted = 'RUN_STARTED',
+  /** The run was stopped. */
+  RunStopped = 'RUN_STOPPED',
+  /** A step completed. */
+  StepCompleted = 'STEP_COMPLETED',
+  /** A step failed. */
+  StepFailed = 'STEP_FAILED',
+  /** A step is being retried. */
+  StepRetry = 'STEP_RETRY',
+  /** A step started. */
+  StepStarted = 'STEP_STARTED',
+  /** A summary was generated for a completed step. */
+  StepSummary = 'STEP_SUMMARY',
+  /** The agent is reasoning. */
+  Thinking = 'THINKING',
+  /** A tool was invoked. */
+  ToolCalled = 'TOOL_CALLED',
+  /** A tool invocation completed. */
+  ToolCompleted = 'TOOL_COMPLETED',
+  /** A tool invocation failed. */
+  ToolFailed = 'TOOL_FAILED'
+}
+
+/** One page of a run's event timeline, oldest first. */
+export type AgentRunEventsPage = {
+  __typename?: 'AgentRunEventsPage';
+  /** Pass as the `cursor` argument to read the next page. Null when this is the last page. */
+  cursor?: Maybe<Scalars['String']['output']>;
+  /** Events on this page, oldest first. */
+  events?: Maybe<Array<AgentRunEvent>>;
+};
+
+/** LLM token consumption for an agent run or event. */
+export type AgentRunTokenUsage = {
+  __typename?: 'AgentRunTokenUsage';
+  /** Input (prompt) tokens. */
+  input?: Maybe<Scalars['Int']['output']>;
+  /** Output (completion) tokens. */
+  output?: Maybe<Scalars['Int']['output']>;
+};
+
+/** How an agent session started. */
+export enum AgentSessionOrigin {
+  /** A message arrived from a connected channel, such as Slack or email. */
+  Channel = 'CHANNEL',
+  /** Someone chatted with the agent. */
+  Chat = 'CHAT',
+  /** The agent's own conversation with its owner about what it noticed. */
+  Proactive = 'PROACTIVE',
+  /** One of the agent triggers started a run. */
+  Trigger = 'TRIGGER'
+}
+
+/** Where an agent session stands for the viewer. */
+export enum AgentSessionState {
+  /** Nothing is in flight or waiting. */
+  Ended = 'ENDED',
+  /** The last turn or run failed. */
+  Failed = 'FAILED',
+  /** A turn or run is in flight. */
+  Running = 'RUNNING',
+  /** The agent is waiting on the viewer. */
+  Waiting = 'WAITING'
+}
+
+/** The session state of the viewer's agents, the same answer as REST GET /agent-chat/session-summaries. */
+export type AgentSessionSummaries = {
+  __typename?: 'AgentSessionSummaries';
+  /** One summary per agent the viewer is a member of. Empty when Agent City is off for them. */
+  agents: Array<AgentSessionSummary>;
+  /** True when Agent City is off for the viewer, which tells it apart from having no agents. */
+  disabled: Scalars['Boolean']['output'];
+};
+
+/** The session state of one agent for the viewer. Other members appear only as a running flag and in last_activity_at, never with their content. */
+export type AgentSessionSummary = {
+  __typename?: 'AgentSessionSummary';
+  /** The id of the agent. */
+  agent_id: Scalars['ID']['output'];
+  /** The latest activity on the agent by anyone: any member's chats and its triggered runs. */
+  last_activity_at?: Maybe<Scalars['Date']['output']>;
+  /** The viewer's session that decides how the agent looks to them. Null when they have none. */
+  latest_session?: Maybe<AgentLatestSession>;
+  /** Another member has a turn or run in flight on this agent. */
+  running_for_teammate: Scalars['Boolean']['output'];
+  /** When the oldest request still waiting on the viewer was made. Null when nothing waits. */
+  waiting_since?: Maybe<Scalars['Date']['output']>;
+};
+
+/** What a waiting agent session needs from the viewer. */
+export enum AgentSessionWaitingKind {
+  /** An answer to a question. */
+  Clarification = 'CLARIFICATION',
+  /** Approval of an action. */
+  Confirmation = 'CONFIRMATION',
+  /** A decision on a proactive proposal. */
+  Proposal = 'PROPOSAL'
+}
+
+/** A skill available for agents to use — browse the catalog, then attach by id. */
+export type AgentSkillCatalogEntry = {
+  __typename?: 'AgentSkillCatalogEntry';
+  /** What this skill does */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Stable reference ID — pass this to add_skill_to_agent / remove_skill_from_agent */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Display name of the skill */
   name?: Maybe<Scalars['String']['output']>;
-  /** The role assigned to the agent */
-  role?: Maybe<Scalars['String']['output']>;
-  /** A description of the agent role */
-  role_description?: Maybe<Scalars['String']['output']>;
+};
+
+/** A skill to attach to the agent */
+export type AgentSkillInput = {
+  /** The reference ID of the skill to attach */
+  skill_reference_id: Scalars['ID']['input'];
 };
 
 /** The current state of an agent */
@@ -307,13 +1497,838 @@ export enum AgentState {
   Active = 'ACTIVE',
   /** The agent has been archived and is no longer in active use */
   Archived = 'ARCHIVED',
-  /** The agent has been permanently deleted. Deleted agents are not returned by the agents or agent queries. */
+  /** The agent has been permanently deleted. Deleted agents are not returned by custom_agents. */
   Deleted = 'DELETED',
   /** The agent encountered an unrecoverable error during setup */
   Failed = 'FAILED',
   /** The agent is inactive and cannot be triggered. This is the default state after creation. */
   Inactive = 'INACTIVE'
 }
+
+/** Result of an agent state change operation */
+export type AgentStateResult = {
+  __typename?: 'AgentStateResult';
+  /** Whether the operation succeeded */
+  success?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** A subscriber of an agent — a user or team with an assigned role. */
+export type AgentSubscriber = {
+  __typename?: 'AgentSubscriber';
+  /** The subscribed user or team. */
+  entity?: Maybe<AgentSubscriberEntity>;
+  /** The role assigned to the subscribed entity. */
+  role?: Maybe<AgentMembershipRole>;
+  /** Whether the subscribed entity is a user or a team. */
+  type?: Maybe<AgentSubscriberKind>;
+};
+
+/** The user or team subscribed to an agent. */
+export type AgentSubscriberEntity = Team | User;
+
+/** The type of entity subscribed to an agent. */
+export enum AgentSubscriberKind {
+  /** A team. */
+  Team = 'TEAM',
+  /** A user. */
+  User = 'USER'
+}
+
+/** A pre-built agent template that can be installed by a user. */
+export type AgentTemplate = {
+  __typename?: 'AgentTemplate';
+  /** Bullet points describing what the agent does for the user */
+  agentValueProposition?: Maybe<Array<Scalars['String']['output']>>;
+  /** Curated presentation of the plan for display purposes */
+  curated?: Maybe<AgentTemplateCurated>;
+  /** Number of times the template was used */
+  downloads?: Maybe<Scalars['Int']['output']>;
+  /** Stable slug identifying the template */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** MCP tools bundled with the template */
+  mcp_tools?: Maybe<Array<AgentTemplateMcpTool>>;
+  /** Agent system-prompt plan */
+  plan?: Maybe<Scalars['String']['output']>;
+  /** Presentation details for the template card */
+  profile?: Maybe<AgentTemplateProfile>;
+  /** Skills bundled with the template */
+  skills?: Maybe<Array<AgentTemplateSkill>>;
+  /** Numeric template identifier */
+  templateId?: Maybe<Scalars['String']['output']>;
+  /** Block-app tools bundled with the template */
+  tools?: Maybe<Array<AgentTemplateTool>>;
+  /** Preview video URL */
+  videoUrl?: Maybe<Scalars['String']['output']>;
+};
+
+/** A monday.com resource the template grants the agent access to */
+export type AgentTemplateBoardInput = {
+  /** The permission level granted on the resource */
+  permission_type: KnowledgePermission;
+  /** ID of the board, doc, or workspace */
+  scope_id: Scalars['ID']['input'];
+  /** The kind of resource */
+  scope_type: KnowledgeScope;
+};
+
+/** Configuration the template applies to the new agent */
+export type AgentTemplateConfigInput = {
+  /** Agent-level identity, tone, and guardrails in markdown */
+  instructions?: InputMaybe<Scalars['String']['input']>;
+  /** Jobs the agent starts with, each carrying its own name, instructions, and triggers */
+  jobs?: InputMaybe<Array<AgentTemplateJobInput>>;
+  /** Resource access and tools the agent starts with */
+  tools?: InputMaybe<AgentTemplateToolsInput>;
+  /** Legacy, pre-jobs trigger list. Folded into a single job named after the template, carrying the template's own instructions. Prefer jobs. */
+  triggers?: InputMaybe<Array<AgentTemplateTriggerInput>>;
+};
+
+/** A workflow tool (block) the template attaches to the agent */
+export type AgentTemplateConnectionInput = {
+  /** Reference ID of the tool block */
+  block_reference_id: Scalars['ID']['input'];
+};
+
+/** Curated presentation of the template plan for display purposes. */
+export type AgentTemplateCurated = {
+  __typename?: 'AgentTemplateCurated';
+  /** Human-readable curated instructions */
+  instructions?: Maybe<Scalars['String']['output']>;
+  /** Curated first-person introduction */
+  self_introduction?: Maybe<Scalars['String']['output']>;
+};
+
+/** A template describing the agent to create: its identity, its access, and the jobs it starts with */
+export type AgentTemplateInput = {
+  /** Configuration applied to the new agent */
+  agent_template?: InputMaybe<AgentTemplateConfigInput>;
+  /** Slug of the app feature backing the template */
+  app_feature_slug: Scalars['String']['input'];
+  /** URL of the agent avatar image */
+  avatar_url?: InputMaybe<Scalars['String']['input']>;
+  /** Whether the agent gets an assignment trigger */
+  is_assignable?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Whether the agent gets a mention trigger */
+  is_mentionable?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The display name of the agent */
+  name: Scalars['String']['input'];
+  /** The role of the agent */
+  role?: InputMaybe<Scalars['String']['input']>;
+  /** A description of the agent role */
+  role_description?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A job the template creates on the new agent: a brief plus the triggers that run it */
+export type AgentTemplateJobInput = {
+  /** What the job does when a trigger fires; must be non-empty */
+  instructions: Scalars['String']['input'];
+  /** Display name of the job */
+  name: Scalars['String']['input'];
+  /** Triggers that run the job; at least one is required */
+  triggers: Array<AgentTemplateTriggerInput>;
+};
+
+/** An MCP tool bundled with the template. */
+export type AgentTemplateMcpTool = {
+  __typename?: 'AgentTemplateMcpTool';
+  /** Human-readable display name */
+  display_name?: Maybe<Scalars['String']['output']>;
+  /** MCP tool kind, e.g. "internal" */
+  kind?: Maybe<Scalars['String']['output']>;
+  /** Identifier of the MCP server providing the tool */
+  mcp_server?: Maybe<Scalars['String']['output']>;
+};
+
+/** Presentation details for an agent template card. */
+export type AgentTemplateProfile = {
+  __typename?: 'AgentTemplateProfile';
+  /** Avatar image URL */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** Card background color */
+  backgroundColor?: Maybe<Scalars['String']['output']>;
+  /** Banner image URL for the card */
+  cardBannerUrl?: Maybe<Scalars['String']['output']>;
+  /** Gender of the template agent persona */
+  gender?: Maybe<Scalars['String']['output']>;
+  /** Display name of the template agent */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Role the template agent performs */
+  role?: Maybe<Scalars['String']['output']>;
+  /** One-line description of the role */
+  roleDescription?: Maybe<Scalars['String']['output']>;
+  /** First-person introduction message */
+  selfIntroduction?: Maybe<Scalars['String']['output']>;
+};
+
+/** Schedule of a recurring template trigger, for trigger fields that hold a recurring event config */
+export type AgentTemplateRecurrenceInput = {
+  /** Empty for DAILY, ISO weekdays 1-7 for WEEKLY, days of the month 1-31 for MONTHLY */
+  days: Array<Scalars['Int']['input']>;
+  /** Hour of the day the trigger fires, 0 to 23 */
+  hour: Scalars['Int']['input'];
+  /** Minute of the hour the trigger fires, 0 to 59 */
+  minute: Scalars['Int']['input'];
+  /** Number of times the schedule repeats, 1 to 99 */
+  occurrences: Scalars['Int']['input'];
+  /** IANA timezone the hour and minute are expressed in */
+  timezone: Scalars['String']['input'];
+  /** How often the trigger fires */
+  type: AgentTemplateRecurrenceType;
+};
+
+/** How often a recurring template trigger fires */
+export enum AgentTemplateRecurrenceType {
+  /** Fires every day; days must be empty */
+  Daily = 'DAILY',
+  /** Fires on the given days of the month, 1 to 31 */
+  Monthly = 'MONTHLY',
+  /** Fires on the given ISO weekdays, 1 (Monday) to 7 (Sunday) */
+  Weekly = 'WEEKLY'
+}
+
+/** A curated group of agent templates organized by use case. */
+export type AgentTemplateSection = {
+  __typename?: 'AgentTemplateSection';
+  /** Hex color code used to theme the section card (e.g. "#cba5ff") */
+  color?: Maybe<Scalars['String']['output']>;
+  /** Numeric identifier for the section (1-based ordinal) */
+  section_id?: Maybe<Scalars['ID']['output']>;
+  /** Machine-readable slug identifying the section (e.g. "for-project-managers") */
+  section_name?: Maybe<Scalars['String']['output']>;
+  /** Ordered list of template IDs (slugs) belonging to this section */
+  template_ids?: Maybe<Array<Scalars['ID']['output']>>;
+};
+
+/** A skill bundled with the template. */
+export type AgentTemplateSkill = {
+  __typename?: 'AgentTemplateSkill';
+  /** Skill description */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Skill display name */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Reference ID of the skill */
+  skill_reference_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A block-app tool bundled with the template. */
+export type AgentTemplateTool = {
+  __typename?: 'AgentTemplateTool';
+  /** Reference ID of the block app feature */
+  block_reference_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Resource access and tools the template sets up on the agent */
+export type AgentTemplateToolsInput = {
+  /** Resources the agent is granted access to */
+  boards?: InputMaybe<Array<AgentTemplateBoardInput>>;
+  /** Workflow tools attached to the agent */
+  connections?: InputMaybe<Array<AgentTemplateConnectionInput>>;
+};
+
+/** One configured field on a template trigger. Provide value for a plain field, value with label for a selection field, or recurrence for a field that holds a recurring event config. */
+export type AgentTemplateTriggerFieldValueInput = {
+  /** The field key declared by the trigger block */
+  field_key: Scalars['String']['input'];
+  /** Display label of the selected option; only for selection fields, and only alongside value */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Schedule for fields that hold a recurring event config, instead of value */
+  recurrence?: InputMaybe<AgentTemplateRecurrenceInput>;
+  /** The value to store for this field */
+  value?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A trigger the template declares, and the field values it is created with */
+export type AgentTemplateTriggerInput = {
+  /** Reference ID of the trigger block */
+  block_reference_id: Scalars['ID']['input'];
+  /** Field values the trigger is created with. A trigger missing a required field is dropped. */
+  field_values?: InputMaybe<Array<AgentTemplateTriggerFieldValueInput>>;
+  /** Position of the trigger within the template */
+  node_id: Scalars['ID']['input'];
+};
+
+/** Extended-thinking / reasoning level for an agent (absent = no thinking) */
+export enum AgentThinkingLevel {
+  /** High thinking effort */
+  High = 'HIGH',
+  /** Low thinking effort */
+  Low = 'LOW',
+  /** Medium thinking effort */
+  Medium = 'MEDIUM'
+}
+
+/** A block tool attached to an agent. */
+export type AgentTool = {
+  __typename?: 'AgentTool';
+  /** The block reference ID of the tool. Pass this to create_agent to attach the same tool. */
+  block_reference_id: Scalars['ID']['output'];
+  /** Whether the tool is currently active. */
+  enabled: Scalars['Boolean']['output'];
+};
+
+/** Origin of a tool attached to an agent */
+export enum AgentToolAddedBy {
+  /** Tool added via the communication surface */
+  Communication = 'COMMUNICATION',
+  /** Tool added via the tools surface */
+  Tools = 'TOOLS'
+}
+
+/** Stored credentials reference for a tool */
+export type AgentToolCredentialsInput = {
+  /** Optional key identifying the credentials */
+  credentials_key?: InputMaybe<Scalars['String']['input']>;
+  /** Display name of the credentials */
+  display_name: Scalars['String']['input'];
+  /** Credentials MS ID for the stored credentials */
+  id: Scalars['ID']['input'];
+};
+
+/** A workflow tool (block) to attach to the agent at creation time */
+export type AgentToolInput = {
+  /** Origin of the tool */
+  added_by?: InputMaybe<AgentToolAddedBy>;
+  /** The block_reference_id identifying the tool to attach */
+  block_reference_id: Scalars['ID']['input'];
+  /** Stored credentials reference for the tool */
+  credentials?: InputMaybe<AgentToolCredentialsInput>;
+  /** Whether the tool is active. Defaults to enabled. */
+  enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Field value scopes keyed by field id, constraining the tool inputs */
+  field_value_scopes?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+/** An available trigger type that can be attached to an agent */
+export type AgentTriggerCatalogEntry = {
+  __typename?: 'AgentTriggerCatalogEntry';
+  /** Pass this value as block_reference_id when calling add_trigger_to_agent */
+  block_reference_id: Scalars['ID']['output'];
+  /** What this trigger does */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Example values to copy and edit into field_values, one per field listed in field_schemas. Selection fields in required_fields still need their own { value, label }. Null when no field has a known value shape. */
+  example_field_values?: Maybe<Array<TriggerExampleFieldValue>>;
+  /** Structured value schemas for fields you can populate directly in field_values */
+  field_schemas: Array<TriggerFieldSchema>;
+  /** Display name of the trigger */
+  name: Scalars['String']['output'];
+  /** Fields that must be provided in field_values — selection fields as { value, label } pairs, and set_inline fields built from their field_schemas entry */
+  required_fields: Array<TriggerRequiredField>;
+};
+
+/** The agent user mapped to an API app in the account, with its activation status. */
+export type AgentUserMapping = {
+  __typename?: 'AgentUserMapping';
+  /** The activation status of the mapped agent user. */
+  status?: Maybe<AgentUserStatus>;
+  /** The mapped agent user. */
+  user: User;
+};
+
+/** The activation status of an agent user. */
+export enum AgentUserStatus {
+  /** The user is enabled and has accepted their invitation. */
+  Active = 'ACTIVE',
+  /** The user is deactivated. */
+  Inactive = 'INACTIVE',
+  /** The user is enabled but has not accepted their invitation yet. */
+  Pending = 'PENDING'
+}
+
+/** The age slide: how old the work of the viewer's agents would make a person. */
+export type AgentWrappedAge = {
+  __typename?: 'AgentWrappedAge';
+  /** Up to 3 agents of the dominant bucket, most runs first. */
+  agent_ids: Array<Scalars['ID']['output']>;
+  /** Which of the five age bands the age falls in, from 1 (youngest) to 5 (oldest). */
+  band: Scalars['Int']['output'];
+  /** The dominant bucket, which sets the age. */
+  bucket: AgentWrappedAgeBucket;
+  /** The number of agents with runs in each bucket. Buckets without agents are left out. */
+  bucket_counts: Array<AgentWrappedBucketCount>;
+  /** The age in years. */
+  years: Scalars['Int']['output'];
+};
+
+/** The kind of work that sets the age comparison on the age slide. */
+export enum AgentWrappedAgeBucket {
+  /** Assistant and helper agents. */
+  Assistant = 'ASSISTANT',
+  /** Automation, workflow and process agents. */
+  Automator = 'AUTOMATOR',
+  /** Brief, summary, digest and report agents. */
+  Briefer = 'BRIEFER',
+  /** Creative, image, social, content, ads and design agents. */
+  Creative = 'CREATIVE',
+  /** Any agent that matches no other bucket. */
+  Default = 'DEFAULT',
+  /** External agents. */
+  External = 'EXTERNAL',
+  /** Follow-up, action, SLA and reminder agents. */
+  FollowUp = 'FOLLOW_UP',
+  /** Meeting, briefing and scheduling agents. */
+  Meeting = 'MEETING',
+  /** Project, task management, PMO and coordination agents. */
+  ProjectManager = 'PROJECT_MANAGER',
+  /** Risk, research, bug and vendor agents. */
+  Risk = 'RISK',
+  /** Sales, lead and CRM agents. */
+  Sales = 'SALES',
+  /** Translation, RSVP and support agents. */
+  Translator = 'TRANSLATOR'
+}
+
+/** One of the avatars on the Agent Wrapped story, with its runs in the window. */
+export type AgentWrappedAgent = {
+  __typename?: 'AgentWrappedAgent';
+  /** The id of the agent. */
+  agent_id: Scalars['ID']['output'];
+  /** The avatar image. Null when it has none. */
+  avatar_url?: Maybe<Scalars['String']['output']>;
+  /** The color behind the avatar. Null when it has none. */
+  background_color?: Maybe<Scalars['String']['output']>;
+  /** True for an external agent, one the viewer brought from outside monday. */
+  is_external: Scalars['Boolean']['output'];
+  /** False for an agent shared with the viewer: the story counts it, but the public share never shows it. */
+  is_owned: Scalars['Boolean']['output'];
+  /** The name of the agent. */
+  name: Scalars['String']['output'];
+  /** The runs of the agent in the window. */
+  runs: Scalars['Int']['output'];
+};
+
+/** One award on the Agentys slide: the agent that won it and the number behind it. */
+export type AgentWrappedAward = {
+  __typename?: 'AgentWrappedAward';
+  /** The agent that won it, one of the story's agents. */
+  agent_id: Scalars['ID']['output'];
+  /** When the agent was created. Null unless the award is BEST_NEWCOMER or LIFETIME_ACHIEVEMENT. */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** True only for the unopposed and no-competition awards that fill a podium spot nobody earned. */
+  is_sweep_fill: Scalars['Boolean']['output'];
+  /** The award. */
+  kind: AgentWrappedAwardKind;
+  /** The number behind the award: runs (EMPLOYEE_OF_THE_YEAR, BEST_NEWCOMER), runs between 9 PM and 5 AM (MOST_OVERTIME), runs with a question to the viewer (MOST_PATIENT), or other people who ran it (MOST_BORROWED). For RISING_STAR it is the whole-number ratio of the second-half runs to the first-half runs, at least 2. Can be 0 only when a single agent sweeps the awards. */
+  value: Scalars['Int']['output'];
+};
+
+/** An award on the Agentys slide. */
+export enum AgentWrappedAwardKind {
+  /** The agent with the most chat runs. */
+  BestListener = 'BEST_LISTENER',
+  /** The newest agent created in the last 90 days with at least 5 runs. */
+  BestNewcomer = 'BEST_NEWCOMER',
+  /** The agent with the most scheduled runs. */
+  Clockwork = 'CLOCKWORK',
+  /** The agent with the most runs between 5 AM and 9 AM. */
+  EarlyRiser = 'EARLY_RISER',
+  /** The agent with the most runs. */
+  EmployeeOfTheYear = 'EMPLOYEE_OF_THE_YEAR',
+  /** The agent started from the most different run sources. */
+  JackOfAllTrades = 'JACK_OF_ALL_TRADES',
+  /** The oldest agent created before July that ran in the last 30 days. */
+  LifetimeAchievement = 'LIFETIME_ACHIEVEMENT',
+  /** The agent with the most runs in one day. */
+  MarathonRunner = 'MARATHON_RUNNER',
+  /** The agent the most other people ran. */
+  MostBorrowed = 'MOST_BORROWED',
+  /** The agent with the most runs started by a mention. */
+  MostMentioned = 'MOST_MENTIONED',
+  /** The agent with the most runs between 9 PM and 5 AM. */
+  MostOvertime = 'MOST_OVERTIME',
+  /** The agent that asked the viewer a question in the most runs. */
+  MostPatient = 'MOST_PATIENT',
+  /** The agent with the most active days. */
+  PerfectAttendance = 'PERFECT_ATTENDANCE',
+  /** The agent whose runs in the second half of the year grew the most compared with the first half. */
+  RisingStar = 'RISING_STAR',
+  /** The most used agent not already on the podium, when too few other awards qualify. */
+  RunnerUp = 'RUNNER_UP',
+  /** The agent with the most runs on Saturdays and Sundays. */
+  WeekendWarrior = 'WEEKEND_WARRIOR'
+}
+
+/** The bestie slide: the agent with the most runs. */
+export type AgentWrappedBestie = {
+  __typename?: 'AgentWrappedBestie';
+  /** The id of the agent. */
+  agent_id: Scalars['ID']['output'];
+  /** True when another agent has as many runs. */
+  is_tie: Scalars['Boolean']['output'];
+  /** The runs of the agent in the window. */
+  runs: Scalars['Int']['output'];
+};
+
+/** The board slide: the board the agents ran on most. */
+export type AgentWrappedBoard = {
+  __typename?: 'AgentWrappedBoard';
+  /** The number of boards the agents ran on. */
+  board_count: Scalars['Int']['output'];
+  /** The id of the board. */
+  board_id: Scalars['ID']['output'];
+  /** True when another board has nearly as many runs. */
+  is_neck_and_neck: Scalars['Boolean']['output'];
+  /** The name of the board. Null when it could not be read in time. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The name of the second board when the two are neck and neck. Null otherwise or when it could not be read. */
+  runner_up_name?: Maybe<Scalars['String']['output']>;
+  /** The runs on the board. */
+  runs: Scalars['Int']['output'];
+  /** The top board's runs divided by all runs, from 0 to 1. */
+  share_of_runs: Scalars['Float']['output'];
+};
+
+/** An agent the viewer ran this year and doesn't own. */
+export type AgentWrappedBorrowedAgent = {
+  __typename?: 'AgentWrappedBorrowedAgent';
+  /** The id of the agent. */
+  agent_id: Scalars['ID']['output'];
+  /** The avatar image. Null when it has none. */
+  avatar_url?: Maybe<Scalars['String']['output']>;
+  /** The color behind the avatar. Null when it has none. */
+  background_color?: Maybe<Scalars['String']['output']>;
+  /** True for an external agent, one brought from outside monday. */
+  is_external: Scalars['Boolean']['output'];
+  /** The name of the agent. */
+  name: Scalars['String']['output'];
+  /** The agent's role, such as Meeting Summarizer. Null when it has none. */
+  role?: Maybe<Scalars['String']['output']>;
+  /** Where the viewer got the agent. */
+  source: AgentWrappedBorrowedSource;
+};
+
+/** Where the viewer got an agent they borrowed. */
+export enum AgentWrappedBorrowedSource {
+  /** The agent directory. */
+  Directory = 'DIRECTORY',
+  /** Shared with the viewer directly. */
+  Shared = 'SHARED'
+}
+
+/** The boss slide: what kind of manager the viewer is. */
+export type AgentWrappedBoss = {
+  __typename?: 'AgentWrappedBoss';
+  /** The meter on the slide, from 0 to 100. */
+  meter_percent: Scalars['Int']['output'];
+  /** The kind of manager. */
+  type: AgentWrappedBossType;
+  /** The agents with runs in the window. */
+  used_agents: Scalars['Int']['output'];
+};
+
+/** The kind of manager the viewer is, on the boss slide. */
+export enum AgentWrappedBossType {
+  /** The viewer has many agents and uses few of them. */
+  Collector = 'COLLECTOR',
+  /** Most runs started without a chat. */
+  Delegator = 'DELEGATOR',
+  /** Many runs happen early in the morning. */
+  EarlyBird = 'EARLY_BIRD',
+  /** The viewer left many of their agents' questions unanswered. */
+  Ghost = 'GHOST',
+  /** The viewer has a single agent. */
+  Loyalist = 'LOYALIST',
+  /** Many runs waited for the viewer to confirm. */
+  Micromanager = 'MICROMANAGER',
+  /** Most runs happen late at night. */
+  NightOwl = 'NIGHT_OWL',
+  /** The viewer works with their agents in chat more than they delegate. */
+  SparringPartner = 'SPARRING_PARTNER',
+  /** Many other people ran the viewer's agents. */
+  TeamPlayer = 'TEAM_PLAYER'
+}
+
+/** How many agents with runs fall in one age bucket. */
+export type AgentWrappedBucketCount = {
+  __typename?: 'AgentWrappedBucketCount';
+  /** The number of agents with runs in the bucket. */
+  agent_count: Scalars['Int']['output'];
+  /** The age bucket. */
+  bucket: AgentWrappedAgeBucket;
+};
+
+/** The day with the most runs, when it stood out from an average day. */
+export type AgentWrappedBusiestDay = {
+  __typename?: 'AgentWrappedBusiestDay';
+  /** The day, as YYYY-MM-DD in the viewer time zone. */
+  date: Scalars['String']['output'];
+  /** The runs that day. */
+  runs: Scalars['Int']['output'];
+};
+
+/** The BYOA slide: the external agents of the viewer. */
+export type AgentWrappedByoa = {
+  __typename?: 'AgentWrappedByoa';
+  /** The external agents, most runs first. */
+  agent_ids: Array<Scalars['ID']['output']>;
+  /** The number of external agents. */
+  count: Scalars['Int']['output'];
+};
+
+/** The freelance slide: agents the viewer lent to other people and agents they borrowed. */
+export type AgentWrappedFreelance = {
+  __typename?: 'AgentWrappedFreelance';
+  /** Up to 3 agents the viewer ran this year and doesn't own, most runs first. Empty when none. */
+  borrowed: Array<AgentWrappedBorrowedAgent>;
+  /** All the agents the viewer borrowed this year, which borrowed caps at 3. */
+  borrowed_count: Scalars['Int']['output'];
+  /** Up to 3 owned agents other people ran this year, most people first. Empty when none. */
+  lent: Array<AgentWrappedLentAgent>;
+};
+
+/** The hours slide: the time the agents saved. */
+export type AgentWrappedHours = {
+  __typename?: 'AgentWrappedHours';
+  /** The estimated hours of work the runs took off the viewer: minutes per run by source, plus 3 per tool call, with each agent day counting at most 8 hours. */
+  estimated_hours: Scalars['Int']['output'];
+};
+
+/** The read slide: the agents waiting on the viewer's input right now. */
+export type AgentWrappedLeftOnRead = {
+  __typename?: 'AgentWrappedLeftOnRead';
+  /** Up to 5 of them, longest waiting first. */
+  agent_ids: Array<Scalars['ID']['output']>;
+  /** The agents with a conversation waiting on the viewer now. */
+  count: Scalars['Int']['output'];
+  /** The question of the conversation that has waited longest, with the conversation to reply in. */
+  longest_waiting: AgentWrappedUnansweredQuestion;
+};
+
+/** An agent the viewer owns that other people ran this year. */
+export type AgentWrappedLentAgent = {
+  __typename?: 'AgentWrappedLentAgent';
+  /** The id of the agent. Its name and avatar are in the story's agents. */
+  agent_id: Scalars['ID']['output'];
+  /** The distinct other people who started a run of it this year. */
+  people: Scalars['Int']['output'];
+};
+
+/** How much of the Agent Wrapped story the viewer has earned. */
+export enum AgentWrappedPersona {
+  /** The full story. */
+  Full = 'FULL',
+  /** A shorter story for a viewer with few agents or runs. */
+  Light = 'LIGHT'
+}
+
+/** The conversation a question on the read slide is waiting in. */
+export type AgentWrappedQuestionConversation = {
+  __typename?: 'AgentWrappedQuestionConversation';
+  /** How the conversation started. */
+  origin: AgentSessionOrigin;
+  /** The thread id of the conversation, to open it. */
+  thread_id: Scalars['ID']['output'];
+};
+
+/** The rank slide: where the viewer stands in their account by the agents they own. */
+export type AgentWrappedRank = {
+  __typename?: 'AgentWrappedRank';
+  /** The agents the viewer owns now. */
+  agents_created: Scalars['Int']['output'];
+  /** The owners with fewer agents than the viewer. */
+  ahead: Scalars['Int']['output'];
+  /** The mean agents owned per ranked user, to one decimal. */
+  average_agents_created: Scalars['Float']['output'];
+  /** The mean estimated hours of the ranked users who saved any time this year, rounded, estimated as on the hours slide. 0 when no one did. */
+  average_hours_back: Scalars['Int']['output'];
+  /** The account's #1, shown above a separator when it isn't already in the rows. Null when it is. */
+  leader?: Maybe<AgentWrappedRankRow>;
+  /** How the viewer could move up. Null for first place alone, when every owner is tied, in the top 10%, or when no nudge is within reach; TAKE_FIRST when tied for first place. */
+  nudge?: Maybe<AgentWrappedRankNudge>;
+  /** The viewer's competition rank: users with the same count share a rank. */
+  rank: Scalars['Int']['output'];
+  /** Up to 5 rows around the viewer, best first. */
+  rows: Array<AgentWrappedRankRow>;
+  /** Where the viewer stands on the leaderboard, which sets the copy of the slide. */
+  segment: AgentWrappedRankSegment;
+  /** The other owners with as many agents as the viewer. */
+  tied_with: Scalars['Int']['output'];
+  /** The end of the viewer tie (the owners with at least as many agents) divided by the total, as a percent rounded up, from 1 to 100. */
+  top_percent: Scalars['Int']['output'];
+  /** The users in the account who own at least one agent. */
+  total: Scalars['Int']['output'];
+};
+
+/** The nudge on the rank slide: how creating more agents would move the viewer up. A viewer tied for first place is nudged to take first place alone, one in the top 25% or 50% toward the next top percent, and one lower down to the places one more agent would climb. */
+export type AgentWrappedRankNudge = {
+  __typename?: 'AgentWrappedRankNudge';
+  /** The more agents to create to reach `top_percent`. Null unless the kind is TOP_PERCENT. */
+  agents_needed?: Maybe<Scalars['Int']['output']>;
+  /** What the nudge offers. */
+  kind: AgentWrappedRankNudgeKind;
+  /** The places creating one more agent would move the viewer up. Null unless the kind is SPOTS. */
+  spots?: Maybe<Scalars['Int']['output']>;
+  /** The top percent the viewer would reach. Null unless the kind is TOP_PERCENT. */
+  top_percent?: Maybe<Scalars['Int']['output']>;
+};
+
+/** What the nudge on the rank slide offers the viewer. */
+export enum AgentWrappedRankNudgeKind {
+  /** One more agent would move the viewer up some places. */
+  Spots = 'SPOTS',
+  /** One more agent would put the viewer in first place alone. */
+  TakeFirst = 'TAKE_FIRST',
+  /** A few more agents would put the viewer in a higher top percent. */
+  TopPercent = 'TOP_PERCENT'
+}
+
+/** One row of the account leaderboard on the rank slide. */
+export type AgentWrappedRankRow = {
+  __typename?: 'AgentWrappedRankRow';
+  /** The agents the person owns now (created or connected), which the leaderboard ranks by. */
+  agents_created: Scalars['Int']['output'];
+  /** True for the row of the viewer. */
+  is_viewer: Scalars['Boolean']['output'];
+  /** The person's monday name. Null for the viewer's row, or when it can't be read. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Their small profile photo. Null for the viewer's row, without a photo, or when it can't be read. */
+  photo_url?: Maybe<Scalars['String']['output']>;
+  /** The competition rank: users with the same count share a rank. */
+  rank: Scalars['Int']['output'];
+};
+
+/** Where the viewer stands on the leaderboard, which sets the rank slide's copy. */
+export enum AgentWrappedRankSegment {
+  /** Every owner has as many agents as the viewer. */
+  AllTied = 'ALL_TIED',
+  /** First place, alone. */
+  First = 'FIRST',
+  /** Between the top 50 percent and the bottom quarter. */
+  Middle = 'MIDDLE',
+  /** In the bottom quarter, with lots of room at the top. */
+  Starting = 'STARTING',
+  /** First place, shared with some of the other owners. */
+  TiedFirst = 'TIED_FIRST',
+  /** In the top 10 percent. */
+  Top_10 = 'TOP_10',
+  /** In the top 25 percent. */
+  Top_25 = 'TOP_25',
+  /** In the top 50 percent. */
+  Top_50 = 'TOP_50'
+}
+
+/** The viewer's Agent Wrapped, the same answer as REST GET /agent-management/wrapped-summary. */
+export type AgentWrappedResult = {
+  __typename?: 'AgentWrappedResult';
+  /** False when the agent-wrapped flag is off for the viewer or they have too few runs for a story, so the client shows nothing. */
+  eligible: Scalars['Boolean']['output'];
+  /** The story. Null unless the viewer is eligible. */
+  story?: Maybe<AgentWrappedStory>;
+};
+
+/** The rush slide: when the agents ran most. */
+export type AgentWrappedRush = {
+  __typename?: 'AgentWrappedRush';
+  /** When the runs happened. */
+  bucket: AgentWrappedRushBucket;
+  /** The hour of the day, from 0 to 23, with the most runs. */
+  hour: Scalars['Int']['output'];
+  /** The runs in each hour of the day, 24 entries from midnight. */
+  hour_of_day: Array<Scalars['Int']['output']>;
+};
+
+/** When most of the runs happened. */
+export enum AgentWrappedRushBucket {
+  /** Early in the morning. */
+  Early = 'EARLY',
+  /** On Friday afternoons. */
+  FridayAfternoon = 'FRIDAY_AFTERNOON',
+  /** Around lunch. */
+  Lunch = 'LUNCH',
+  /** At night. */
+  Night = 'NIGHT',
+  /** During regular work hours. */
+  Routine = 'ROUTINE',
+  /** On weekends. */
+  Weekend = 'WEEKEND'
+}
+
+/** A slide of the Agent Wrapped story. */
+export enum AgentWrappedSlideKind {
+  /** How long the viewer's agents have been around. */
+  Age = 'AGE',
+  /** The Agentys: three awards for the agents of the viewer, on a podium. */
+  Awards = 'AWARDS',
+  /** The agent with the most runs. */
+  Bestie = 'BESTIE',
+  /** The board the agents worked on most. */
+  Board = 'BOARD',
+  /** What kind of manager the viewer is. */
+  Boss = 'BOSS',
+  /** The viewer's external agents. */
+  Byoa = 'BYOA',
+  /** Agents the viewer lent to other people and agents they borrowed. */
+  Freelance = 'FREELANCE',
+  /** What to try next. */
+  Grow = 'GROW',
+  /** The estimated hours the agents saved. */
+  Hours = 'HOURS',
+  /** The opening slide. */
+  Intro = 'INTRO',
+  /** The viewer's agents, most runs first. */
+  Love = 'LOVE',
+  /** Where the viewer stands in their account by the agents they own. */
+  Rank = 'RANK',
+  /** The agents waiting on the viewer right now. */
+  Read = 'READ',
+  /** When the agents ran most. */
+  Rush = 'RUSH',
+  /** The slide that shares the story. */
+  Share = 'SHARE'
+}
+
+/** The viewer's Agent Wrapped story, built from their agents' runs in the window. */
+export type AgentWrappedStory = {
+  __typename?: 'AgentWrappedStory';
+  /** The age slide. */
+  age: AgentWrappedAge;
+  /** All of the agents of the viewer, most runs first. */
+  agents: Array<AgentWrappedAgent>;
+  /** The Agentys slide: 3 awards in podium order (left, center, right), EMPLOYEE_OF_THE_YEAR in the center. Null when 3 cannot be given. */
+  awards?: Maybe<Array<AgentWrappedAward>>;
+  /** The bestie slide. */
+  bestie: AgentWrappedBestie;
+  /** The board slide. Null when the top board has fewer than 3 runs. */
+  board?: Maybe<AgentWrappedBoard>;
+  /** The boss slide. */
+  boss: AgentWrappedBoss;
+  /** The busiest day, shown on the rush slide. Null unless it had at least twice the runs of an average day. */
+  busiest_day?: Maybe<AgentWrappedBusiestDay>;
+  /** The BYOA slide. Null when the viewer has no external agents. */
+  byoa?: Maybe<AgentWrappedByoa>;
+  /** The freelance slide. Null when the viewer neither lent nor borrowed an agent this year. */
+  freelance?: Maybe<AgentWrappedFreelance>;
+  /** The hours slide. */
+  hours: AgentWrappedHours;
+  /** The read slide. Null when no conversation is waiting on the viewer now. */
+  left_on_read?: Maybe<AgentWrappedLeftOnRead>;
+  /** Whether the viewer gets the full story or the shorter one. */
+  persona: AgentWrappedPersona;
+  /** The rank slide. Null when the account has fewer than 5 users who own an agent, or the leaderboard could not be read. */
+  rank?: Maybe<AgentWrappedRank>;
+  /** The rush slide. */
+  rush: AgentWrappedRush;
+  /** The slides to show, in order. */
+  slides: Array<AgentWrappedSlideKind>;
+  /** The number of agents the viewer owns. */
+  team_size: Scalars['Int']['output'];
+  /** The runs of all agents in the window. */
+  total_runs: Scalars['Int']['output'];
+  /** The year the window starts in. */
+  year: Scalars['Int']['output'];
+};
+
+/** A question an agent asked in one of the viewer's own runs that went unanswered for a day. */
+export type AgentWrappedUnansweredQuestion = {
+  __typename?: 'AgentWrappedUnansweredQuestion';
+  /** The id of the agent that asked. */
+  agent_id: Scalars['ID']['output'];
+  /** When the agent asked. */
+  asked_at: Scalars['Date']['output'];
+  /** The conversation still waiting on the viewer, to open it and reply. Null when the question comes from an older run that is no longer waiting. */
+  conversation?: Maybe<AgentWrappedQuestionConversation>;
+  /** The agent's own words, up to 280 characters. */
+  question: Scalars['String']['output'];
+};
 
 export type AggregateBasicAggregationResult = {
   __typename?: 'AggregateBasicAggregationResult';
@@ -356,6 +2371,8 @@ export type AggregateHistoryDateResult = {
   __typename?: 'AggregateHistoryDateResult';
   /** The aggregation result entries for this date. */
   entries?: Maybe<Array<AggregateHistoryResultEntry>>;
+  /** The historical snapshot timestamp, echoing the value supplied in at_timestamps. */
+  timestamp?: Maybe<Scalars['String']['output']>;
 };
 
 /** A group of filter rules that can be combined with AND/OR logic. Supports nesting. */
@@ -396,7 +2413,7 @@ export enum AggregateHistoryFilterOperator {
 export type AggregateHistoryFilterRuleInput = {
   /** The unique identifier of the column to filter by. */
   column_id: Scalars['String']['input'];
-  /** Optional attribute for complex column types (e.g., date for timeline columns). */
+  /** For columns whose value has multiple comparable parts (such as `timeline` columns with a start and end date), indicates which part to compare. For example, set `"date"` to compare against the timeline date. Leave unset for columns with a single comparable value. */
   compare_attribute?: InputMaybe<Scalars['String']['input']>;
   /** The value(s) to compare against. Can be a string, number, boolean, or array. */
   compare_value?: InputMaybe<Scalars['JSON']['input']>;
@@ -407,15 +2424,19 @@ export type AggregateHistoryFilterRuleInput = {
 /** The source type for the aggregate history query. */
 export enum AggregateHistoryFromElement {
   /** Query historical snapshots of board/table data at specific dates. */
-  Table = 'TABLE'
+  Table = 'TABLE',
+  /** Query historical snapshots across multiple boards via unified sub-queries. */
+  Union = 'UNION'
 }
 
-/** The source table and its ID for the aggregate history query. */
+/** The source for the aggregate history query (single board or union of boards). */
 export type AggregateHistoryFromInput = {
-  /** The unique identifier of the source board. */
-  id: Scalars['ID']['input'];
-  /** The source type. Must be TABLE for historical queries. */
+  /** The board ID. Required when type is TABLE. */
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** The source type: TABLE for a single board, UNION for cross-board queries. */
   type: AggregateHistoryFromElement;
+  /** Union sub-queries. Required when type is UNION. */
+  union?: InputMaybe<AggregateHistoryUnionInput>;
 };
 
 /** The aggregation function to apply. */
@@ -430,6 +2451,16 @@ export enum AggregateHistoryFunction {
   CountDistinct = 'COUNT_DISTINCT',
   /** Count items. */
   CountItems = 'COUNT_ITEMS',
+  /** Truncate a date or datetime value to the day. */
+  DateTruncDay = 'DATE_TRUNC_DAY',
+  /** Truncate a date or datetime value to the month. */
+  DateTruncMonth = 'DATE_TRUNC_MONTH',
+  /** Truncate a date or datetime value to the quarter. */
+  DateTruncQuarter = 'DATE_TRUNC_QUARTER',
+  /** Truncate a date or datetime value to the week. */
+  DateTruncWeek = 'DATE_TRUNC_WEEK',
+  /** Truncate a date or datetime value to the year. */
+  DateTruncYear = 'DATE_TRUNC_YEAR',
   /** Get the first value. */
   First = 'FIRST',
   /** Get the ID. */
@@ -535,8 +2566,14 @@ export type AggregateHistoryResultEntry = {
 /** The complete result set from an aggregate_history query. */
 export type AggregateHistoryResultSet = {
   __typename?: 'AggregateHistoryResultSet';
+  /** When partial results are returned (some requested timestamps preceded the queryable range), the ISO 8601 date of the earliest available data. Null when the full requested range was served. */
+  earliest_available?: Maybe<Scalars['String']['output']>;
+  /** Why the range was limited. Set alongside earliest_available; null when nothing was dropped. */
+  range_limit_reason?: Maybe<HistoricalRangeLimitReason>;
   /** Array of results, one for each date specified in at_timestamps. */
   results?: Maybe<Array<AggregateHistoryDateResult>>;
+  /** Boards that contributed to the merged results. Populated for union queries; empty for single-board TABLE queries. */
+  source_boards?: Maybe<Array<SourceBoardInfo>>;
 };
 
 /** The value of an aggregate result entry. Can be an aggregation result or a group-by key. */
@@ -556,7 +2593,7 @@ export type AggregateHistorySelectFunctionInput = {
   params?: InputMaybe<Array<AggregateHistorySelectInput>>;
 };
 
-/** Specifies a field or function to include in the aggregation results. */
+/** Specifies a field or function to include in the aggregation results. For union queries, sub-queries may use any function; top-level select is restricted to mergeable functions at validation time. */
 export type AggregateHistorySelectInput = {
   /** The alias for this field in the result set. */
   as: Scalars['String']['input'];
@@ -583,6 +2620,38 @@ export enum AggregateHistorySortDirection {
   /** Sort in descending order (Z-A, 9-0). */
   Desc = 'DESC'
 }
+
+/** Table source type for union sub-queries. */
+export enum AggregateHistoryTableFromElement {
+  /** Single board table source. */
+  Table = 'TABLE'
+}
+
+/** A single-board table source for union sub-queries. */
+export type AggregateHistoryTableFromInput = {
+  /** The unique identifier of the source board. */
+  id: Scalars['ID']['input'];
+  /** Must be TABLE. */
+  type: AggregateHistoryTableFromElement;
+};
+
+/** Union of per-board sub-queries for cross-board aggregate history. */
+export type AggregateHistoryUnionInput = {
+  /** One sub-query per board. All sub-queries must produce matching select aliases. */
+  queries: Array<AggregateHistoryUnionQueryInput>;
+};
+
+/** A per-board sub-query within a union aggregate history query. */
+export type AggregateHistoryUnionQueryInput = {
+  /** The board source. Must be type TABLE. */
+  from: AggregateHistoryTableFromInput;
+  /** Maximum results per board before cross-board merge. */
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  /** Optional per-board filter. ANDed with the top-level query filter when both are present. */
+  query?: InputMaybe<AggregateHistoryItemsQueryInput>;
+  /** Per-board select elements with unified aliases across sub-queries. Supports the full aggregate function set. */
+  select: Array<AggregateHistorySelectInput>;
+};
 
 export type AggregateQueryInput = {
   /** Source to select from (table or data view) */
@@ -738,6 +2807,176 @@ export type AiActionResponse = {
   usage?: Maybe<TokenUsage>;
 };
 
+/** Type of entity to extract from text. */
+export enum AiColumnEntity {
+  /** Extract company names. */
+  CompanyName = 'company_name',
+  /** Extract a custom entity defined by custom_instructions. */
+  Custom = 'custom',
+  /** Extract dates. */
+  Date = 'date',
+  /** Extract domain names. */
+  DomainName = 'domain_name',
+  /** Extract email addresses. */
+  EmailAddress = 'email_address',
+  /** Extract first names. */
+  FirstName = 'first_name',
+  /** Extract last names. */
+  LastName = 'last_name',
+  /** Extract phone numbers. */
+  PhoneNumber = 'phone_number',
+  /** Extract times. */
+  Time = 'time',
+  /** Extract URLs. */
+  Url = 'url',
+  /** Extract years. */
+  Year = 'year'
+}
+
+/** Optional settings controlling backfill behavior when configuring an AI column. */
+export type AiColumnExtraSettingsInput = {
+  /** Whether to immediately apply the AI automation to existing items. Defaults to true. */
+  run_backfill?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Desired output length relative to the input text. */
+export enum AiColumnImproverLength {
+  /** Make the output longer than the input. */
+  Longer = 'longer',
+  /** Keep approximately the same length as input. */
+  Same = 'same',
+  /** Make the output shorter than the input. */
+  Shorter = 'shorter'
+}
+
+/** Target language for translation. */
+export enum AiColumnLanguage {
+  /** Arabic. */
+  Arabic = 'arabic',
+  /** Bengali. */
+  Bengali = 'bengali',
+  /** Chinese. */
+  Chinese = 'chinese',
+  /** Danish. */
+  Danish = 'danish',
+  /** Dutch. */
+  Dutch = 'dutch',
+  /** English. */
+  English = 'english',
+  /** French. */
+  French = 'french',
+  /** German. */
+  German = 'german',
+  /** Hebrew. */
+  Hebrew = 'hebrew',
+  /** Hindi. */
+  Hindi = 'hindi',
+  /** Indonesian. */
+  Indonesian = 'indonesian',
+  /** Italian. */
+  Italian = 'italian',
+  /** Japanese. */
+  Japanese = 'japanese',
+  /** Korean. */
+  Korean = 'korean',
+  /** Norwegian. */
+  Norwegian = 'norwegian',
+  /** Polish. */
+  Polish = 'polish',
+  /** Portuguese. */
+  Portuguese = 'portuguese',
+  /** Russian. */
+  Russian = 'russian',
+  /** Spanish. */
+  Spanish = 'spanish',
+  /** Swedish. */
+  Swedish = 'swedish',
+  /** Thai. */
+  Thai = 'thai',
+  /** Turkish. */
+  Turkish = 'turkish',
+  /** Vietnamese. */
+  Vietnamese = 'vietnamese'
+}
+
+/** Approximate desired length of generated text. */
+export enum AiColumnOutputLength {
+  /** Output a brief, concise response. */
+  Brief = 'brief',
+  /** Output a detailed, in-depth response. */
+  InDepth = 'in_depth',
+  /** Output approximately one paragraph. */
+  Paragraph = 'paragraph',
+  /** Output approximately one sentence. */
+  Sentence = 'sentence'
+}
+
+/** A group of people available for AI-based assignment. */
+export type AiColumnPersonGroupInput = {
+  /** Description of this group (e.g., role, team name, or assignment criteria). */
+  description: Scalars['String']['input'];
+  /** Array of user IDs in this group. */
+  user_ids: Array<Scalars['Int']['input']>;
+};
+
+/** Level of text refinement to apply. */
+export enum AiColumnRefinementLevel {
+  /** Substantially rewrite with creative freedom. */
+  HighCreativity = 'high_creativity',
+  /** Apply only minor corrections and improvements. */
+  MinimalChanges = 'minimal_changes',
+  /** Restructure and improve while preserving intent. */
+  ModerateChanges = 'moderate_changes'
+}
+
+/** The result of removing AI configuration from a column. */
+export type AiColumnRemoveResult = {
+  __typename?: 'AiColumnRemoveResult';
+  /** The ID of the column that had AI removed. */
+  column_id: Scalars['ID']['output'];
+  /** Whether the AI configuration was successfully removed. */
+  success: Scalars['Boolean']['output'];
+};
+
+/** The result of configuring AI on a column. */
+export type AiColumnResult = {
+  __typename?: 'AiColumnResult';
+  /** The ID of the column that was configured. */
+  column_id: Scalars['ID']['output'];
+};
+
+/** The data source for AI column processing. */
+export enum AiColumnSource {
+  /** Use a specific column value as the AI input source. */
+  Column = 'column',
+  /** Use emails and activities associated with the item as the AI input source. */
+  EmailsAndActivities = 'emails_and_activities',
+  /** Use the item name as the AI input source. */
+  ItemName = 'item_name',
+  /** Use the item update thread as the AI input source. */
+  Thread = 'thread'
+}
+
+/** Writing tone/style for AI text generation. */
+export enum AiColumnTone {
+  /** Relaxed, informal tone. */
+  Casual = 'casual',
+  /** Assertive and authoritative tone. */
+  Confident = 'confident',
+  /** Warm, understanding, and emotionally aware tone. */
+  Empathic = 'empathic',
+  /** Approachable, personable tone. */
+  Friendly = 'friendly',
+  /** Conversational, everyday tone. */
+  Natural = 'natural',
+  /** Formal, business-appropriate tone. */
+  Professional = 'professional',
+  /** Persuasive, marketing-oriented tone. */
+  Promotional = 'promotional',
+  /** Preserve the same tone as the input text. */
+  Same = 'same'
+}
+
 /** Response from document AI extraction request */
 export type AiDocumentActionResponse = {
   __typename?: 'AiDocumentActionResponse';
@@ -749,6 +2988,37 @@ export type AiDocumentActionResponse = {
   usage?: Maybe<TokenUsage>;
   /** Warnings encountered during processing (e.g. skipped assets) */
   warnings?: Maybe<Array<Scalars['String']['output']>>;
+};
+
+/** Available AI model tiers. */
+export enum AiModel {
+  /** The Monday Fast model. */
+  MondayFast = 'MONDAY_FAST',
+  /** The Monday Powerful model. */
+  MondayPowerful = 'MONDAY_POWERFUL',
+  /** The Monday Standard model. */
+  MondayStandard = 'MONDAY_STANDARD'
+}
+
+/** An AI vendor an account admin can turn off */
+export enum AiVendor {
+  /** Amazon */
+  Amazon = 'AMAZON',
+  /** Anthropic (Claude models, including Claude served through Bedrock or Vertex) */
+  Anthropic = 'ANTHROPIC',
+  /** Google (Gemini models) */
+  Google = 'GOOGLE',
+  /** OpenAI (GPT models) */
+  Openai = 'OPENAI',
+  /** Open-source models */
+  Opensource = 'OPENSOURCE'
+}
+
+/** The account's AI vendor policy as it applies to agents. */
+export type AiVendorPolicy = {
+  __typename?: 'AiVendorPolicy';
+  /** Vendors the account admin turned off. Agents run on models from other vendors instead. */
+  blocked_vendors: Array<AiVendor>;
 };
 
 /** A unique resource present in the planner */
@@ -872,14 +3142,154 @@ export type AllocationUpdateInput = {
 export enum AllowedFileMime {
   /** PDF document */
   ApplicationPdf = 'APPLICATION_PDF',
+  /** Excel spreadsheet */
+  ApplicationXlsx = 'APPLICATION_XLSX',
+  /** AVIF image */
+  ImageAvif = 'IMAGE_AVIF',
   /** GIF image */
   ImageGif = 'IMAGE_GIF',
+  /** HEIC image (iPhone/mobile) */
+  ImageHeic = 'IMAGE_HEIC',
   /** JPEG image */
   ImageJpeg = 'IMAGE_JPEG',
   /** PNG image */
   ImagePng = 'IMAGE_PNG',
+  /** SVG vector image */
+  ImageSvg = 'IMAGE_SVG',
   /** WebP image */
-  ImageWebp = 'IMAGE_WEBP'
+  ImageWebp = 'IMAGE_WEBP',
+  /** CSV spreadsheet */
+  TextCsv = 'TEXT_CSV',
+  /** Markdown document */
+  TextMarkdown = 'TEXT_MARKDOWN',
+  /** Plain text document */
+  TextPlain = 'TEXT_PLAIN',
+  /** MP4 video */
+  VideoMp4 = 'VIDEO_MP4',
+  /** Ogg video */
+  VideoOgg = 'VIDEO_OGG',
+  /** QuickTime video */
+  VideoQuicktime = 'VIDEO_QUICKTIME',
+  /** WebM video */
+  VideoWebm = 'VIDEO_WEBM'
+}
+
+/** Maps an API app to an API-app-backed user within an account. */
+export type ApiAppUserMapping = {
+  __typename?: 'ApiAppUserMapping';
+  /** The mapped user. */
+  user: User;
+};
+
+/** The kind of API-app-backed user to create. */
+export enum ApiAppUserMappingKind {
+  /** An AI user acting on behalf of an API app. */
+  AgentMember = 'AGENT_MEMBER',
+  /** A Vibe-backed user acting on behalf of an API app. */
+  VibeUser = 'VIBE_USER'
+}
+
+/** The type of feedback about the monday API. */
+export enum ApiFeedbackKind {
+  /** Pick this when the API returned a wrong result or an unexpected error. */
+  Bug = 'bug',
+  /** Pick this when the documentation is missing, wrong or unclear. */
+  Docs = 'docs',
+  /** Pick this when the API has no way to do an action you need. */
+  FeatureRequest = 'feature_request',
+  /** Pick this for any other comment about the API. */
+  Feedback = 'feedback'
+}
+
+/** What you did next after you hit the problem. */
+export enum ApiFeedbackOutcome {
+  /** Pick this when you stopped and did not finish the task. */
+  GaveUp = 'gave_up',
+  /** Pick this for anything else. */
+  Other = 'other',
+  /** Pick this when the action was done in the monday UI instead, by you or the user, because the API could not do it. */
+  PerformedActionInUi = 'performed_action_in_ui',
+  /** Pick this when you reached the goal with other API calls. */
+  WorkedAroundWithOtherCalls = 'worked_around_with_other_calls'
+}
+
+/** An audit record for app actions */
+export type AppAudit = {
+  __typename?: 'AppAudit';
+  /** The account ID associated with the audit */
+  account_id: Scalars['ID']['output'];
+  /** The app ID that was audited */
+  app_id: Scalars['ID']['output'];
+  /** Details of the edit, for CODE_MANUAL_EDIT audits */
+  code_manual_edit_details?: Maybe<AppAuditCodeManualEditDetails>;
+  /** The date and time the audit record was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Unique identifier for the audit record */
+  id: Scalars['ID']['output'];
+  /** Whether the user who performed the action is an admin */
+  is_admin: Scalars['Boolean']['output'];
+  /** The type of audit action */
+  type?: Maybe<AppAuditKind>;
+  /** The user ID who performed the action */
+  user_id: Scalars['ID']['output'];
+};
+
+/** The files a manual code edit changed */
+export type AppAuditChangedPaths = {
+  __typename?: 'AppAuditChangedPaths';
+  /** Paths of the files the edit created */
+  added: Array<Scalars['String']['output']>;
+  /** Paths of the files the edit deleted */
+  deleted: Array<Scalars['String']['output']>;
+  /** Paths of the files the edit changed */
+  modified: Array<Scalars['String']['output']>;
+};
+
+/** Where a manual code edit was made */
+export enum AppAuditCodeEditChannel {
+  /** The Code tab in the app editor */
+  Editor = 'EDITOR',
+  /** The vibe_edit_code MCP tool */
+  Mcp = 'MCP'
+}
+
+/** Details of a manual code edit */
+export type AppAuditCodeManualEditDetails = {
+  __typename?: 'AppAuditCodeManualEditDetails';
+  /** The monday agent that made the edit on behalf of the user, if any */
+  actor_agent_id?: Maybe<Scalars['ID']['output']>;
+  /** The code version the edit was made on */
+  base_version_id?: Maybe<Scalars['ID']['output']>;
+  /** The files the edit changed */
+  changed_paths: AppAuditChangedPaths;
+  /** Where the edit was made */
+  channel: AppAuditCodeEditChannel;
+  /** Number of lines the edit added */
+  lines_added: Scalars['Int']['output'];
+  /** Number of lines the edit removed */
+  lines_removed: Scalars['Int']['output'];
+  /** The MCP tool that made the edit, if any */
+  mcp_tool?: Maybe<Scalars['String']['output']>;
+  /** The code version the edit saved */
+  version_id: Scalars['ID']['output'];
+};
+
+/** The type of app audit action */
+export enum AppAuditKind {
+  /** A user edited the app code by hand, in the editor or through MCP */
+  CodeManualEdit = 'CODE_MANUAL_EDIT',
+  /** External guest access was disabled for an app */
+  ExternalAccessDisabled = 'EXTERNAL_ACCESS_DISABLED',
+  /** External guest access was enabled for an app */
+  ExternalAccessEnabled = 'EXTERNAL_ACCESS_ENABLED',
+  /** External access was killed by an admin */
+  ExternalAccessKilledByAdmin = 'EXTERNAL_ACCESS_KILLED_BY_ADMIN',
+  /** An external user was invited to an app */
+  ExternalUserInvited = 'EXTERNAL_USER_INVITED',
+  /** An external user was revoked from an app */
+  ExternalUserRevoked = 'EXTERNAL_USER_REVOKED',
+  /** App was unpublished */
+  Unpublish = 'UNPUBLISH'
 }
 
 /** Response object for app deletion operations */
@@ -903,6 +3313,35 @@ export type AppDocumentationAiResponse = {
   /** The original question that was asked. */
   question?: Maybe<Scalars['String']['output']>;
 };
+
+/** Represents a relation between two app features in an app version. */
+export type AppFeatureRelation = {
+  __typename?: 'AppFeatureRelation';
+  /** Date when the relation was created. */
+  created_at: Scalars['Date']['output'];
+  /** Additional metadata for this app feature relation. */
+  data?: Maybe<Scalars['JSON']['output']>;
+  /** Unique identifier of the app feature relation. */
+  id: Scalars['ID']['output'];
+  /** The name of the app feature relation. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The ID of the source app feature for this relation. */
+  source_id?: Maybe<Scalars['ID']['output']>;
+  /** The reference ID of the target app feature for this relation. */
+  target_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** The type of the app feature relation. */
+  type?: Maybe<AppFeatureRelationKind>;
+  /** Date when the relation was last updated. */
+  updated_at: Scalars['Date']['output'];
+};
+
+/** The kind of the app feature relation. */
+export enum AppFeatureRelationKind {
+  /** Dependency relation between app features. */
+  Dependency = 'DEPENDENCY',
+  /** Hosting relation between app features. */
+  Hosting = 'HOSTING'
+}
 
 /** Input for app feature release data. */
 export type AppFeatureReleaseDataInput = {
@@ -933,7 +3372,7 @@ export type AppFeatureType = {
   /** The app feature app id */
   app_id?: Maybe<Scalars['ID']['output']>;
   created_at?: Maybe<Scalars['Date']['output']>;
-  /** The data of the app feature */
+  /** The data of the app feature. Icon/logo fields (iconUrl, logoUrl, etc., including nested headerConfig.*.iconUrl) must be HTTPS URLs or Vibe icon names. */
   data?: Maybe<Scalars['JSON']['output']>;
   /** The deployment information for the app feature */
   deployment?: Maybe<Scalars['JSON']['output']>;
@@ -1023,6 +3462,8 @@ export enum AppFeatureTypeE {
   ItemMenuAction = 'ITEM_MENU_ACTION',
   /** ITEM_VIEW */
   ItemView = 'ITEM_VIEW',
+  /** MCP_SERVER */
+  McpServer = 'MCP_SERVER',
   /** MODAL */
   Modal = 'MODAL',
   /** NOTIFICATION_KIND */
@@ -1272,6 +3713,8 @@ export type AppType = {
   updated_at?: Maybe<Scalars['Date']['output']>;
   /** The latest version type */
   version_type?: Maybe<Scalars['String']['output']>;
+  /** All versions of this app with their current status. Use this to poll promotion progress. */
+  versions?: Maybe<Array<DeveloperAppVersion>>;
   /** The webhook endpoint URL */
   webhook_url?: Maybe<Scalars['String']['output']>;
 };
@@ -1297,6 +3740,18 @@ export type AppVersion = {
   /** The app's version type. */
   type?: Maybe<Scalars['String']['output']>;
 };
+
+/** The lifecycle status of an app version */
+export enum AppVersionStatus {
+  /** Version has been superseded by a newer version */
+  Deprecated = 'DEPRECATED',
+  /** Version is in development and not yet live */
+  Draft = 'DRAFT',
+  /** Version is live and available to users */
+  Live = 'LIVE',
+  /** Version is in the process of being promoted */
+  Promoting = 'PROMOTING'
+}
 
 /** The app monetization information for the current account */
 export type AppsMonetizationInfo = {
@@ -1369,6 +3824,109 @@ export type ArticleMetadata = {
   workspace_id?: Maybe<Scalars['ID']['output']>;
 };
 
+/** An artifact produced by or associated with a workstream run */
+export type Artifact = {
+  __typename?: 'Artifact';
+  /** The latest asset for this artifact (latest version via assets-core) */
+  asset?: Maybe<ArtifactAsset>;
+  /** The board this artifact represents — fields resolved via federation */
+  board?: Maybe<Board>;
+  /** ID of the container this artifact belongs to */
+  container_id?: Maybe<Scalars['ID']['output']>;
+  /** Type of the container (e.g. Workspace) */
+  container_type?: Maybe<Scalars['String']['output']>;
+  /** ISO 8601 timestamp */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** ID of the user who created this artifact */
+  created_by?: Maybe<Scalars['ID']['output']>;
+  /** The document this artifact represents — fields resolved via federation */
+  doc?: Maybe<Document>;
+  /** ID of the entity this artifact represents */
+  entity_id?: Maybe<Scalars['ID']['output']>;
+  /** Type of entity (e.g. board, doc) */
+  entity_type?: Maybe<Scalars['String']['output']>;
+  /** Generation status across the create/update/finalize lifecycle */
+  generation_status?: Maybe<ArtifactGenerationStatus>;
+  /** Unique artifact identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Server-side timestamp of the last generation activity (create/update/finalize) */
+  latest_update_at?: Maybe<Scalars['Date']['output']>;
+  /** ID of the object this artifact belongs to */
+  object_id?: Maybe<Scalars['ID']['output']>;
+  /** Runs associated with this artifact */
+  runs?: Maybe<Array<ArtifactRun>>;
+  /** Lifecycle state of the artifact */
+  state?: Maybe<ArtifactState>;
+  /** ISO 8601 timestamp */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** An asset associated with an artifact */
+export type ArtifactAsset = {
+  __typename?: 'ArtifactAsset';
+  /** ISO 8601 creation timestamp */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** The file's extension, including the leading dot */
+  file_extension?: Maybe<Scalars['String']['output']>;
+  /** The file's size in bytes */
+  file_size?: Maybe<Scalars['Int']['output']>;
+  /** Asset identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Asset file name */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Original dimensions as WIDTHxHEIGHT; null for non-image assets */
+  original_geometry?: Maybe<Scalars['String']['output']>;
+  /** Temporary public URL to access the asset, valid for 1 hour */
+  public_url?: Maybe<Scalars['String']['output']>;
+  /** The user who uploaded the asset — fields resolved via federation */
+  uploaded_by?: Maybe<User>;
+  /** URL to view the asset */
+  url?: Maybe<Scalars['String']['output']>;
+  /** Thumbnail URL; only available for images */
+  url_thumbnail?: Maybe<Scalars['String']['output']>;
+};
+
+/** Generation status of an artifact across its create/update/finalize lifecycle */
+export enum ArtifactGenerationStatus {
+  /** The agent run producing this artifact has completed */
+  Finalized = 'FINALIZED',
+  /** No generation activity in flight */
+  Idle = 'IDLE',
+  /** The artifact is being generated (create/update in flight) */
+  InProgress = 'IN_PROGRESS'
+}
+
+/** A run associated with an artifact */
+export type ArtifactRun = {
+  __typename?: 'ArtifactRun';
+  /** ID of the agent that produced this run */
+  agent_app_feature_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the artifact as known by the agent */
+  agent_artifact_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the asset produced by this run */
+  asset_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the conversation that triggered this run */
+  conversation_id?: Maybe<Scalars['ID']['output']>;
+  /** ISO 8601 timestamp */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Unique run identifier */
+  run_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the user who triggered this run */
+  triggered_by_user_id?: Maybe<Scalars['ID']['output']>;
+  /** ISO 8601 timestamp */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** Lifecycle state of an artifact */
+export enum ArtifactState {
+  /** Artifact is active */
+  Active = 'ACTIVE',
+  /** Artifact has been archived */
+  Archive = 'ARCHIVE',
+  /** Artifact has been soft-deleted */
+  Deleted = 'DELETED'
+}
+
 /** A file uploaded to monday.com */
 export type Asset = {
   __typename?: 'Asset';
@@ -1386,25 +3944,80 @@ export type Asset = {
   original_geometry?: Maybe<Scalars['String']['output']>;
   /** public url to the asset, valid for 1 hour. */
   public_url: Scalars['String']['output'];
-  /** The user who uploaded the file. */
-  uploaded_by: User;
+  /** The user who uploaded the file. Returns null if the uploader can't be resolved. */
+  uploaded_by?: Maybe<User>;
   /** url to view the asset. */
   url: Scalars['String']['output'];
   /** url to view the asset in thumbnail mode. Only available for images. */
   url_thumbnail?: Maybe<Scalars['String']['output']>;
 };
 
+/** AI captioning status of a vibe asset */
+export enum AssetCaptionStatus {
+  /** Captioning completed successfully */
+  Completed = 'COMPLETED',
+  /** Captioning failed; asset is still usable */
+  Failed = 'FAILED',
+  /** Captioning has not been requested */
+  None = 'NONE',
+  /** Captioning is in progress */
+  Pending = 'PENDING'
+}
+
+/** ETag for a completed S3 upload part */
+export type AssetCompletePartInput = {
+  /** ETag header value returned by S3 after uploading the part */
+  etag: Scalars['String']['input'];
+  /** Part number matching the part returned by asset_upload */
+  part_number: Scalars['Int']['input'];
+};
+
+/** Input for completing a multipart asset upload */
+export type AssetCompleteUploadInput = {
+  /** MIME type of the asset */
+  content_type: Scalars['String']['input'];
+  /** File size in bytes */
+  file_size: Scalars['Int']['input'];
+  /** Resolved filename from asset_upload */
+  filename: Scalars['String']['input'];
+  /** Completed part ETags from S3 */
+  parts: Array<AssetCompletePartInput>;
+  /** Upload session ID from asset_upload */
+  upload_id: Scalars['ID']['input'];
+};
+
 /** The type of entity that holds or owns an asset. */
 export enum AssetHolder {
   /** An account entity. */
   Account = 'ACCOUNT',
+  /** An AI agent knowledge base (brain) entity. */
+  AiAgentBrain = 'AI_AGENT_BRAIN',
+  /** An AI agent conversation entity. */
+  AiAgentConversation = 'AI_AGENT_CONVERSATION',
+  /** An AI agent identity entity (e.g. avatar, voice sample). */
+  AiAgentIdentity = 'AI_AGENT_IDENTITY',
+  /** A channel entity. */
+  Channel = 'CHANNEL',
   /** A board item entity. */
   Item = 'ITEM',
   /** An update/post entity. */
   Post = 'POST',
+  /** A vibe application entity. */
+  VibeApp = 'VIBE_APP',
   /** A workspace entity. */
   Workspace = 'WORKSPACE'
 }
+
+/** Presigned S3 URL for a single multipart upload part */
+export type AssetPartUrl = {
+  __typename?: 'AssetPartUrl';
+  /** Part number for multipart upload ordering */
+  part_number?: Maybe<Scalars['Int']['output']>;
+  /** Byte range this part should contain */
+  size_range: AssetSizeRange;
+  /** Presigned S3 URL to upload this part directly */
+  url?: Maybe<Scalars['String']['output']>;
+};
 
 /** The result of a completed file upload, representing the created asset. */
 export type AssetResult = {
@@ -1423,6 +4036,26 @@ export type AssetResult = {
   id?: Maybe<Scalars['ID']['output']>;
   /** The URL to access the asset. */
   url?: Maybe<Scalars['String']['output']>;
+};
+
+/** Byte range for a multipart upload part */
+export type AssetSizeRange = {
+  __typename?: 'AssetSizeRange';
+  /** End byte offset of this upload part */
+  end?: Maybe<Scalars['Int']['output']>;
+  /** Start byte offset of this upload part */
+  start?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Result of initiating a multipart asset upload */
+export type AssetUploadResult = {
+  __typename?: 'AssetUploadResult';
+  /** Resolved filename (may differ from input if a collision was auto-suffixed) */
+  filename?: Maybe<Scalars['String']['output']>;
+  /** Presigned S3 URLs for each upload part */
+  parts: Array<AssetPartUrl>;
+  /** Upload session ID — pass to asset_complete_upload once all parts are uploaded */
+  upload_id?: Maybe<Scalars['ID']['output']>;
 };
 
 /** The source of the asset */
@@ -1482,6 +4115,88 @@ export type AssignTeamOwnersResult = {
   team?: Maybe<Team>;
 };
 
+/** Input for assigning a time off schedule to multiple users and/or teams */
+export type AssignTimeOffInput = {
+  /** IDs of the teams to assign the time off schedule to; maximum 100 per call */
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** ID of the time off schedule to assign; pass the account default time off ID to revert the resource to the account default */
+  time_off_id: Scalars['ID']['input'];
+  /** IDs of the users to assign the time off schedule to; maximum 100 per call */
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+/** Per-resource outcomes of a time off assignment, split by resource kind */
+export type AssignTimeOffResult = {
+  __typename?: 'AssignTimeOffResult';
+  /** One result per team id passed to the mutation */
+  teams: Array<AssignTimeOffTeamResult>;
+  /** One result per user id passed to the mutation */
+  users: Array<AssignTimeOffUserResult>;
+};
+
+/** Result of a time off assignment for a single team. Batch mutations return one of these per requested team, allowing partial success. */
+export type AssignTimeOffTeamResult = {
+  __typename?: 'AssignTimeOffTeamResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** ID of the team this result applies to */
+  team_id: Scalars['ID']['output'];
+};
+
+/** Result of a time off assignment for a single user. Batch mutations return one of these per requested user, allowing partial success. */
+export type AssignTimeOffUserResult = {
+  __typename?: 'AssignTimeOffUserResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** ID of the user this result applies to */
+  user_id: Scalars['ID']['output'];
+};
+
+/** Input for assigning a work schedule to multiple users and/or teams */
+export type AssignWorkScheduleInput = {
+  /** IDs of the teams to assign the work schedule to; maximum 100 per call */
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** IDs of the users to assign the work schedule to; maximum 100 per call */
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** ID of the work schedule to assign; pass the account default schedule ID to revert to the account default */
+  work_schedule_id: Scalars['ID']['input'];
+};
+
+/** Per-resource outcomes of a work schedule assignment, split by resource kind */
+export type AssignWorkScheduleResult = {
+  __typename?: 'AssignWorkScheduleResult';
+  /** One result per team id passed to the mutation */
+  teams?: Maybe<Array<AssignWorkScheduleTeamResult>>;
+  /** One result per user id passed to the mutation */
+  users?: Maybe<Array<AssignWorkScheduleUserResult>>;
+};
+
+/** Per-team outcome of a work schedule assignment */
+export type AssignWorkScheduleTeamResult = {
+  __typename?: 'AssignWorkScheduleTeamResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** ID of the team this result applies to */
+  team_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Per-user outcome of a work schedule assignment */
+export type AssignWorkScheduleUserResult = {
+  __typename?: 'AssignWorkScheduleUserResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** ID of the user this result applies to */
+  user_id?: Maybe<Scalars['ID']['output']>;
+};
+
 /** A board where the user has item assignments. */
 export type AssignedBoard = {
   __typename?: 'AssignedBoard';
@@ -1491,6 +4206,49 @@ export type AssignedBoard = {
   board?: Maybe<Board>;
   /** Board ID */
   board_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Structured result data for a completed or partially-completed operation */
+export type AsyncJobResult = {
+  __typename?: 'AsyncJobResult';
+  /** Operation-specific details (failed item IDs, report URLs, etc.) */
+  details?: Maybe<Scalars['JSON']['output']>;
+  /** Items that failed */
+  failed?: Maybe<Scalars['Int']['output']>;
+  /** Successfully processed items */
+  succeeded?: Maybe<Scalars['Int']['output']>;
+  /** Total items in the operation */
+  total?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Status information for an async job */
+export type AsyncJobStatus = {
+  __typename?: 'AsyncJobStatus';
+  /** When the job was created (ISO 8601) */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** Error description if the job failed */
+  error?: Maybe<Scalars['String']['output']>;
+  /** Unique job identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Structured result data for completed or partially-completed operations */
+  result?: Maybe<AsyncJobResult>;
+  /** Current job status */
+  status?: Maybe<JobState>;
+  /** When the job was last updated (ISO 8601) */
+  updated_at?: Maybe<Scalars['String']['output']>;
+};
+
+/** The outcome of attaching one board within a bulk attach request. Boards are independent, so a request can return a mix of successes and failures and the successes are not undone. */
+export type AttachBoardToObjectSchemaResult = {
+  __typename?: 'AttachBoardToObjectSchemaResult';
+  /** The board this result describes. */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** Human readable reason the board was not attached. For display fallback and logs, not branching. */
+  error?: Maybe<Scalars['String']['output']>;
+  /** Stable code for the refusal, for example templateTopologyMismatch, templateBoardAlreadyAttached, templateBoardIsTemplate (the board is itself a template) or templateBoardNotOwned. This is what clients should classify on to pick a message. */
+  error_code?: Maybe<Scalars['String']['output']>;
+  /** Whether this board (and its classic subitems board, if any) now follows the object schema. */
+  success?: Maybe<Scalars['Boolean']['output']>;
 };
 
 /** Represents a single attribute type option for a resource */
@@ -1578,8 +4336,8 @@ export type AuditLogEntry = {
 
 /**
  * A paginated collection of audit log entries. This object contains two properties:
- *   logs, the requested page of AuditLogEntry objects matching your query, and pagination, which
- *   contains metadata about the current and next page (if present).
+ * logs, the requested page of AuditLogEntry objects matching your query, and pagination, which
+ * contains metadata about the current and next page (if present).
  */
 export type AuditLogPage = {
   __typename?: 'AuditLogPage';
@@ -1628,6 +4386,30 @@ export type AutomationData = {
   recipe?: Maybe<Recipe>;
 };
 
+/** A page of automations with cursor for pagination */
+export type AutomationsPage = {
+  __typename?: 'AutomationsPage';
+  /** Opaque cursor for fetching the next page. Null if no more results. */
+  cursor?: Maybe<Scalars['String']['output']>;
+  /** The automations in this page */
+  items?: Maybe<Array<BoardAutomation>>;
+  /** Read-only automations on this board that were set up in an older way. These ARE automations on the user's board — always list and describe them together with `items`, never omit them. They cannot be activated, deactivated, edited, or deleted. Resolved only for board-scoped queries (null otherwise); best-effort, so it may carry an error marker instead of data. */
+  legacy_automations?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** A model the current user may pick for a build */
+export type AvailableLlmModel = {
+  __typename?: 'AvailableLlmModel';
+  /** The effort the model runs at when `effort` is omitted. Null when it takes no effort or runs at its provider's default. */
+  default_effort?: Maybe<LlmThinkingEffort>;
+  /** The model, as accepted by the `model` argument of the chat mutations */
+  id: LlmModelInput;
+  /** Whether the `effort` argument of the chat mutations changes how this model reasons */
+  supports_effort: Scalars['Boolean']['output'];
+  /** The vendor family the model belongs to */
+  vendor: LlmModelVendor;
+};
+
 /** Base field type implementation */
 export type BaseFieldType = FieldType & {
   __typename?: 'BaseFieldType';
@@ -1656,6 +4438,10 @@ export type BaseFieldType = FieldType & {
 /** The role of the user. */
 export enum BaseRoleName {
   Admin = 'ADMIN',
+  /** An external agent detached member user. */
+  ExternalAgentDetachedMember = 'EXTERNAL_AGENT_DETACHED_MEMBER',
+  /** An external agent member user. */
+  ExternalAgentMember = 'EXTERNAL_AGENT_MEMBER',
   Guest = 'GUEST',
   Member = 'MEMBER',
   ViewOnly = 'VIEW_ONLY'
@@ -1669,6 +4455,25 @@ export type BatchExtendTrialPeriod = {
   /** Reason of an error */
   reason?: Maybe<Scalars['String']['output']>;
   /** Result of a batch operation */
+  success: Scalars['Boolean']['output'];
+};
+
+/** Input for a single submission request in a batch create. */
+export type BatchSubmissionRequestInput = {
+  /** Agent user ID to submit */
+  agent_user_id: Scalars['ID']['input'];
+  /** Optional description */
+  description?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Result of one item in a batch submission-request operation. */
+export type BatchSubmissionRequestResult = {
+  __typename?: 'BatchSubmissionRequestResult';
+  /** Error code if failed */
+  error?: Maybe<Scalars['String']['output']>;
+  /** Submission request ID (0 on create failure) */
+  id: Scalars['ID']['output'];
+  /** Whether this item succeeded */
   success: Scalars['Boolean']['output'];
 };
 
@@ -1707,6 +4512,15 @@ export type BatteryValueItem = {
   key: Scalars['ID']['output'];
 };
 
+/** Billing cycle information for the AI credits bucket of the current account */
+export type BillingCycleDates = {
+  __typename?: 'BillingCycleDates';
+  /** End date of the current billing cycle (ISO 8601). Null when no AI credits bucket is provisioned */
+  end_date?: Maybe<Scalars['String']['output']>;
+  /** Start date of the current billing cycle (ISO 8601). Null when no AI credits bucket is provisioned */
+  start_date?: Maybe<Scalars['String']['output']>;
+};
+
 /** A block in the framework */
 export type Block = {
   __typename?: 'Block';
@@ -1716,7 +4530,7 @@ export type Block = {
   description?: Maybe<Scalars['String']['output']>;
   /** Unique identifier for the block */
   id?: Maybe<Scalars['Int']['output']>;
-  /** Configuration for input fields. To fetch the available options of a specific input field, first query the block requesting the `fieldTypeData` for that field and then call the `remote_options` query using the resulting `fieldTypeReferenceId`.  */
+  /** Configuration for input fields. To fetch the available options of a specific input field, first query the block requesting the `fieldTypeData` for that field and then call the `remote_options` query using the resulting `fieldTypeReferenceId`. */
   inputFieldsConfig?: Maybe<Array<InputFieldConfig>>;
   /** Whether the block is deprecated */
   is_deprecated?: Maybe<Scalars['Boolean']['output']>;
@@ -1797,6 +4611,8 @@ export type BlockEvent = {
   eventState?: Maybe<Scalars['String']['output']>;
   /** Document identifier */
   id?: Maybe<Scalars['String']['output']>;
+  /** Whether the block was executed as part of a test run */
+  is_test_run?: Maybe<Scalars['Boolean']['output']>;
   /** Iterator identifier if block is part of a loop */
   iterator_id?: Maybe<Scalars['ID']['output']>;
   /** Total number of iterations configured for the loop */
@@ -1845,8 +4661,10 @@ export type Board = {
   __typename?: 'Board';
   /** The user's permission level for this board (view / edit). */
   access_level: BoardAccessLevel;
-  /** The board log events. */
-  activity_logs?: Maybe<Array<Maybe<ActivityLogType>>>;
+  /** Activity log entries for this board with enhanced filtering and pagination. */
+  activity_logs?: Maybe<BoardActivityLogsPage>;
+  /** Automations for this board */
+  automations: AutomationsPage;
   /** The board's folder unique identifier. */
   board_folder_id?: Maybe<Scalars['ID']['output']>;
   /** The board's kind (public / private / share). */
@@ -1861,8 +4679,8 @@ export type Board = {
   created_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
   /** The board's source board unique identifier (the board from which this board was created) */
   created_from_board_id?: Maybe<Scalars['ID']['output']>;
-  /** The creator of the board. */
-  creator: User;
+  /** The creator of the board. Returns null if the creator can't be resolved. */
+  creator?: Maybe<User>;
   /** The board's description. */
   description?: Maybe<Scalars['String']['output']>;
   /** The folder that contains this board, or null if it isn't in any folder. */
@@ -1902,6 +4720,8 @@ export type Board = {
   source_solution_item_mapping?: Maybe<Scalars['String']['output']>;
   /** The board's state (all / active / archived / deleted). */
   state: State;
+  /** The board's subitem columns. */
+  subitem_columns?: Maybe<Array<Maybe<Column>>>;
   /** The board's subscribers. */
   subscribers: Array<Maybe<User>>;
   /** The board's specific tags. */
@@ -1933,14 +4753,24 @@ export type Board = {
 
 /** A monday.com board. */
 export type BoardActivity_LogsArgs = {
-  column_ids?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
-  from?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
-  group_ids?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
+  column_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  correlation_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  event_types?: InputMaybe<Array<Scalars['String']['input']>>;
+  from?: InputMaybe<Scalars['String']['input']>;
+  group_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   item_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   limit?: InputMaybe<Scalars['Int']['input']>;
-  page?: InputMaybe<Scalars['Int']['input']>;
-  to?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  to?: InputMaybe<Scalars['String']['input']>;
   user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** A monday.com board. */
+export type BoardAutomationsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 
@@ -2013,6 +4843,35 @@ export enum BoardAccessLevel {
   View = 'view'
 }
 
+/** A board-level activity event (board archived or deleted). */
+export type BoardActivity = AgentActivityEvent & {
+  __typename?: 'BoardActivity';
+  /** ID of the board on which this activity occurred. */
+  board_id: Scalars['ID']['output'];
+  /** Raw activity-log event name (e.g. create_pulse, update_column_value). */
+  event: Scalars['String']['output'];
+  /** ISO 8601 timestamp when this activity occurred. */
+  occurred_at: Scalars['String']['output'];
+};
+
+/** A page of board activity log entries */
+export type BoardActivityLogsPage = {
+  __typename?: 'BoardActivityLogsPage';
+  /** Cursor to pass to fetch the next page, null if this is the last page */
+  cursor?: Maybe<Scalars['String']['output']>;
+  /** The activity log entries for this page */
+  logs?: Maybe<Array<ActivityLog>>;
+};
+
+/** One board and the window to look for changes in — mirrors a per-board entry of the REST users_activity request body */
+export type BoardActivityScopeInput = {
+  board_id: Scalars['ID']['input'];
+  /** Epoch seconds of the caller's last visit to this board. Omit for never-visited semantics: only the single most-recent change is returned, and the requester's own change is not stripped. */
+  from_seconds?: InputMaybe<Scalars['Int']['input']>;
+  /** Epoch seconds upper bound of the window. Requires from_seconds. */
+  to_seconds?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** The board attributes available. */
 export enum BoardAttributes {
   /** Object that contains available Video conferences on the board. */
@@ -2024,6 +4883,69 @@ export enum BoardAttributes {
   /** Board name. */
   Name = 'name'
 }
+
+/** A board automation */
+export type BoardAutomation = {
+  __typename?: 'BoardAutomation';
+  /** Whether the automation is active */
+  active?: Maybe<Scalars['Boolean']['output']>;
+  /** Creation timestamp */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** Automation description */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Automation ID */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Automation importance level */
+  importance?: Maybe<Scalars['Int']['output']>;
+  /** Notice message for the automation */
+  notice_message?: Maybe<Scalars['String']['output']>;
+  /** Template reference ID if created from template */
+  template_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** Automation title */
+  title?: Maybe<Scalars['String']['output']>;
+  /** Last update timestamp */
+  updated_at?: Maybe<Scalars['String']['output']>;
+  /** Creator user ID */
+  user_id?: Maybe<Scalars['ID']['output']>;
+  /** Workflow block definitions */
+  workflow_blocks?: Maybe<Scalars['JSON']['output']>;
+  /** Host data (board ID and type) */
+  workflow_host_data?: Maybe<Scalars['JSON']['output']>;
+  /** Workflow variable definitions */
+  workflow_variables?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** Input for creating a board automation. Provide template_reference_id to create from a template, or workflow_blocks and workflow_variables for a direct creation. */
+export type BoardAutomationCreateInput = {
+  /** Board ID to host the automation */
+  board_id: Scalars['String']['input'];
+  /** Automation description */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Template reference ID (for template-based creation) */
+  template_reference_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Automation title */
+  title: Scalars['String']['input'];
+  /** Automation block definitions (for direct creation) */
+  workflow_blocks?: InputMaybe<Scalars['JSON']['input']>;
+  /** Automation variable definitions (for direct creation) */
+  workflow_variables?: InputMaybe<Scalars['JSON']['input']>;
+  /** Template variable values (for template-based creation) */
+  workflow_variables_values?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+/** Result of creating a board automation */
+export type BoardAutomationCreateResult = {
+  __typename?: 'BoardAutomationCreateResult';
+  /** The ID of the created automation */
+  workflow_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Result of deleting a board automation */
+export type BoardAutomationDeleteResult = {
+  __typename?: 'BoardAutomationDeleteResult';
+  /** Whether the deletion was successful */
+  is_success?: Maybe<Scalars['Boolean']['output']>;
+};
 
 /** Basic role names for board permissions. Each role grants different levels of access to the board. */
 export enum BoardBasicRoleName {
@@ -2037,6 +4959,8 @@ export enum BoardBasicRoleName {
   Contributor = 'contributor',
   /** Editor role - Can edit both the structure (columns, groups) and content (items) of the board */
   Editor = 'editor',
+  /** Member role - Default board role access. Can only be used for agent users. */
+  Member = 'member',
   /** Viewer role - Read-only access to the board, cannot edit structure or content */
   Viewer = 'viewer'
 }
@@ -2050,6 +4974,20 @@ export type BoardConnection = {
   object_schema_id?: Maybe<Scalars['ID']['output']>;
 };
 
+/** Target board type for the convertBoardToDataSet mutation. */
+export enum BoardConversionTarget {
+  /** Convert to a classic board, restoring all capabilities. */
+  Classic = 'classic',
+  /** Convert to a DataSet board. */
+  DataSet = 'data_set'
+}
+
+/** Input for specifying a board data source (type is always BOARD) */
+export type BoardDataSourceInput = {
+  /** The ID of the board */
+  id: Scalars['String']['input'];
+};
+
 /** Paginated list of items with their dependency predecessor edges for a board */
 export type BoardDependencies = {
   __typename?: 'BoardDependencies';
@@ -2057,6 +4995,17 @@ export type BoardDependencies = {
   items?: Maybe<Array<ItemDependency>>;
   /** Total number of items across all pages */
   total_count?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Dependency cycles found on a board */
+export type BoardDependencyCyclesResult = {
+  __typename?: 'BoardDependencyCyclesResult';
+  /** The ID of the board */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** The cycles found. An empty list means the board was checked and is clean */
+  cycles?: Maybe<Array<DependencyCycle>>;
+  /** True when more cycles exist than the reporting cap allows */
+  truncated?: Maybe<Scalars['Boolean']['output']>;
 };
 
 /** A board duplication */
@@ -2079,6 +5028,15 @@ export enum BoardEditPermissions {
   /** Owners */
   Owners = 'owners'
 }
+
+/** Result of enhancing a board with AI columns. */
+export type BoardEnhancementResult = {
+  __typename?: 'BoardEnhancementResult';
+  /** The ID of the board that was enhanced. */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** The result of the AI column enhancement. */
+  result?: Maybe<ConvertColumnsToAiResult>;
+};
 
 /** The complete graph export for a board */
 export type BoardGraphExport = {
@@ -2107,6 +5065,15 @@ export enum BoardHierarchy {
   MultiLevel = 'multi_level'
 }
 
+/** Maps a source board ID to the newly created board ID produced by a template installation. */
+export type BoardIdMapping = {
+  __typename?: 'BoardIdMapping';
+  /** The newly created board ID. */
+  created_board_id: Scalars['ID']['output'];
+  /** The source (template) board ID. */
+  source_board_id: Scalars['ID']['output'];
+};
+
 /** Inferred metadata associated with a board, such as custom terminology settings. */
 export type BoardInferredMetadata = {
   __typename?: 'BoardInferredMetadata';
@@ -2123,6 +5090,27 @@ export enum BoardKind {
   /** Shareable boards. */
   Share = 'share'
 }
+
+/** The privacy kind for a board */
+export enum BoardKindInput {
+  /** Private board — visible only to subscribed members */
+  Private = 'PRIVATE',
+  /** Public board — visible to all workspace members */
+  Public = 'PUBLIC',
+  /** Shareable board — accessible via share link */
+  Share = 'SHARE'
+}
+
+/** The persisted board-learnings opener: a welcome message listing what the agent found on its boards, with a next-step suggestion for each, saved as the first messages of the conversation. */
+export type BoardLearningsOpenerPayload = {
+  __typename?: 'BoardLearningsOpenerPayload';
+  /** The conversation the opener was saved to. Null when the agent had no findings, so nothing was saved. */
+  conversation_id?: Maybe<Scalars['ID']['output']>;
+  /** The next-step suggestions shown under the welcome message. */
+  suggestions?: Maybe<Array<Scalars['String']['output']>>;
+  /** The agent's welcome message. */
+  welcome_message?: Maybe<Scalars['String']['output']>;
+};
 
 /** Manually set metadata associated with a board. */
 export type BoardManualMetadata = {
@@ -2144,11 +5132,11 @@ export type BoardMuteSettings = {
 /**
  * Represents the mute state of a board for the current user.
  *
- *   - NOT_MUTED: The board is not muted at all (default state). This state, as well as MUTE_ALL, is set by the board owner(s) and only they can change it.
- *   - MUTE_ALL: All notifications for all users are muted on this board. This state, as well as NOT_MUTED, is set by the board owner(s) and only they can change it.
- *   - MENTIONS_AND_ASSIGNS_ONLY: The current user will only be notified if mentioned or assigned on the board.
- *   - CUSTOM_SETTINGS: The current user will only be notified for the enabled custom settings. configurable settings: IM_MENTIONED, IM_ASSIGNED, AUTOMATION_NOTIFY
- *   - CURRENT_USER_MUTE_ALL: Only the current user has all notifications muted from this board.
+ * - NOT_MUTED: The board is not muted at all (default state). This state, as well as MUTE_ALL, is set by the board owner(s) and only they can change it.
+ * - MUTE_ALL: All notifications for all users are muted on this board. This state, as well as NOT_MUTED, is set by the board owner(s) and only they can change it.
+ * - MENTIONS_AND_ASSIGNS_ONLY: The current user will only be notified if mentioned or assigned on the board.
+ * - CUSTOM_SETTINGS: The current user will only be notified for the enabled custom settings. configurable settings: IM_MENTIONED, IM_ASSIGNED, AUTOMATION_NOTIFY
+ * - CURRENT_USER_MUTE_ALL: Only the current user has all notifications muted from this board.
  */
 export enum BoardMuteState {
   /** Only the current user has all notifications muted from this board */
@@ -2174,6 +5162,32 @@ export enum BoardObjectType {
   /** Sub Items Board. */
   SubItemsBoard = 'sub_items_board'
 }
+
+/** A board-scope permission that can be required in addition to regular board read access. */
+export enum BoardPermission {
+  /** Permission to use the board in reporting. */
+  BoardReportability = 'BOARD_REPORTABILITY'
+}
+
+/** Preview information for a board in the Magic solution. */
+export type BoardPreview = {
+  __typename?: 'BoardPreview';
+  /** List of column ids in the board. */
+  column_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** The unique identifier of the board. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The name of the board. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** Prompt suggestions for a single board */
+export type BoardPromptSuggestions = {
+  __typename?: 'BoardPromptSuggestions';
+  /** The ID of the board these suggestions are for */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** The prompt suggestions for this board */
+  suggestions?: Maybe<Array<PromptSuggestion>>;
+};
 
 /** Input for board relation column default settings. */
 export type BoardRelationColumnDefaultsInput = {
@@ -2247,10 +5261,33 @@ export enum BoardUsage {
   ConvertToProject = 'CONVERT_TO_PROJECT'
 }
 
+/** Changes on one board, grouped by the user who made them */
+export type BoardUserActivityEntry = {
+  __typename?: 'BoardUserActivityEntry';
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** Empty when the board had no qualifying changes in its window */
+  changes_by_users?: Maybe<Array<BoardUserChange>>;
+};
+
+/** Per-board user activity. Boards the caller is not authorized for are omitted. */
+export type BoardUserActivityResult = {
+  __typename?: 'BoardUserActivityResult';
+  boards?: Maybe<Array<BoardUserActivityEntry>>;
+};
+
+/** A user who changed something on the board, and when they last did */
+export type BoardUserChange = {
+  __typename?: 'BoardUserChange';
+  /** Epoch seconds (millisecond precision) of this user's most recent change */
+  last_change_seconds?: Maybe<Scalars['Float']['output']>;
+  /** ID of the user who made the change */
+  user_id?: Maybe<Scalars['ID']['output']>;
+};
+
 /** A board's view. */
 export type BoardView = {
   __typename?: 'BoardView';
-  /** The view's access level */
+  /** The user's permission level for this view (view / edit). */
   access_level: BoardViewAccessLevel;
   /** Specifies whether the view is bound to the board or item page */
   context: ViewContext;
@@ -2262,6 +5299,8 @@ export type BoardView = {
   filter_user_id?: Maybe<Scalars['Int']['output']>;
   /** The view's unique identifier. */
   id: Scalars['ID']['output'];
+  /** Whether this view is pinned. */
+  is_pinned?: Maybe<Scalars['Boolean']['output']>;
   /** The view's name. */
   name: Scalars['String']['output'];
   /** The view's settings, the structure varies by view type */
@@ -2288,12 +5327,84 @@ export enum BoardViewAccessLevel {
   View = 'view'
 }
 
+/** Permission result for creating views on a specific board */
+export type BoardViewPermission = {
+  __typename?: 'BoardViewPermission';
+  /** The board ID */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the user can create views on this board */
+  can_create?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** View permissions level for boards. */
+export enum BoardViewPermissions {
+  AnyAssigneeColumn = 'any_assignee_column'
+}
+
+/** The available board view types. */
+export enum BoardViewTypeValues {
+  /** Calendar board view. */
+  CalendarBoardView = 'CalendarBoardView',
+  /** Doc board view. */
+  DocBoardView = 'DocBoardView',
+  /** Empty board view. */
+  EmptyBoardView = 'EmptyBoardView',
+  /** Form board view. */
+  FormBoardView = 'FormBoardView',
+  /** Table board view. */
+  TableBoardView = 'TableBoardView'
+}
+
 /** Options to order by. */
 export enum BoardsOrderBy {
   /** The rank order of the board creation time (desc). */
   CreatedAt = 'created_at',
   /** The last time the user making the request used the board (desc). */
   UsedAt = 'used_at'
+}
+
+/** Boost configuration for search results. Key-value pairs where key is strategy type and value is boost weight. */
+export type BoostConfigurationInput = {
+  /** Boost strategies as key-value pairs (strategy: weight). Empty object {} disables all boosts. */
+  boosts?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+/** Configuration for which building blocks to include in the Magic solution. */
+export type BuildConfigInput = {
+  /** How to interpret the types list: ALLOW_ONLY includes only specified types, EXCLUDE creates all except specified. */
+  filter_mode?: InputMaybe<FilterMode>;
+  /** Optional limits on how many entities of each type can be created. */
+  max_entities_per_type?: InputMaybe<MaxEntitiesPerTypeInput>;
+  /** Additional settings for configuring the build behavior. */
+  settings?: InputMaybe<BuildSettingsInput>;
+  /** List of building block types to include or exclude based on filter_mode. */
+  types?: Array<BuildingBlock>;
+};
+
+/** Additional settings for configuring the Magic solution build behavior. */
+export type BuildSettingsInput = {
+  /** Whether to enhance boards with AI-powered columns. Defaults to false. */
+  support_ai_columns?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Types of building blocks that can be created in a Magic solution. */
+export enum BuildingBlock {
+  /** A personal AI agent attached to the solution. 1-3 agents are auto-created and scoped to subsets of boards. Defaults ON; pass an explicit allow-list omitting AGENT (or exclude it) to opt out. */
+  Agent = 'AGENT',
+  /** Workflow automations that trigger actions based on board events. */
+  Automations = 'AUTOMATIONS',
+  /** A Monday.com board with columns and items. */
+  Board = 'BOARD',
+  /** A dashboard with widgets for data visualization. */
+  Dashboard = 'DASHBOARD',
+  /** Folder, a logical grouping or domain area within the solution. */
+  Domain = 'DOMAIN',
+  /** A form linked to a board for data collection. */
+  Form = 'FORM',
+  /** Items (rows) within a Monday.com board containing actual data entries. */
+  Items = 'ITEMS',
+  /** A Vibe app — an AI-generated frontend application embedded in the solution. */
+  Vibe = 'VIBE'
 }
 
 /** Initialization response for bulk delete containing job ID for polling */
@@ -2322,14 +5433,22 @@ export enum BulkImportFailureReason {
   AuthorizationFailed = 'AUTHORIZATION_FAILED',
   /** The board capacity exceeded. */
   BoardCapacityExceeded = 'BOARD_CAPACITY_EXCEEDED',
+  /** The import queue of the board is full. */
+  BoardQueueFull = 'BOARD_QUEUE_FULL',
+  /** The import was cancelled by a user. */
+  CancelledByUser = 'CANCELLED_BY_USER',
   /** The uploaded file exceeded the 150 MB maximum. */
   FileTooLarge = 'FILE_TOO_LARGE',
+  /** The hourly account ingest capacity was exceeded. The import can be retried in the next hour. */
+  HourlyAccountCapacityExceeded = 'HOURLY_ACCOUNT_CAPACITY_EXCEEDED',
   /** An internal error occurred. */
   InternalError = 'INTERNAL_ERROR',
   /** The upload is invalid. */
   InvalidUpload = 'INVALID_UPLOAD',
   /** The permission was denied. */
-  PermissionDenied = 'PERMISSION_DENIED'
+  PermissionDenied = 'PERMISSION_DENIED',
+  /** The import timed out. */
+  TimedOut = 'TIMED_OUT'
 }
 
 /** Initialization response for bulk import containing import ID and upload URL */
@@ -2360,12 +5479,16 @@ export type BulkImportItemCounts = {
 
 /** Current state of the import process */
 export enum BulkImportState {
+  /** The import was cancelled. */
+  Cancelled = 'CANCELLED',
   /** The import is completed. */
   Completed = 'COMPLETED',
   /** The import is failed. */
   Failed = 'FAILED',
   /** The import is processing. */
   Processing = 'PROCESSING',
+  /** The import is waiting in the queue of the board. */
+  Queued = 'QUEUED',
   /** The import is rejected. */
   Rejected = 'REJECTED',
   /** The upload is pending. */
@@ -2440,8 +5563,528 @@ export enum CalculatedFunction {
   /** No calculation */
   None = 'NONE',
   /** Calculate the sum of all values */
-  Sum = 'SUM'
+  Sum = 'SUM',
+  /** Collect the unique values */
+  UniqueValues = 'UNIQUE_VALUES'
 }
+
+/** Additional quota allocated beyond the base plan limit */
+export type CampaignsAdditionalQuota = {
+  __typename?: 'CampaignsAdditionalQuota';
+  /** Amount of additional quota consumed */
+  consumed?: Maybe<Scalars['Int']['output']>;
+  /** Timestamp when additional quota expires */
+  expired_at?: Maybe<Scalars['Date']['output']>;
+  /** Additional quota limit */
+  limit?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A campaign analytics event */
+export type CampaignsAnalyticsEvent = {
+  __typename?: 'CampaignsAnalyticsEvent';
+  /** ID of the associated campaign */
+  campaign_id?: Maybe<Scalars['ID']['output']>;
+  /** Timestamp when the event was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Unique event identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Unique identifier for this event */
+  identifier?: Maybe<Scalars['String']['output']>;
+  /** Parsed reason for bounced emails */
+  parsed_reason?: Maybe<Scalars['String']['output']>;
+  /** Type of analytics event */
+  type?: Maybe<CampaignsAnalyticsEventKind>;
+  /** ID of the associated variant */
+  variant_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Types of analytics events for campaigns */
+export enum CampaignsAnalyticsEventKind {
+  /** Email was bounced back */
+  EmailBounced = 'EMAIL_BOUNCED',
+  /** Link in email was clicked by recipient */
+  EmailClicked = 'EMAIL_CLICKED',
+  /** Email was successfully delivered */
+  EmailDelivered = 'EMAIL_DELIVERED',
+  /** Email was dropped before sending */
+  EmailDropped = 'EMAIL_DROPPED',
+  /** Email was opened by recipient */
+  EmailOpened = 'EMAIL_OPENED',
+  /** Recipient marked email as spam */
+  EmailRecipientComplaint = 'EMAIL_RECIPIENT_COMPLAINT',
+  /** email_recipient_group_resubscribed */
+  EmailRecipientGroupResubscribed = 'EMAIL_RECIPIENT_GROUP_RESUBSCRIBED',
+  /** email_recipient_group_unsubscribed */
+  EmailRecipientGroupUnsubscribed = 'EMAIL_RECIPIENT_GROUP_UNSUBSCRIBED',
+  /** Recipient unsubscribed */
+  EmailRecipientUnsubscribed = 'EMAIL_RECIPIENT_UNSUBSCRIBED',
+  /** Email was sent */
+  EmailSent = 'EMAIL_SENT'
+}
+
+/** Paginated analytics events response */
+export type CampaignsAnalyticsEventsResponse = {
+  __typename?: 'CampaignsAnalyticsEventsResponse';
+  /** List of analytics events */
+  data?: Maybe<Array<CampaignsAnalyticsEvent>>;
+  /** Token for pagination to retrieve next batch */
+  next_token?: Maybe<Scalars['String']['output']>;
+};
+
+/** Aggregated analytics summary for an email campaign */
+export type CampaignsAnalyticsSummary = {
+  __typename?: 'CampaignsAnalyticsSummary';
+  /** Total number of link clicks */
+  total_clicks?: Maybe<Scalars['Int']['output']>;
+  /** Total emails delivered */
+  total_delivered?: Maybe<Scalars['Int']['output']>;
+  /** Total number of email opens */
+  total_opens?: Maybe<Scalars['Int']['output']>;
+  /** Total emails sent */
+  total_sent?: Maybe<Scalars['Int']['output']>;
+  /** Total spam complaints */
+  total_spam_reports?: Maybe<Scalars['Int']['output']>;
+  /** Total emails not delivered */
+  total_undelivered?: Maybe<Scalars['Int']['output']>;
+  /** Total unsubscribes */
+  total_unsubscribes?: Maybe<Scalars['Int']['output']>;
+  /** Number of unique clicks */
+  unique_clicks?: Maybe<Scalars['Int']['output']>;
+  /** Number of unique opens */
+  unique_opens?: Maybe<Scalars['Int']['output']>;
+  /** Number of unique spam reports */
+  unique_spam_reports?: Maybe<Scalars['Int']['output']>;
+  /** Number of unique undelivered */
+  unique_undelivered?: Maybe<Scalars['Int']['output']>;
+  /** Number of unique unsubscribes */
+  unique_unsubscribes?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A brand color in a brand kit */
+export type CampaignsBrandColor = {
+  __typename?: 'CampaignsBrandColor';
+  /** Hex color code */
+  hex_code?: Maybe<Scalars['String']['output']>;
+  /** Unique color identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Category of the brand color */
+  kind?: Maybe<CampaignsBrandColorKind>;
+};
+
+/** Types of brand colors */
+export enum CampaignsBrandColorKind {
+  /** Accent brand color */
+  Accent = 'ACCENT',
+  /** Other brand color */
+  Other = 'OTHER',
+  /** Primary brand color */
+  Primary = 'PRIMARY',
+  /** Secondary brand color */
+  Secondary = 'SECONDARY',
+  /** Text color */
+  Text = 'TEXT'
+}
+
+/** A brand image in a brand kit */
+export type CampaignsBrandImage = {
+  __typename?: 'CampaignsBrandImage';
+  /** Alternative text for the image */
+  alt_text?: Maybe<Scalars['String']['output']>;
+  /** Height of the image in pixels */
+  height?: Maybe<Scalars['Int']['output']>;
+  /** Unique image identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Category of the brand image */
+  kind?: Maybe<CampaignsBrandImageKind>;
+  /** MIME type of the image */
+  mime_type?: Maybe<Scalars['String']['output']>;
+  /** Name of the image */
+  name?: Maybe<Scalars['String']['output']>;
+  /** URL to access the image */
+  remote_url?: Maybe<Scalars['String']['output']>;
+  /** Size of the image in bytes */
+  size_bytes?: Maybe<Scalars['Int']['output']>;
+  /** Current status of the image */
+  status?: Maybe<CampaignsBrandImageStatus>;
+  /** Width of the image in pixels */
+  width?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Types of brand images */
+export enum CampaignsBrandImageKind {
+  /** Image attachment */
+  Attachment = 'ATTACHMENT',
+  /** Primary brand logo */
+  PrimaryLogo = 'PRIMARY_LOGO',
+  /** Secondary brand logo */
+  SecondaryLogo = 'SECONDARY_LOGO'
+}
+
+/** Status of a brand image */
+export enum CampaignsBrandImageStatus {
+  /** Image confirmed */
+  Confirmed = 'CONFIRMED',
+  /** Image pending confirmation */
+  Pending = 'PENDING'
+}
+
+/** A brand kit containing colors and images for an account */
+export type CampaignsBrandKit = {
+  __typename?: 'CampaignsBrandKit';
+  /** Colors in this brand kit */
+  brand_colors?: Maybe<Array<CampaignsBrandColor>>;
+  /** Images in this brand kit */
+  brand_images?: Maybe<Array<CampaignsBrandImage>>;
+  /** Timestamp when the brand kit was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Unique brand kit identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Name of the brand kit */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Status of the brand kit */
+  status?: Maybe<Scalars['String']['output']>;
+  /** Timestamp when the brand kit was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** Company information for email campaigns */
+export type CampaignsCompanyInformation = {
+  __typename?: 'CampaignsCompanyInformation';
+  /** Company name */
+  company_name?: Maybe<Scalars['String']['output']>;
+  /** Company website URL */
+  company_website_url?: Maybe<Scalars['String']['output']>;
+  /** Physical mailing address */
+  physical_address?: Maybe<CampaignsPhysicalAddress>;
+  /** Whether physical address was AI generated */
+  physical_address_is_ai_generated?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Marketing contacts board configuration */
+export type CampaignsContactsBoard = {
+  __typename?: 'CampaignsContactsBoard';
+  /** ID of the board */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the email column */
+  email_column_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the email subscription column */
+  email_subscription_column_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** An email campaign */
+export type CampaignsEmailCampaign = {
+  __typename?: 'CampaignsEmailCampaign';
+  /** Timestamp when the campaign was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** User who created the campaign */
+  created_by?: Maybe<User>;
+  /** Unique campaign identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Name of the campaign */
+  name?: Maybe<Scalars['String']['output']>;
+  /** URL of the campaign email template preview image */
+  preview_image?: Maybe<Scalars['String']['output']>;
+  /** Preview text shown in email clients */
+  preview_text?: Maybe<Scalars['String']['output']>;
+  /** When the campaign should be sent */
+  schedule_type?: Maybe<CampaignsScheduleKind>;
+  /** Scheduled time for sending */
+  scheduled_time?: Maybe<Scalars['Date']['output']>;
+  /** IDs of segments targeted by this campaign */
+  segment_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Timestamp when the campaign was sent */
+  sent_on?: Maybe<Scalars['Date']['output']>;
+  /** Current status of the campaign */
+  status?: Maybe<CampaignsStatusKind>;
+  /** Email subject line */
+  subject?: Maybe<Scalars['String']['output']>;
+  /** Analytics summary for the campaign */
+  summary?: Maybe<CampaignsAnalyticsSummary>;
+  /** HTML content of the email template */
+  template_html?: Maybe<Scalars['String']['output']>;
+  /** Timestamp when the campaign was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** Available facet values for campaign filtering */
+export type CampaignsFacets = {
+  __typename?: 'CampaignsFacets';
+  /** Campaign counts grouped by status */
+  statuses?: Maybe<Array<CampaignsStatusFacet>>;
+  /** Campaign counts grouped by creator */
+  users?: Maybe<Array<CampaignsUserFacet>>;
+};
+
+/** A market insight */
+export type CampaignsInsight = {
+  __typename?: 'CampaignsInsight';
+  /** Rationale for the target audience */
+  audience_rationale?: Maybe<Scalars['String']['output']>;
+  /** Assessment of campaign worthiness */
+  campaign_worthiness?: Maybe<Scalars['String']['output']>;
+  /** Timestamp when the insight was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Unique insight identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Raw context data for the insight */
+  raw_context?: Maybe<Scalars['String']['output']>;
+  /** Source of the insight */
+  source?: Maybe<Scalars['String']['output']>;
+  /** Current status of the insight */
+  status?: Maybe<CampaignsInsightStatusKind>;
+  /** Summary of the insight */
+  summary?: Maybe<Scalars['String']['output']>;
+  /** Target audience for the insight */
+  target_audience?: Maybe<Scalars['String']['output']>;
+  /** Timestamp of the insight */
+  timestamp?: Maybe<Scalars['String']['output']>;
+  /** Title of the insight */
+  title?: Maybe<Scalars['String']['output']>;
+  /** Classification type of the insight */
+  type?: Maybe<CampaignsInsightClassificationKind>;
+  /** Timestamp when the insight was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** Classification type of an insight */
+export enum CampaignsInsightClassificationKind {
+  /** Competitor move insight */
+  CompetitorMove = 'COMPETITOR_MOVE',
+  /** Crisis or event insight */
+  CrisisEvent = 'CRISIS_EVENT',
+  /** Customer behavior insight */
+  CustomerBehavior = 'CUSTOMER_BEHAVIOR',
+  /** Emerging technology insight */
+  EmergingTechnology = 'EMERGING_TECHNOLOGY',
+  /** Market trend insight */
+  MarketTrend = 'MARKET_TREND',
+  /** Other type of insight */
+  Other = 'OTHER',
+  /** Product launch insight */
+  ProductLaunch = 'PRODUCT_LAUNCH',
+  /** Regulatory change insight */
+  RegulatoryChange = 'REGULATORY_CHANGE'
+}
+
+/** Available facet values for insight filtering */
+export type CampaignsInsightFacets = {
+  __typename?: 'CampaignsInsightFacets';
+  /** Insight counts grouped by source */
+  sources?: Maybe<Array<CampaignsInsightSourceFacet>>;
+  /** Insight counts grouped by status */
+  statuses?: Maybe<Array<CampaignsInsightStatusFacet>>;
+  /** Insight counts grouped by type */
+  types?: Maybe<Array<CampaignsInsightTypeFacet>>;
+};
+
+/** Insight count grouped by source */
+export type CampaignsInsightSourceFacet = {
+  __typename?: 'CampaignsInsightSourceFacet';
+  /** Number of insights */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** Source value */
+  source?: Maybe<Scalars['String']['output']>;
+};
+
+/** Insight count grouped by status */
+export type CampaignsInsightStatusFacet = {
+  __typename?: 'CampaignsInsightStatusFacet';
+  /** Number of insights */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** Status value */
+  status?: Maybe<CampaignsInsightStatusKind>;
+};
+
+/** Status of an insight */
+export enum CampaignsInsightStatusKind {
+  /** active */
+  Active = 'ACTIVE',
+  /** consumed */
+  Consumed = 'CONSUMED',
+  /** dismissed */
+  Dismissed = 'DISMISSED'
+}
+
+/** Insight count grouped by type */
+export type CampaignsInsightTypeFacet = {
+  __typename?: 'CampaignsInsightTypeFacet';
+  /** Number of insights */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** Classification type */
+  type?: Maybe<CampaignsInsightClassificationKind>;
+};
+
+/** A physical mailing address */
+export type CampaignsPhysicalAddress = {
+  __typename?: 'CampaignsPhysicalAddress';
+  /** City name */
+  city?: Maybe<Scalars['String']['output']>;
+  /** Country name */
+  country?: Maybe<Scalars['String']['output']>;
+  /** State or province */
+  state?: Maybe<Scalars['String']['output']>;
+  /** Street address */
+  street_address?: Maybe<Scalars['String']['output']>;
+  /** ZIP code */
+  zip_code?: Maybe<Scalars['String']['output']>;
+};
+
+/** When the campaign should be sent */
+export enum CampaignsScheduleKind {
+  /** Send at scheduled time */
+  Later = 'LATER',
+  /** Send immediately */
+  Now = 'NOW'
+}
+
+/** An audience segment */
+export type CampaignsSegment = {
+  __typename?: 'CampaignsSegment';
+  /** Timestamp when the segment was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** User who created the segment */
+  created_by?: Maybe<User>;
+  /** Entity ID from the data source */
+  data_source_entity_id?: Maybe<Scalars['ID']['output']>;
+  /** Entity type from the data source */
+  data_source_entity_type?: Maybe<Scalars['String']['output']>;
+  /** ID of the data source */
+  data_source_id?: Maybe<Scalars['ID']['output']>;
+  /** Unique segment identifier */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Name of the segment */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Type of the segment */
+  type?: Maybe<Scalars['String']['output']>;
+  /** Timestamp when the segment was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** Marketing channels settings for the current account */
+export type CampaignsSettings = {
+  __typename?: 'CampaignsSettings';
+  /** Company information settings */
+  company_information?: Maybe<CampaignsCompanyInformation>;
+  /** Marketing contacts board configuration */
+  contacts_board?: Maybe<CampaignsContactsBoard>;
+  /** Unsubscribe footer configuration */
+  unsubscribe_footer?: Maybe<CampaignsUnsubscribeFooter>;
+  /** Unsubscribe page configuration */
+  unsubscribe_page?: Maybe<CampaignsUnsubscribePage>;
+};
+
+/** Fields available for sorting campaigns */
+export enum CampaignsSortField {
+  /** Sort by creation date */
+  CreatedAt = 'CREATED_AT',
+  /** Sort by campaign name */
+  Name = 'NAME'
+}
+
+/** Sort direction */
+export enum CampaignsSortOrder {
+  /** Ascending order */
+  Asc = 'ASC',
+  /** Descending order */
+  Desc = 'DESC'
+}
+
+/** Campaign count grouped by status */
+export type CampaignsStatusFacet = {
+  __typename?: 'CampaignsStatusFacet';
+  /** Number of campaigns with this status */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** Campaign status value */
+  status?: Maybe<CampaignsStatusKind>;
+};
+
+/** Status of a campaign */
+export enum CampaignsStatusKind {
+  /** Campaign is blocked */
+  Blocked = 'BLOCKED',
+  /** Campaign is in draft state */
+  Draft = 'DRAFT',
+  /** Campaign failed */
+  Failed = 'FAILED',
+  /** Campaign is being generated */
+  Generating = 'GENERATING',
+  /** Campaign is ongoing */
+  Ongoing = 'ONGOING',
+  /** Campaign is on hold */
+  OnHold = 'ON_HOLD',
+  /** Campaign is processing */
+  Processing = 'PROCESSING',
+  /** Campaign is ready to send */
+  ReadyToSend = 'READY_TO_SEND',
+  /** Campaign is scheduled for later */
+  Scheduled = 'SCHEDULED',
+  /** Campaign is currently sending */
+  Sending = 'SENDING',
+  /** Campaign has been sent */
+  Sent = 'SENT'
+}
+
+/** Unsubscribe footer configuration */
+export type CampaignsUnsubscribeFooter = {
+  __typename?: 'CampaignsUnsubscribeFooter';
+  /** Whether removal is allowed */
+  allow_removal?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Unsubscribe page configuration */
+export type CampaignsUnsubscribePage = {
+  __typename?: 'CampaignsUnsubscribePage';
+  /** Page body content */
+  body?: Maybe<Scalars['String']['output']>;
+  /** Page title */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** Account-level usage metrics across all resource domains */
+export type CampaignsUsage = {
+  __typename?: 'CampaignsUsage';
+  /** Email sends usage metrics */
+  email_sends?: Maybe<CampaignsUsageForDomain>;
+  /** Whether this is a touch account */
+  is_touch_account?: Maybe<Scalars['Boolean']['output']>;
+  /** Marketing contacts usage metrics */
+  marketing_contacts?: Maybe<CampaignsUsageForDomain>;
+};
+
+/** Usage metrics for a single resource domain */
+export type CampaignsUsageForDomain = {
+  __typename?: 'CampaignsUsageForDomain';
+  /** Additional quota allocation */
+  additional_quota?: Maybe<CampaignsAdditionalQuota>;
+  /** Whether usage is blocked due to limit exceeded */
+  blocked?: Maybe<Scalars['Boolean']['output']>;
+  /** Amount of resources consumed */
+  consumed?: Maybe<Scalars['Int']['output']>;
+  /** End date of the billing period */
+  end_date?: Maybe<Scalars['String']['output']>;
+  /** Metering bucket and service identifier */
+  key?: Maybe<CampaignsUsageKey>;
+  /** Resource usage limit */
+  limit?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Identifies the metering bucket and service */
+export type CampaignsUsageKey = {
+  __typename?: 'CampaignsUsageKey';
+  /** Metering bucket name */
+  bucket_name?: Maybe<Scalars['String']['output']>;
+  /** Service name */
+  service?: Maybe<Scalars['String']['output']>;
+};
+
+/** Campaign count grouped by creator */
+export type CampaignsUserFacet = {
+  __typename?: 'CampaignsUserFacet';
+  /** Number of campaigns */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** ID of the user who created the campaigns */
+  user_id?: Maybe<Scalars['ID']['output']>;
+};
 
 /** Fields that can be overridden in a column policy */
 export enum CanOverrideField {
@@ -2458,6 +6101,12 @@ export type Cell = {
   __typename?: 'Cell';
   /** The ID of the block representing the cell (parent block of all the content blocks in the cell) */
   block_id: Scalars['String']['output'];
+};
+
+export type ChangeBoardKindResult = {
+  __typename?: 'ChangeBoardKindResult';
+  board_kind: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
 };
 
 /** The result of adding users to / removing users from a team. */
@@ -2490,6 +6139,199 @@ export enum ChannelType {
   Slack = 'Slack'
 }
 
+/** A chat message in a conversation */
+export type ChatMessage = {
+  __typename?: 'ChatMessage';
+  /** ID of the account that owns this message */
+  account_id?: Maybe<Scalars['Int']['output']>;
+  /** Id the client sent with this user message (send_chat_message client_message_id), echoed back so it can match its local copy. Null for agent and system messages. */
+  client_message_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the code version associated with this message */
+  code_version_id?: Maybe<Scalars['String']['output']>;
+  /** UI element references attached to this message */
+  component_references: Array<ChatMessageComponentReference>;
+  /** Context sources (e.g. a monday Doc) the user started the app from — metadata only */
+  context_sources: Array<ChatMessageContextSource>;
+  /** The date and time the object was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** AI credits charged for generating the response to this user message. */
+  credits_used?: Maybe<Scalars['Int']['output']>;
+  /** User feedback for this chat message */
+  feedbacks: Array<UserFeedback>;
+  /** Files attached to this message */
+  files: Array<ChatMessageFile>;
+  /** Unique identifier for the chat message */
+  id?: Maybe<Scalars['Int']['output']>;
+  /** Integration blocks the user picked in the UI and attached to this message */
+  integration_blocks: Array<ChatMessageIntegrationBlock>;
+  /** Internal trace identifier for the turn that produced this message; not available to all accounts. */
+  langsmith_trace_id?: Maybe<Scalars['ID']['output']>;
+  /** The message content */
+  message?: Maybe<Scalars['JSON']['output']>;
+  /** The type of message */
+  message_type?: Maybe<ChatMessageKind>;
+  /** The mode of the message (BUILD or ASK) */
+  mode?: Maybe<ChatModeKind>;
+  /** ID of the version that was live when this user message initiated code generation */
+  rollback_version_id?: Maybe<Scalars['String']['output']>;
+  /** Who sent this message */
+  sender?: Maybe<ChatSender>;
+  /** Internal namespace for the turn that produced this message; not available to all accounts. */
+  temporal_namespace?: Maybe<Scalars['String']['output']>;
+  /** Internal run identifier for the turn that produced this message; not available to all accounts. */
+  temporal_run_id?: Maybe<Scalars['ID']['output']>;
+  /** Turn identity id for the turn that produced this message. Null for messages predating V3. */
+  turn_id?: Maybe<Scalars['ID']['output']>;
+  /** The date and time the object was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** ID of the user who sent or received this message */
+  user_id?: Maybe<Scalars['Int']['output']>;
+  /** ID of the Vibe app this message belongs to */
+  vibe_app_id?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A UI element reference attached to a chat message */
+export type ChatMessageComponentReference = {
+  __typename?: 'ChatMessageComponentReference';
+  /** React component display name, when resolvable */
+  component_name?: Maybe<Scalars['String']['output']>;
+  /** Clearest locator for the agent, e.g. "src/components/Hero.tsx:42" */
+  component_path?: Maybe<Scalars['String']['output']>;
+  /** Outer HTML snippet of the picked element (smart-elided by the app) */
+  html?: Maybe<Scalars['String']['output']>;
+  /** 1-based line number in the source file, when resolvable */
+  line?: Maybe<Scalars['Int']['output']>;
+  /** Source file relative to the app project root, when resolvable */
+  source_file?: Maybe<Scalars['String']['output']>;
+  /** React owner-stack string (render path), when resolvable */
+  stack?: Maybe<Scalars['String']['output']>;
+  /** Trimmed visible text of the picked element, when present */
+  text?: Maybe<Scalars['String']['output']>;
+  /** Human-readable element label shown in the UI chip */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** Input for a UI element reference attached to a chat message */
+export type ChatMessageComponentReferenceInput = {
+  /** React component display name, when resolvable */
+  component_name?: InputMaybe<Scalars['String']['input']>;
+  /** Clearest locator for the agent, e.g. "src/components/Hero.tsx:42" */
+  component_path: Scalars['String']['input'];
+  /** Outer HTML snippet of the picked element (smart-elided by the app) */
+  html?: InputMaybe<Scalars['String']['input']>;
+  /** 1-based line number in the source file, when resolvable */
+  line?: InputMaybe<Scalars['Int']['input']>;
+  /** Source file relative to the app project root, when resolvable */
+  source_file?: InputMaybe<Scalars['String']['input']>;
+  /** React owner-stack string (render path), when resolvable */
+  stack?: InputMaybe<Scalars['String']['input']>;
+  /** Trimmed visible text of the picked element, when present */
+  text?: InputMaybe<Scalars['String']['input']>;
+  /** Human-readable element label shown in the UI chip */
+  title: Scalars['String']['input'];
+};
+
+/** A context source (e.g. a monday Doc or form) the user started the app from. Metadata only, never the content */
+export type ChatMessageContextSource = {
+  __typename?: 'ChatMessageContextSource';
+  /** The entity id (for DOC: the id in the doc URL; for FORM: the form board view id) */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Display name shown in the message chip */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The id of the entity that contains the source (for FORM: the board id). Null for DOC */
+  parent_id?: Maybe<Scalars['ID']['output']>;
+  /** The kind of entity */
+  type?: Maybe<ContextSourceType>;
+};
+
+/** A file attached to a chat message */
+export type ChatMessageFile = {
+  __typename?: 'ChatMessageFile';
+  /** Presigned URL to download the file */
+  download_url?: Maybe<Scalars['String']['output']>;
+  /** The original file name */
+  file_name?: Maybe<Scalars['String']['output']>;
+  /** The MIME type of the file */
+  mime_type?: Maybe<AllowedFileMime>;
+};
+
+/** Input for a file attached to a chat message */
+export type ChatMessageFileInput = {
+  /** The original file name */
+  file_name: Scalars['String']['input'];
+  /** The MIME type of the file */
+  mime_type: AllowedFileMime;
+  /** The S3 key where the file is stored */
+  s3_key: Scalars['String']['input'];
+};
+
+/** An integration block the user picked in the UI and attached to a chat message */
+export type ChatMessageIntegrationBlock = {
+  __typename?: 'ChatMessageIntegrationBlock';
+  /** Provider/app name, for icon or grouping */
+  app_name?: Maybe<Scalars['String']['output']>;
+  /** The block-app-feature reference id the integration was provisioned from */
+  block_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** Chip icon URL — absolute https only */
+  icon_url?: Maybe<Scalars['String']['output']>;
+  /** Human-readable label shown in the message chip, e.g. "Gmail" / "Send Slack message" */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** The type of chat message */
+export enum ChatMessageKind {
+  /** A board connected notification message */
+  BoardConnected = 'BOARD_CONNECTED',
+  /** A board disconnected notification message */
+  BoardDisconnected = 'BOARD_DISCONNECTED',
+  /** List of chips to be presented to the user */
+  Chips = 'CHIPS',
+  /** A call-to-action message */
+  Cta = 'CTA',
+  /** An error message with a list of errors */
+  Error = 'ERROR',
+  /** An indication message */
+  Indication = 'INDICATION',
+  /** One pipeline step (lint, build, deploy) with its status — copy is owned by the client */
+  Process = 'PROCESS',
+  /** A processing message */
+  Processing = 'PROCESSING',
+  /** A message containing the LLM's reasoning */
+  Reasoning = 'REASONING',
+  /** A text message */
+  Text = 'TEXT',
+  /** A tool call message */
+  ToolCall = 'TOOL_CALL'
+}
+
+/** Input for paginating chat messages */
+export type ChatMessagePaginationInput = {
+  /** Fetch messages before this Date (exclusive) */
+  beforeDate?: InputMaybe<Scalars['Date']['input']>;
+  /** Fetch messages starting from this Date (inclusive) */
+  fromDate?: InputMaybe<Scalars['Date']['input']>;
+  /** Maximum number of messages to retrieve (default: 10) */
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** The mode of a chat message */
+export enum ChatModeKind {
+  /** Ask mode - message for Q&A without code generation */
+  Ask = 'ASK',
+  /** Build mode - message related to code generation */
+  Build = 'BUILD',
+  /** Plan mode - message for planning phase before code generation */
+  Plan = 'PLAN'
+}
+
+/** The sender of a chat message */
+export enum ChatSender {
+  /** Message is from a user */
+  User = 'USER',
+  /** Message is from a Vibe AI agent */
+  Vibe = 'VIBE'
+}
+
 export type CheckboxValue = ColumnValue & {
   __typename?: 'CheckboxValue';
   /** The column's boolean value. */
@@ -2508,11 +6350,31 @@ export type CheckboxValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** A board-type data view source that is a child of a schema source. */
+export type ChildBoardDataViewSource = {
+  __typename?: 'ChildBoardDataViewSource';
+  /** The parent schema source identifier. */
+  parent_source_id?: Maybe<DataViewSourceId>;
+  /** Whether this source has the main (items) or subitem relation type. */
+  relation_type?: Maybe<DataViewSourceRelationType>;
+  /** The source identifier. */
+  source_id?: Maybe<DataViewSourceId>;
+};
+
 /** Result of clearing users department. */
 export type ClearUsersDepartmentResult = {
   __typename?: 'ClearUsersDepartmentResult';
   /** The users that their department was cleared. */
   cleared_users?: Maybe<Array<User>>;
+};
+
+/** A generated code file */
+export type CodeFile = {
+  __typename?: 'CodeFile';
+  /** File content */
+  content?: Maybe<Scalars['String']['output']>;
+  /** File path (e.g. src/generated/App.jsx) */
+  path?: Maybe<Scalars['String']['output']>;
 };
 
 export type ColorPickerValue = ColumnValue & {
@@ -2542,7 +6404,7 @@ export type Column = {
   capabilities: ColumnCapabilities;
   /** The column's description. */
   description?: Maybe<Scalars['String']['output']>;
-  /** The column's unique identifier. */
+  /** The unique identifier of the column. */
   id: Scalars['ID']['output'];
   /** The revision of the column (fetch to get latest revision). Used for optimistic concurrency control. */
   revision: Scalars['String']['output'];
@@ -2569,11 +6431,28 @@ export enum ColumnActiveStateAction {
   Reactivate = 'REACTIVATE'
 }
 
+/** A column-level activity event (column value updated on an item). */
+export type ColumnActivity = AgentActivityEvent & {
+  __typename?: 'ColumnActivity';
+  /** ID of the board that contains the item. */
+  board_id: Scalars['ID']['output'];
+  /** ID of the column whose value was updated. */
+  column_id: Scalars['ID']['output'];
+  /** Raw activity-log event name (e.g. create_pulse, update_column_value). */
+  event: Scalars['String']['output'];
+  /** ID of the item whose column value was updated. */
+  item_id: Scalars['ID']['output'];
+  /** ISO 8601 timestamp when this activity occurred. */
+  occurred_at: Scalars['String']['output'];
+};
+
 /** Capabilities available for a column */
 export type ColumnCapabilities = {
   __typename?: 'ColumnCapabilities';
   /** Calculated capability settings */
   calculated?: Maybe<CalculatedCapability>;
+  /** Scale mode settings, on a connect boards column in scale mode */
+  scale?: Maybe<ScaleCapability>;
   /** Visibility capability settings */
   visibility?: Maybe<Scalars['String']['output']>;
 };
@@ -2722,7 +6601,7 @@ export enum ColumnType {
   Subtasks = 'subtasks',
   /** Add tags to categorize items across multiple boards */
   Tags = 'tags',
-  /** Assign a full team to an item  */
+  /** Assign a full team to an item */
   Team = 'team',
   /** Add textual information e.g. addresses, names or keywords */
   Text = 'text',
@@ -2776,6 +6655,8 @@ export type ColumnsMappingInput = {
 export type CompleteUploadInput = {
   /** The ID of the board associated with this upload. Optional in general, but required when the holder type is board-scoped (Item or Post). */
   board_id?: InputMaybe<Scalars['ID']['input']>;
+  /** The ID of the file column to attach the asset to. Only allowed when the holder type is Item; omit to upload to the item files gallery without attaching to a column. */
+  column_id?: InputMaybe<Scalars['ID']['input']>;
   /** Optional information about the entity that holds this asset. */
   holder?: InputMaybe<HolderInfoInput>;
   /** The uploaded parts with their ETags from the S3 upload response. For multipart uploads, all parts must be included. For single-part uploads, provide the single part with its ETag for integrity verification. */
@@ -2797,11 +6678,213 @@ export type Complexity = {
   reset_in_x_seconds: Scalars['Int']['output'];
 };
 
+/** A primitive type an operator can compare, as classified by the conditions engine. */
+export enum ConditionOperandPrimitiveType {
+  Boolean = 'boolean',
+  Date = 'date',
+  Numeric = 'numeric',
+  Text = 'text',
+  TextArray = 'text_array'
+}
+
 /** Logical operator for combining rules or conditions. Must be OR — the question is shown if any rule or condition is satisfied. */
 export enum ConditionOperator {
   /** Logical OR — any condition being met is sufficient. */
   Or = 'OR'
 }
+
+/** A single conditional formatting condition that defines when and how to highlight rows or cells */
+export type ConditionalFormattingConditionInput = {
+  /** The formatting to apply when this condition matches */
+  formatting?: InputMaybe<ConditionalFormattingFormattingInput>;
+  /** Unique identifier for the condition (client-generated GUID) */
+  id?: InputMaybe<Scalars['String']['input']>;
+  /** Rules that trigger this condition */
+  rules?: InputMaybe<Array<ConditionalFormattingRuleBucketInput>>;
+  /** What to highlight when the condition matches */
+  target?: InputMaybe<ConditionalFormattingTargetInput>;
+};
+
+export type ConditionalFormattingFormattingInput = {
+  /** Color name(s) to apply as highlight (e.g. ["orange"], ["dark_red", "done-green"]) */
+  highlight_color?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+export type ConditionalFormattingRuleBucketInput = {
+  /** Logical operator (e.g. ANY_OF, ALL_OF) */
+  operator?: InputMaybe<Scalars['String']['input']>;
+  /** The rule definition */
+  rule?: InputMaybe<ConditionalFormattingRuleInput>;
+  /** Bucket type (e.g. RULE) */
+  type?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ConditionalFormattingRuleContextInput = {
+  /** Board ID the column belongs to */
+  board_id?: InputMaybe<Scalars['ID']['input']>;
+  /** ID of the column to evaluate */
+  column_id?: InputMaybe<Scalars['String']['input']>;
+  /** Type of the column (e.g. color, text, date) */
+  column_type?: InputMaybe<Scalars['String']['input']>;
+  /** Column attribute to compare against */
+  compare_attribute?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ConditionalFormattingRuleInput = {
+  /** Array of internal label IDs to match against (e.g. [2] for Stuck) */
+  compare_value?: InputMaybe<Scalars['JSON']['input']>;
+  /** The column context for this rule */
+  context?: InputMaybe<ConditionalFormattingRuleContextInput>;
+  /** Rule type (e.g. BOARD_COLUMN) */
+  type?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ConditionalFormattingTargetInput = {
+  /** Column IDs to highlight */
+  column_ids?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Whether to highlight the entire row */
+  entire_row?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** An already-answered field that this step’s options are listed against */
+export type ConfigureIntegrationFieldDependency = {
+  __typename?: 'ConfigureIntegrationFieldDependency';
+  /** The inbound field key holding the value */
+  field_key?: Maybe<Scalars['String']['output']>;
+  /** The field type whose options the value came from; null for primitives */
+  field_type_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** What that value is called, when it has a name */
+  label?: Maybe<Scalars['String']['output']>;
+  /** The chosen value, JSON-encoded */
+  value_json?: Maybe<Scalars['String']['output']>;
+};
+
+/** What was stored for a step, echoed back so a reloaded card renders the answer */
+export type ConfigureIntegrationFieldSavedScope = {
+  __typename?: 'ConfigureIntegrationFieldSavedScope';
+  /** The chosen values, one entry per pick */
+  entries: Array<ConfigureIntegrationFieldValue>;
+  /** How the value is sourced: "pinned" (we hold it) or "app_supplied" (the app passes it) */
+  mode?: Maybe<Scalars['String']['output']>;
+};
+
+/** One question of the batched field-configuration card */
+export type ConfigureIntegrationFieldStep = {
+  __typename?: 'ConfigureIntegrationFieldStep';
+  /** Whether to offer letting the app choose the value per call */
+  allow_app_decide?: Maybe<Scalars['Boolean']['output']>;
+  /** The block instance this step configures */
+  block_instance_id?: Maybe<Scalars['ID']['output']>;
+  /** The block whose field is being configured */
+  block_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** Fields this step’s options depend on that still hold no value */
+  blocked_by: Array<Scalars['String']['output']>;
+  /** The credentials the options are listed with; absent until the block is connected */
+  credentials_id?: Maybe<Scalars['ID']['output']>;
+  /** What the field holds now, already described for display */
+  current_value_display?: Maybe<Scalars['String']['output']>;
+  /** Values from earlier answers that this step’s options are listed against */
+  dependency_selections: Array<ConfigureIntegrationFieldDependency>;
+  /** The inbound field key this step configures */
+  field_key?: Maybe<Scalars['String']['output']>;
+  /** The field’s display name */
+  field_title?: Maybe<Scalars['String']['output']>;
+  /** The marketplace app the block belongs to */
+  integration_app_name?: Maybe<Scalars['String']['output']>;
+  /** The block’s name */
+  integration_name?: Maybe<Scalars['String']['output']>;
+  /** Whether the field takes more than one value */
+  is_array?: Maybe<Scalars['Boolean']['output']>;
+  /** What to ask the user */
+  question?: Maybe<Scalars['String']['output']>;
+  /** What the user decided, once they have */
+  saved_scope?: Maybe<ConfigureIntegrationFieldSavedScope>;
+  /** Whether the user moved past this step without deciding */
+  skipped?: Maybe<Scalars['Boolean']['output']>;
+  /** Supporting line under the question */
+  subtitle?: Maybe<Scalars['String']['output']>;
+};
+
+/** Input for committing one step of the batched integration field configuration card */
+export type ConfigureIntegrationFieldStepInput = {
+  /** The ID of the AI app */
+  ai_app_id: Scalars['ID']['input'];
+  /** The block instance this step configures */
+  block_instance_id: Scalars['ID']['input'];
+  /** The inbound field key this step configures */
+  field_key: Scalars['String']['input'];
+  /** The value the user chose for this field. Omit it when the step was skipped. */
+  field_value_scope?: InputMaybe<Scalars['JSON']['input']>;
+  /** Whether the user moved past this step without deciding. Nothing is written when true. */
+  skipped?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The configure_integration_fields tool call being answered */
+  tool_call_id: Scalars['ID']['input'];
+};
+
+/** The card’s refreshed steps after one of them was committed */
+export type ConfigureIntegrationFieldStepResult = {
+  __typename?: 'ConfigureIntegrationFieldStepResult';
+  /** The first step still holding no answer */
+  active_step_index?: Maybe<Scalars['Int']['output']>;
+  /** The ID of the AI app */
+  ai_app_id?: Maybe<Scalars['ID']['output']>;
+  /** Every step of the card, with this one marked answered and the rest recomputed against what it unblocked */
+  steps: Array<ConfigureIntegrationFieldStep>;
+};
+
+/** One value the user chose for a field */
+export type ConfigureIntegrationFieldValue = {
+  __typename?: 'ConfigureIntegrationFieldValue';
+  /** What the value is called, when it has a name */
+  label?: Maybe<Scalars['String']['output']>;
+  /** The chosen value, JSON-encoded */
+  value_json?: Maybe<Scalars['String']['output']>;
+};
+
+/** Severity of a schedule conflict. */
+export enum ConflictSeverity {
+  /** The resource has no working days within the task timeline. */
+  Full = 'FULL',
+  /** The resource has some working days within the task timeline, but fewer than the task duration requires. */
+  Partial = 'PARTIAL'
+}
+
+/** The relation type of a connect boards column's link to a board. */
+export enum ConnectBoardsRelationType {
+  /** Items connect to boards. */
+  ItemToBoard = 'ITEM_TO_BOARD',
+  /** Items connect to items. */
+  Regular = 'REGULAR'
+}
+
+/** Connect input for a custom external agent. callback_url is optional — omit to create a detached agent (identity only, not executable via webhook). */
+export type ConnectCustomAgentInput = {
+  /** Optional custom avatar URL for the agent (HTTPS). When omitted, a default avatar is used. */
+  avatar_url?: InputMaybe<Scalars['String']['input']>;
+  /** The HTTPS callback URL the platform invokes for agent events. Omit to create a detached agent. */
+  callback_url?: InputMaybe<Scalars['String']['input']>;
+  /** The display name for the connected agent */
+  name: Scalars['String']['input'];
+};
+
+/** Result of a synchronous external-agent connect. agent_id is always present; signing_secret, api_token, and instructions are populated only for custom agents. */
+export type ConnectExternalAgentResult = {
+  __typename?: 'ConnectExternalAgentResult';
+  /** The internal monday-agents agent ID */
+  agent_id?: Maybe<Scalars['ID']['output']>;
+  /** Custom-agent only — API token for the agent to call back into monday. Never logged. */
+  api_token?: Maybe<Scalars['String']['output']>;
+  /** Custom-agent only — setup instructions for the integrator. Never logged. */
+  instructions?: Maybe<Scalars['String']['output']>;
+  /** Custom-agent only — secret used to sign callback requests. Never logged. */
+  signing_secret?: Maybe<Scalars['String']['output']>;
+};
+
+/** Wrapper input for the synchronous connect mutation. Currently supports custom agents only. */
+export type ConnectExternalAgentSyncInput = {
+  /** Connect a custom agent. */
+  custom?: InputMaybe<ConnectCustomAgentInput>;
+};
 
 /** The result of the connect_migration_job mutation. */
 export type ConnectMigrationJobResult = {
@@ -2818,6 +6901,8 @@ export type ConnectProjectResult = {
   message?: Maybe<Scalars['String']['output']>;
   /** The ID of the created portfolio item, if successful. */
   portfolio_item_id?: Maybe<Scalars['String']['output']>;
+  /** Unique process ID for tracking this request. Included in the callback payload when the operation completes. */
+  process_id?: Maybe<Scalars['ID']['output']>;
   /** Indicates if the operation was successful. */
   success?: Maybe<Scalars['Boolean']['output']>;
 };
@@ -2838,6 +6923,17 @@ export type ConnectedBoardInput = {
   mappings?: InputMaybe<Array<ConnectedBoardColumnMappingInput>>;
 };
 
+/** Permission result for a connected board */
+export type ConnectedBoardPermission = {
+  __typename?: 'ConnectedBoardPermission';
+  /** The board ID */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the user can access and edit content in this board */
+  can_edit?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the user has read access to this board (read-based for viewers; mirrors can_edit for everyone else) */
+  can_view?: Maybe<Scalars['Boolean']['output']>;
+};
+
 /** A connected column entry with board relation context. */
 export type ConnectedColumnItem = {
   __typename?: 'ConnectedColumnItem';
@@ -2850,6 +6946,14 @@ export type ConnectedColumnItem = {
   /** The connected column on the connected board (id, and when available title and type). */
   connected_column?: Maybe<ConnectedTargetColumn>;
 };
+
+/** Output format for connected items (Connect Boards) column values in CSV exports. */
+export enum ConnectedItemColumnFormat {
+  /** Use the linked items' IDs (e.g. "111, 222") instead of their names. */
+  Id = 'ID',
+  /** Use the linked items' display names (e.g. "Task A, Task B"). This is the default. */
+  Name = 'NAME'
+}
 
 /** Target column metadata from the data view (mirror target column). */
 export type ConnectedTargetColumn = {
@@ -2887,6 +6991,43 @@ export type Connection = {
   userId?: Maybe<Scalars['Int']['output']>;
 };
 
+/** Reference content the app is started from. Its content is read once and given to the agent as context; it is not a data source and is not stored on the app */
+export type ContextSourceInput = {
+  /** The entity id (for DOC: the id in the doc URL; for FORM: the form board view id) */
+  id: Scalars['ID']['input'];
+  /** The id of the entity that contains the source. Required for FORM (the board id); not allowed for DOC */
+  parent_id?: InputMaybe<Scalars['ID']['input']>;
+  /** The kind of entity */
+  type: ContextSourceType;
+};
+
+/** The kind of monday entity used as per-message context for an app */
+export enum ContextSourceType {
+  /** A monday Doc, identified by the id in its URL */
+  Doc = 'DOC',
+  /** A monday form, identified by its board view id; parent_id is the id of its board */
+  Form = 'FORM'
+}
+
+/**
+ * Result of the convertBoardToDataSet mutation. For a dry run, reports eligibility
+ * without performing the conversion; otherwise the converted board with eligible: true.
+ */
+export type ConvertBoardToDataSetResult = {
+  __typename?: 'ConvertBoardToDataSetResult';
+  /** Symbols describing every condition that prevents the conversion (empty when eligible) */
+  blockers: Array<Scalars['String']['output']>;
+  /** The board (converted, unless this was a dry run) */
+  board?: Maybe<Board>;
+  /** Whether the board can be converted to the requested target type */
+  eligible: Scalars['Boolean']['output'];
+  /**
+   * Board views blocking the conversion, with their unsupported widgets (present
+   * only when has_unsupported_board_views is among the blockers)
+   */
+  unsupported_board_views?: Maybe<Array<DataSetUnsupportedBoardView>>;
+};
+
 export type ConvertBoardToProjectInput = {
   board_id: Scalars['ID']['input'];
   callback_url?: InputMaybe<Scalars['String']['input']>;
@@ -2899,6 +7040,17 @@ export type ConvertBoardToProjectResult = {
   process_id?: Maybe<Scalars['String']['output']>;
   projectId?: Maybe<Scalars['ID']['output']>;
   success?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Result of enhancing columns with AI. */
+export type ConvertColumnsToAiResult = {
+  __typename?: 'ConvertColumnsToAiResult';
+  /** List of column IDs that were added as new AI columns. */
+  added_column_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** List of column IDs that were converted to AI columns. */
+  converted_column_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Whether the conversion succeeded. */
+  succeeded?: Maybe<Scalars['Boolean']['output']>;
 };
 
 export type Country = {
@@ -2939,14 +7091,63 @@ export type CountryValue = ColumnValue & {
 
 /** Input for creating an AI agent from a prompt — AI generates the profile from the prompt */
 export type CreateAgentInput = {
-  /** The LLM model the agent should use */
-  agent_model?: InputMaybe<Scalars['String']['input']>;
-  /** A description of what the agent should do — used to generate profile, goal, and plan via AI */
+  /** Kind of agent user to create: PERSONAL_AGENT_MEMBER or WORKSPACE_PRIMARY_AGENT_MEMBER. Defaults to PERSONAL_AGENT_MEMBER when omitted; any other value is rejected with INVALID_ARGS. */
+  agent_member_kind?: InputMaybe<Scalars['String']['input']>;
+  /** The LLM model the agent should use (omit = Auto, the platform default) */
+  agent_model?: InputMaybe<AgentModel>;
+  /** The extended-thinking level the agent should use (omit / null = no thinking; Claude Opus 5.5 and Sonnet 5.5 always think and runs null at LOW) */
+  agent_thinking_level?: InputMaybe<AgentThinkingLevel>;
+  /** Behavior mode key to configure for the agent */
+  behavior_mode_key?: InputMaybe<Scalars['String']['input']>;
+  /** A client-minted conversation id. When provided, the pre-generated first message (opener) is persisted into this conversation so chat can open with real content; read it back via the conversation queries. */
+  conversation_id?: InputMaybe<Scalars['ID']['input']>;
+  /** UUID correlating optional profile-ready progress events. */
+  creation_request_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Open-vocabulary placement string recorded for analytics (e.g. start_from_scratch, mcp_public). Defaults to unknown when omitted. */
+  creation_source?: InputMaybe<Scalars['String']['input']>;
+  /** When true, the prompt is persisted as a hidden seed in the conversation instead of a visible first message. */
+  hide_initial_message?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Agent-level identity, tone, and guardrails in markdown. Available when agent jobs with instructions are enabled. */
+  identity?: InputMaybe<Scalars['String']['input']>;
+  /** Legacy alias for identity. When provided, used verbatim as the agent-level identity and no identity is generated via AI. */
+  instructions?: InputMaybe<Scalars['String']['input']>;
+  /** MCP tools to attach to the agent at creation time */
+  mcp_tools?: InputMaybe<Array<AgentMcpToolInput>>;
+  /** IDs of previously uploaded pending files to attach as knowledge during creation */
+  pending_file_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Profile overrides applied after AI generation — any provided field replaces the generated value */
+  profile?: InputMaybe<AgentProfileInput>;
+  /** A description of what the agent should do — used to generate profile, goal, and identity via AI */
   prompt: Scalars['String']['input'];
+  /** Skills to attach to the agent at creation time */
+  skills?: InputMaybe<Array<AgentSkillInput>>;
+  /** Workflow tools (blocks) to attach to the agent at creation time */
+  tools?: InputMaybe<Array<AgentToolInput>>;
 };
 
-/** Input for creating an app with its configuration data. */
-export type CreateAppInput = {
+/** Result of creating an API user. */
+export type CreateApiUserResult = {
+  __typename?: 'CreateApiUserResult';
+  /** The user ID of the created API user. */
+  id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Input for creating an app feature relation. */
+export type CreateAppFeatureRelationInput = {
+  /** The ID of the source app feature for this relation. */
+  app_feature_id: Scalars['ID']['input'];
+  /** Additional metadata for this relation. */
+  data?: InputMaybe<Scalars['JSON']['input']>;
+  /** The name of the relation. */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** The app feature full slug of the target app feature. */
+  target_app_feature_slug: Scalars['String']['input'];
+  /** The type of the app feature relation. */
+  type: AppFeatureRelationKind;
+};
+
+/** Input for creating an app with its configuration data and string permission scopes. */
+export type CreateAppInputV2 = {
   /** Array of user IDs with access */
   collaborators?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Detailed description of the app */
@@ -2956,12 +7157,22 @@ export type CreateAppInput = {
   /** The display name of the app */
   name: Scalars['String']['input'];
   /** Array of permission scopes */
-  permissions?: InputMaybe<Array<AppPermission>>;
+  permissions?: InputMaybe<Array<Scalars['String']['input']>>;
   /** URL-friendly identifier in the format {account_slug}_{app_slug}. Must contain only letters, numbers, dashes, and underscores. Example: "account-slug_my-scheduler" */
   slug?: InputMaybe<Scalars['String']['input']>;
   /** Webhook endpoint URL */
   webhook_url?: InputMaybe<Scalars['String']['input']>;
 };
+
+/** Mode for creating a new vibe app */
+export enum CreateAppModeInput {
+  /** Ask mode - creates empty app for Q&A about what to build */
+  Ask = 'ASK',
+  /** Build mode - generates code based on the prompt */
+  Build = 'BUILD',
+  /** Plan mode - starts the agent in planning mode */
+  Plan = 'PLAN'
+}
 
 /** Response object for app creation operations, including app data and API credentials */
 export type CreateAppResponse = {
@@ -2984,6 +7195,12 @@ export type CreateBlankAgentInput = {
   avatar_url?: InputMaybe<Scalars['String']['input']>;
   /** Background color for the agent card */
   background_color?: InputMaybe<Scalars['String']['input']>;
+  /** Behavior mode key to configure for the agent */
+  behavior_mode_key?: InputMaybe<Scalars['String']['input']>;
+  /** UUID correlating optional profile-ready progress events. */
+  creation_request_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Open-vocabulary placement string recorded for analytics (e.g. start_from_scratch, mcp_public). Defaults to unknown when omitted. */
+  creation_source?: InputMaybe<Scalars['String']['input']>;
   /** Influences the generated avatar and name when name or avatar_url are not provided. Accepts 'male' or 'female'. Defaults to random if omitted or unrecognized. */
   gender?: InputMaybe<Scalars['String']['input']>;
   /** The display name of the agent */
@@ -2997,7 +7214,7 @@ export type CreateBlankAgentInput = {
 };
 
 /**
- *   Choose one specific block type to create.
+ * Choose one specific block type to create.
  *
  * 💡 TIP: Before using table_block, consider add_content_to_doc_from_markdown for tables with data.
  *
@@ -3022,6 +7239,57 @@ export type CreateBlockInput = {
   text_block?: InputMaybe<TextBlockInput>;
   /** Create a video block */
   video_block?: InputMaybe<VideoBlockInput>;
+};
+
+/** Options for board export */
+export type CreateBoardExportOptionsInput = {
+  /** Column IDs in desired display order */
+  columns_order?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Output format for connected items (Connect Boards) column values in CSV exports. NAME (the default) uses the linked items' display names; ID uses their IDs instead. Ignored for non-CSV formats. */
+  connected_item_column_format?: InputMaybe<ConnectedItemColumnFormat>;
+  /** Header row format for CSV exports. Ignored for other formats. */
+  header_row?: InputMaybe<HeaderFormat>;
+  /** Include item_id (and parent_item_id when subitems are enabled) columns at the end of CSV exports. */
+  include_item_identifiers?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Add a trailing `Project Board` column with the board ID of the project board connected to each row through its portfolio project-link column (`portfolio_project_link`). Resolves to the first linked project's board ID; blank when the row has no linked project. Ignored for non-CSV formats and where not available to the account. */
+  include_project_board_link?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Include subitems in the export */
+  include_subitems?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Item metadata to add as extra columns at the end of the export, in the order listed. Added even if the board already has a Creation Log or Last Updated column. Blank when there is no value. */
+  item_metadata?: InputMaybe<Array<ItemMetadataField>>;
+  /** Output format for people column values in CSV exports. When set to NAME, display names are used instead of IDs (e.g. "Alice Smith" instead of "user:123"). Ignored for non-CSV formats. */
+  people_column_format?: InputMaybe<PeopleColumnFormat>;
+};
+
+/** Input for opening a conversation on what an agent found on its boards */
+export type CreateBoardLearningsOpenerInput = {
+  /** Unique identifier of the agent to open the conversation with. */
+  agent_id: Scalars['ID']['input'];
+  /** Client-minted conversation id (a uuid) to persist the opener into. */
+  conversation_id: Scalars['ID']['input'];
+  /** Addressed in the welcome message. */
+  user_first_name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Result of creating a board view instance for a pre-built vibe */
+export type CreateBoardViewPreBuiltResult = {
+  __typename?: 'CreateBoardViewPreBuiltResult';
+  /** Whether the operation was successful */
+  success?: Maybe<Scalars['Boolean']['output']>;
+  /** ID of the created view */
+  view_id: Scalars['ID']['output'];
+};
+
+/** Input for opening a returning user's conversation after they claimed the credit bonus */
+export type CreateCreditBonusOpenerInput = {
+  /** Unique identifier of the agent to open the conversation with. */
+  agent_id: Scalars['ID']['input'];
+  /** Client-minted conversation id (a uuid) to persist the opener into. */
+  conversation_id: Scalars['ID']['input'];
+  /** The bonus credits the user just received, quoted in the welcome message. */
+  credits_limit: Scalars['Int']['input'];
+  /** Addressed in the welcome message. */
+  user_first_name?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Data for creating a department. */
@@ -3103,6 +7371,25 @@ export type CreateFormTagInput = {
   name: Scalars['String']['input'];
 };
 
+/** Response payload for the create_magic_solution mutation. */
+export type CreateMagicSolutionPayload = {
+  __typename?: 'CreateMagicSolutionPayload';
+  /** Optional list of errors for files that failed to process. */
+  files_errors?: Maybe<Array<MagicSolutionFileError>>;
+  /** URL to access the Magic solution directly. Can be shared with users to view the solution. */
+  magic_link?: Maybe<Scalars['String']['output']>;
+  /** The unique identifier for this async operation. */
+  operation_id?: Maybe<Scalars['ID']['output']>;
+  /** ISO 8601 timestamp when the operation was queued. */
+  queued_at?: Maybe<Scalars['String']['output']>;
+  /** The session identifier for the Magic solution. */
+  session_id?: Maybe<Scalars['ID']['output']>;
+  /** The current status of the operation. */
+  status?: Maybe<OperationStatus>;
+  /** Preview of the solution structure. */
+  structure_preview?: Maybe<StructurePreview>;
+};
+
 /** A granted marketplace app discount offer */
 export type CreateMarketplaceAppDiscount = {
   __typename?: 'CreateMarketplaceAppDiscount';
@@ -3145,6 +7432,15 @@ export type CreateMigrationJobResult = {
   id: Scalars['ID']['output'];
 };
 
+/** Result of creating multiple users. */
+export type CreateMultipleUsersResult = {
+  __typename?: 'CreateMultipleUsersResult';
+  /** Successfully created users. */
+  created_users?: Maybe<Array<User>>;
+  /** Users that could not be created. */
+  uncreated_users?: Maybe<Array<UncreatedUser>>;
+};
+
 /** Input for creating a new column on an object schema */
 export type CreateObjectSchemaColumnInput = {
   /** Type-specific configuration object containing column defaults and settings. Use get_column_type_schema query to see available properties and validation rules. Examples: status column labels, dropdown options, number formatting rules, date display preferences. */
@@ -3155,6 +7451,8 @@ export type CreateObjectSchemaColumnInput = {
   opt_out_by_default?: InputMaybe<Scalars['Boolean']['input']>;
   /** Policy rules controlling what can be done with the column */
   policy: ColumnPolicyInput;
+  /** For mirror/lookup columns only: the column type this mirror displays. May be any column type except another mirror/lookup (mirror-to-mirror is not supported). */
+  sub_type?: InputMaybe<ColumnType>;
   /** The column title */
   title: Scalars['String']['input'];
   /** The column type (e.g., "status", "dropdown", "text", "date") */
@@ -3167,10 +7465,22 @@ export type CreateObjectSchemaColumnsActionInput = {
   columns: Array<CreateObjectSchemaColumnInput>;
 };
 
+/** Input for creating an account object schema from a board. */
+export type CreateObjectSchemaFromBoardInput = {
+  /** The board whose columns seed the schema. It is attached to the result. */
+  board_id: Scalars['ID']['input'];
+  /** An optional description. */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** A unique object schema name. */
+  name: Scalars['String']['input'];
+};
+
 export type CreatePortfolioResult = {
   __typename?: 'CreatePortfolioResult';
   /** A message describing the result of the operation. */
   message?: Maybe<Scalars['String']['output']>;
+  /** Unique process ID for tracking this request. Included in the callback payload when the operation completes. */
+  process_id?: Maybe<Scalars['ID']['output']>;
   /** The ID of the solution that was created */
   solution_live_version_id?: Maybe<Scalars['String']['output']>;
   /** Indicates if the operation was successful. */
@@ -3206,6 +7516,16 @@ export type CreateProjectResult = {
   success?: Maybe<Scalars['Boolean']['output']>;
 };
 
+/** Input for creating a PTO entry for a user */
+export type CreatePtoEntryInput = {
+  /** End date of the PTO period in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  end: Scalars['String']['input'];
+  /** Start date of the PTO period in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  start: Scalars['String']['input'];
+  /** ID of the user to create the PTO entry for */
+  user_id: Scalars['ID']['input'];
+};
+
 export type CreateQuestionInput = {
   /** Optional explanatory text providing additional context, instructions, or examples for the question. */
   description?: InputMaybe<Scalars['String']['input']>;
@@ -3229,6 +7549,13 @@ export type CreateQuestionInput = {
   type: FormQuestionType;
   /** Boolean controlling question visibility to respondents. Hidden questions remain in form structure but are not displayed. */
   visible?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** The result of creating a service user. */
+export type CreateServiceUserResult = {
+  __typename?: 'CreateServiceUserResult';
+  /** The created service user. */
+  user?: Maybe<User>;
 };
 
 export type CreateStatusColumnSettingsInput = {
@@ -3287,6 +7614,28 @@ export type CreateTeamOptionsInput = {
   allow_empty_team?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
+/** Input for adding a non-working date entry to a time off schedule */
+export type CreateTimeOffEntryInput = {
+  /** End date of the non-working period in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  end: Scalars['String']['input'];
+  /** Display name for this time off entry */
+  name: Scalars['String']['input'];
+  /** Start date of the non-working period in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  start: Scalars['String']['input'];
+  /** ID of the time off schedule to add this entry to */
+  time_off_id: Scalars['ID']['input'];
+  /** Type of the time off entry. Defaults to CUSTOM when omitted. */
+  type?: InputMaybe<TimeOffEntryKind>;
+};
+
+/** Input for creating a new time off schedule */
+export type CreateTimeOffInput = {
+  /** Non-working date entries to create alongside the schedule. Subsequent additions/updates use the dedicated time off entry mutations. */
+  entries?: InputMaybe<Array<TimeOffEntryInput>>;
+  /** Display name for the new time off schedule */
+  name: Scalars['String']['input'];
+};
+
 /** Input for initiating a file upload. */
 export type CreateUploadInput = {
   /** The MIME content type of the file. */
@@ -3312,6 +7661,46 @@ export type CreateUploadResult = {
   parts?: Maybe<Array<UploadPartInfo>>;
   /** The unique identifier for this upload session. */
   upload_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Input for creating a single user. */
+export type CreateUserInput = {
+  /** Whether the email is confirmed. */
+  confirmed_email?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The email for the user. */
+  email: Scalars['String']['input'];
+  /** The invitation method for the user. */
+  invitation_method: CreateUserInvitationMethod;
+  /** The kind of user to create. */
+  kind: UserKindValue;
+  /** The name for the user. */
+  name: Scalars['String']['input'];
+  /** Photo URL for the user (HTTPS only). */
+  photo_url?: InputMaybe<Scalars['String']['input']>;
+  /** The activation status for the user. */
+  status?: InputMaybe<UserStatus>;
+  /** The title for the user. */
+  title?: InputMaybe<Scalars['String']['input']>;
+  /** The user creation flow to use. */
+  user_creation_flow: UserCreationFlow;
+};
+
+/** The invitation method allowed when creating a user via create_multiple_users. */
+export enum CreateUserInvitationMethod {
+  /** Created as an agent user. */
+  AgentUserCreation = 'AGENT_USER_CREATION',
+  /** Created as an API user. */
+  ApiUserCreation = 'API_USER_CREATION',
+  /** Created via system creation flow. */
+  SystemCreation = 'SYSTEM_CREATION'
+}
+
+/** Input for creating a new work schedule */
+export type CreateWorkScheduleInput = {
+  /** Per-weekday working hours; if omitted, all seven days are created as inactive */
+  days?: InputMaybe<Array<WorkScheduleDayInput>>;
+  /** Display name for the new work schedule */
+  name: Scalars['String']['input'];
 };
 
 /** Input for creating a workflow from a template */
@@ -3340,6 +7729,17 @@ export type CreateWorkflowResult = {
   id?: Maybe<Scalars['String']['output']>;
 };
 
+/** An invitation for an account to join the organization. */
+export type CreatedOrganizationInvite = {
+  __typename?: 'CreatedOrganizationInvite';
+  /** The URL slug of the invited account. */
+  account_slug: Scalars['String']['output'];
+  /** When the invitation stops working. */
+  expires_at: Scalars['ISO8601DateTime']['output'];
+  /** The email address of the account administrator the invitation is addressed to. */
+  recipient_email: Scalars['String']['output'];
+};
+
 export type CreationLogValue = ColumnValue & {
   __typename?: 'CreationLogValue';
   /** The column that this value belongs to. */
@@ -3361,15 +7761,55 @@ export type CreationLogValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
-/** Date range filter applied globally across all entity types in cross-entity search. */
+/** Input for handling credentials created event */
+export type CredentialsCreatedInput = {
+  /** The ID of the AI app */
+  ai_app_id: Scalars['ID']['input'];
+  /** The ID of the block instance */
+  block_instance_id: Scalars['ID']['input'];
+  /** The ID of the created credentials */
+  credentials_id: Scalars['ID']['input'];
+  /** The key for the credentials */
+  credentials_key: Scalars['String']['input'];
+  /** The reference ID for the credentials */
+  credentials_reference_id: Scalars['ID']['input'];
+  /** The ID of the CTA message (optional when connecting from settings) */
+  message_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Optional variable key for updating existing variable */
+  variable_key?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Result of handling credentials created event */
+export type CredentialsCreatedResult = {
+  __typename?: 'CredentialsCreatedResult';
+  /** The ID of the AI app */
+  ai_app_id?: Maybe<Scalars['ID']['output']>;
+  /** The variable key (unique within aiAppId) for referencing this credential */
+  variable_key?: Maybe<Scalars['Int']['output']>;
+};
+
+/** The persisted credit-bonus opener: a welcome-back message with next-step suggestions, saved as the first messages of the conversation. */
+export type CreditBonusOpenerPayload = {
+  __typename?: 'CreditBonusOpenerPayload';
+  /** The conversation the opener was saved to. */
+  conversation_id?: Maybe<Scalars['ID']['output']>;
+  /** The next-step suggestions shown under the welcome message. */
+  suggestions?: Maybe<Array<Scalars['String']['output']>>;
+  /** "generated" when the suggestions came from the model, "fallback" when static ones were used. */
+  suggestions_source?: Maybe<Scalars['String']['output']>;
+  /** The agent's welcome-back message. */
+  welcome_message?: Maybe<Scalars['String']['output']>;
+};
+
+/** Filter: creation and last-update time window. All provided bounds must be satisfied (AND). */
 export type CrossEntityDateRangeInput = {
-  /** Filter results created after this date. */
+  /** Filter: created at or after this date-time (inclusive). */
   created_after?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
-  /** Filter results created before this date. */
+  /** Filter: created at or before this date-time (inclusive). */
   created_before?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
-  /** Filter results updated after this date. */
+  /** Filter: last updated at or after this date-time (inclusive). */
   updated_after?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
-  /** Filter results updated before this date. */
+  /** Filter: last updated at or before this date-time (inclusive). */
   updated_before?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
 };
 
@@ -3380,6 +7820,15 @@ export enum CrudAccessLevel {
   /** Only the creator can modify the workflow (default for account-level workflows) */
   User = 'USER'
 }
+
+/** The current public-template-link share token if one exists for the app's live code version */
+export type CurrentPublicTemplateLinkResult = {
+  __typename?: 'CurrentPublicTemplateLinkResult';
+  /** True when this link was published without board data. The editor should offer a code_only: true option on the next generate call rather than re-using this link for a non-code-only publish. */
+  code_only?: Maybe<Scalars['Boolean']['output']>;
+  /** The share token for the public template link */
+  share_token?: Maybe<Scalars['String']['output']>;
+};
 
 /** Cursor-paginated result for connected columns query. */
 export type CursorPaginatedConnectedColumnsResult = {
@@ -3442,6 +7891,111 @@ export enum CustomActivityIcon {
   Utencils = 'UTENCILS'
 }
 
+/** An AI agent on the monday.com platform */
+export type CustomAgent = {
+  __typename?: 'CustomAgent';
+  /** The LLM model the agent uses; null for Auto (the platform default) or for a model this enum does not list */
+  agent_model?: Maybe<AgentModel>;
+  /** Whether the account's AI vendor policy blocks the vendor of agent_model */
+  agent_model_blocked: Scalars['Boolean']['output'];
+  /** The extended-thinking level the agent uses (null = no thinking; Claude Opus 5.5 and Sonnet 5.5 always think and runs null at LOW) */
+  agent_thinking_level?: Maybe<AgentThinkingLevel>;
+  /** The monday.com user ID of the dedicated agent user, which the agent acts as. Returned by custom_agents and by create_agent and update_agent. The editor deep-link is /ai_agents/user/{agent_user_id}/editor. To give the agent access to a board, call add_agent_resource_access rather than adding this user to the board directly. */
+  agent_user_id?: Maybe<Scalars['ID']['output']>;
+  /**
+   * Legacy app feature reference ID of the agent. Use agent_user_id to identify the agent and to build its editor link.
+   * @deprecated Use `agent_user_id` to identify the agent and to build its editor link.
+   */
+  app_feature_id?: Maybe<Scalars['ID']['output']>;
+  /** The configured behavior mode key */
+  behavior_mode_key?: Maybe<Scalars['String']['output']>;
+  /**
+   * The caller's own conversations with this agent, most-recent-first. A conversation with nothing to surface reports a null status.
+   * @deprecated Use `agent_conversations(agent_id:)`.
+   */
+  conversations: Array<AgentConversation>;
+  /** The timestamp when the agent was created. */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Opaque cursor of this agent in a custom_agents list. Pass the cursor of the last agent of a page as custom_agents(cursor:) to read the next page. */
+  cursor: Scalars['String']['output'];
+  /** The model the agent runs on instead of agent_model while the account's AI vendor policy blocks it; null when agent_model is used. When agent_model_blocked is true and this is null, no allowed model is available */
+  effective_agent_model?: Maybe<Scalars['String']['output']>;
+  /** The goal or objective of the agent */
+  goal?: Maybe<Scalars['String']['output']>;
+  /** True when one of the viewer's conversations with this agent is waiting on their answer. Only populated when explicitly requested via the custom_agents query and the agent-city flag is on; null otherwise. */
+  has_pending_user_input?: Maybe<Scalars['Boolean']['output']>;
+  /** The unique identifier of the agent */
+  id: Scalars['ID']['output'];
+  /** Agent-level identity, tone, and guardrails. Null when agent jobs with instructions are not enabled. */
+  identity?: Maybe<Scalars['String']['output']>;
+  /** Why the agent is inactive. Null while the agent is active. */
+  inactive_reason?: Maybe<InactiveReason>;
+  /** True when the agent's latest run is still active and started within the account's longest run timeout. Only populated when explicitly requested via the custom_agents query; null otherwise. */
+  is_running?: Maybe<Scalars['Boolean']['output']>;
+  /** The kind of agent (personal, account-level, or external) */
+  kind?: Maybe<AgentKind>;
+  /** Knowledge files attached to the agent. */
+  knowledge?: Maybe<Array<AgentKnowledgeEntry>>;
+  /** MCP tools attached to this agent. Pass kind, mcp_server, and display_name to create_agent to replicate the same toolset. */
+  mcp_tools: Array<AgentMcpTool>;
+  /**
+   * Legacy alias for the agent-level identity in markdown format
+   * @deprecated Use `identity`. While Agent Identity is not enabled for the account, `identity` is null and `plan` still carries the value.
+   */
+  plan?: Maybe<Scalars['String']['output']>;
+  /** Policies applied to this agent (e.g. tools that require human approval). Null when tool approval policies are not enabled for the account. */
+  policies?: Maybe<Array<AgentPolicyInfo>>;
+  /** Whether proactiveness is on: the agent keeps an eye on its boards and brings the owner what needs their attention */
+  proactiveness_enabled: Scalars['Boolean']['output'];
+  /** The agent profile with name, role, and avatar */
+  profile?: Maybe<CustomAgentProfile>;
+  /** The boards and docs connected to the agent, without access level. Empty for an agent without an agent user. */
+  resources: Array<AgentConnectedResource>;
+  /** The users who have saved this agent to their "My Agents" list, oldest save first. */
+  saved_by: Array<User>;
+  /** How many users have saved this agent. */
+  saved_by_count: Scalars['Int']['output'];
+  /** Reference IDs of skills attached to this agent. Use agent_skills_catalog to resolve full name and description. */
+  skill_ids: Array<Scalars['ID']['output']>;
+  /** The current state of the agent */
+  state?: Maybe<AgentState>;
+  /** Block tools attached to this agent. Pass block_reference_id to create_agent to replicate the same toolset. */
+  tools: Array<AgentTool>;
+  /** The timestamp when the agent was last updated. */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** The original user prompt used to create the agent */
+  user_prompt?: Maybe<Scalars['String']['output']>;
+  /** The current configuration version of the agent. Increments on each update. */
+  version_id: Scalars['ID']['output'];
+};
+
+
+/** An AI agent on the monday.com platform */
+export type CustomAgentConversationsArgs = {
+  status?: InputMaybe<Array<AgentConversationStatus>>;
+};
+
+/** Visual and role identity of an agent. */
+export type CustomAgentProfile = {
+  __typename?: 'CustomAgentProfile';
+  /** URL of the agent avatar image */
+  avatar_url?: Maybe<Scalars['String']['output']>;
+  /** Background color for the agent card */
+  background_color?: Maybe<Scalars['String']['output']>;
+  /** The gender of the agent persona */
+  gender?: Maybe<Scalars['String']['output']>;
+  /** The agent's opening chat message, as a short paragraph. Null on agent versions created before the field existed; callers should fall back to role_description and expect a value on a later read. */
+  intro_message?: Maybe<Scalars['String']['output']>;
+  /** First requests a user can send the agent, shown as suggestions under intro_message. Null on agent versions created before the field existed. */
+  intro_suggestions?: Maybe<Array<Scalars['String']['output']>>;
+  /** The display name of the agent */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The role assigned to the agent */
+  role?: Maybe<Scalars['String']['output']>;
+  /** A description of the agent role */
+  role_description?: Maybe<Scalars['String']['output']>;
+};
+
 /** The custom fields meta data for user profile. */
 export type CustomFieldMetas = {
   __typename?: 'CustomFieldMetas';
@@ -3503,6 +8057,17 @@ export type CustomInputFieldConfig = InputFieldConfig & {
   type?: Maybe<FieldTypeRelationType>;
 };
 
+/** A saved connection (credential) that signs in to one custom MCP server. */
+export type CustomMcpConnection = {
+  __typename?: 'CustomMcpConnection';
+  /** Id of the saved credentials. */
+  credentials_id?: Maybe<Scalars['ID']['output']>;
+  /** Host of the MCP server the connection belongs to. */
+  host?: Maybe<Scalars['String']['output']>;
+  /** Display name of the connection. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
 /** Configuration for a custom output field */
 export type CustomOutputFieldConfig = OutputFieldConfig & {
   __typename?: 'CustomOutputFieldConfig';
@@ -3544,6 +8109,31 @@ export enum CustomizableBoardSettings {
   ImMentioned = 'IM_MENTIONED'
 }
 
+/** One item in a cycle, with the predecessor that links to it */
+export type CycleEdge = {
+  __typename?: 'CycleEdge';
+  /** The item that is part of the cycle */
+  item_id?: Maybe<Scalars['ID']['output']>;
+  /** The item that this item depends on within the cycle */
+  predecessor_id?: Maybe<Scalars['ID']['output']>;
+  /** The link type, or null when the stored edge type is unrecognised */
+  type?: Maybe<CycleEdgeType>;
+};
+
+/** The type of link between two items inside a cycle */
+export enum CycleEdgeType {
+  /** Finish to Finish: the item can finish only after its predecessor finishes */
+  Ff = 'FF',
+  /** Finish to Start: the item can start only after its predecessor finishes */
+  Fs = 'FS',
+  /** Parent/subitem link rather than a dependency */
+  Hierarchy = 'HIERARCHY',
+  /** Start to Finish: the item can finish only after its predecessor starts */
+  Sf = 'SF',
+  /** Start to Start: the item can start only after its predecessor starts */
+  Ss = 'SS'
+}
+
 /** API usage data. */
 export type DailyAnalytics = {
   __typename?: 'DailyAnalytics';
@@ -3560,10 +8150,23 @@ export type DailyAnalytics = {
 /** Platform API daily limit. */
 export type DailyLimit = {
   __typename?: 'DailyLimit';
+  /** Daily-limit add-on details for the account. */
+  addon?: Maybe<DailyLimitAddon>;
   /** Base daily limit. */
   base?: Maybe<Scalars['Int']['output']>;
+  /** Consumed daily limit. */
+  consumption?: Maybe<Scalars['Int']['output']>;
   /** Total daily limit. */
   total?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Platform API daily-limit add-on details. */
+export type DailyLimitAddon = {
+  __typename?: 'DailyLimitAddon';
+  /** Whether the account owns an active daily-limit add-on. */
+  is_active: Scalars['Boolean']['output'];
+  /** Number of daily-limit add-on units the account owns. */
+  quantity: Scalars['Int']['output'];
 };
 
 /** Aggregates data from one or more boards. */
@@ -3585,11 +8188,1192 @@ export type Dashboard = {
   workspace_id?: Maybe<Scalars['ID']['output']>;
 };
 
+/** Aggregated result of synchronously loading all widget data for a dashboard. */
+export type DashboardDataResult = {
+  __typename?: 'DashboardDataResult';
+  /** Identifier of the dashboard whose widgets were loaded. */
+  dashboard_id?: Maybe<Scalars['ID']['output']>;
+  /** Per-widget results for the dashboard, one entry per supported widget. */
+  widgets?: Maybe<Array<WidgetResult>>;
+};
+
 /** Dashboard visibility. `PUBLIC` dashboards are visible to all workspace members; `PRIVATE` dashboards are only visible to invited users. */
 export enum DashboardKind {
   Private = 'PRIVATE',
   Public = 'PUBLIC'
 }
+
+/** Preview of a dashboard that will be created in the Magic solution. */
+export type DashboardPreview = {
+  __typename?: 'DashboardPreview';
+  /** The unique identifier of the dashboard. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The name of the dashboard. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** The account's export credits today: one pool, refilled at midnight UTC, that every user's exports draw from. */
+export type DataHubAccountCredits = {
+  __typename?: 'DataHubAccountCredits';
+  /** Credits the account gets per day. */
+  daily_credits?: Maybe<Scalars['Int']['output']>;
+  /** Credits left today. */
+  remaining_today?: Maybe<Scalars['Int']['output']>;
+  /** When the pool next refills. */
+  resets_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Credits used so far today. */
+  used_today?: Maybe<Scalars['Int']['output']>;
+};
+
+/** The outcome of starting the account's exports. A user skipped is an ordinary outcome, not a failed request: read `skipped`. */
+export type DataHubAccountExportRun = {
+  __typename?: 'DataHubAccountExportRun';
+  /** When every user had been started or skipped. */
+  finished_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** The exports that were started. */
+  queued?: Maybe<Array<DataHubQueuedUserExport>>;
+  /** The users whose export was not started, and why. */
+  skipped?: Maybe<Array<DataHubSkippedUserExport>>;
+  /** When starting began. */
+  started_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+};
+
+/** Why a user's export was not started. */
+export enum DataHubAccountExportSkipReason {
+  /** The start failed. */
+  Failed = 'FAILED',
+  /** An export of theirs is already running. */
+  JobAlreadyRunning = 'JOB_ALREADY_RUNNING',
+  /** Their monday connection is missing. */
+  NoConnectedToken = 'NO_CONNECTED_TOKEN',
+  /** They never saved a selection. */
+  NoSavedSelection = 'NO_SAVED_SELECTION',
+  /** Their selection is empty: they opted out. */
+  NoWorkspacesSelected = 'NO_WORKSPACES_SELECTED',
+  /** The start was refused. */
+  Rejected = 'REJECTED'
+}
+
+/** A user of the account who saved an export selection: one row of the Admin table. */
+export type DataHubAccountExportUser = {
+  __typename?: 'DataHubAccountExportUser';
+  /** The most one of their exports may cost. */
+  allowance?: Maybe<DataHubExportAllowance>;
+  /** What their export costs, from their latest priced run. */
+  last_cost?: Maybe<DataHubAccountExportUserCost>;
+  /** Their latest export run. Null when they never ran one. */
+  latest_job?: Maybe<DataHubAccountExportUserJob>;
+  /** The monday user, for their name and photo. */
+  user?: Maybe<User>;
+  /** The monday user. */
+  user_id?: Maybe<Scalars['ID']['output']>;
+  /** How many workspaces their selection names. 0 means they opted out. */
+  workspace_count?: Maybe<Scalars['Int']['output']>;
+};
+
+/** What a user's export costs, from their latest priced run. */
+export type DataHubAccountExportUserCost = {
+  __typename?: 'DataHubAccountExportUserCost';
+  /** When it was priced. */
+  computed_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** The cost in credits. */
+  credits?: Maybe<Scalars['Int']['output']>;
+  /** Whether pricing stopped early, so the real cost is at least this. */
+  is_lower_bound?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** A user's latest export run, as the Admin table shows it. */
+export type DataHubAccountExportUserJob = {
+  __typename?: 'DataHubAccountExportUserJob';
+  /** How many boards it exports. */
+  boards_count?: Maybe<Scalars['Int']['output']>;
+  /** How many boards are still to export. Null when the live count can't be read right now: unknown, not 0. */
+  boards_left?: Maybe<Scalars['Int']['output']>;
+  /** When it ended. Null while it runs. */
+  completed_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** When it started. */
+  created_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Why the export budget stopped it, when it did. */
+  failure_code?: Maybe<DataHubExportFailureCode>;
+  /** The run. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Where the run is. */
+  status?: Maybe<DataHubExportJobStatus>;
+};
+
+/** Whether an analytics query has been built into its table. Queries are only built by an export. */
+export enum DataHubAnalyticsBuildState {
+  /** Its table exists. */
+  Built = 'BUILT',
+  /** An export ran since it changed, and its table still does not exist. */
+  NotBuilt = 'NOT_BUILT',
+  /** Changed since the last export: builds on the next one. */
+  Pending = 'PENDING',
+  /** Could not be told right now. */
+  Unknown = 'UNKNOWN'
+}
+
+/** One of the caller's analytics queries: a saved SELECT that each export builds into a table of the same name in their analytics layer. */
+export type DataHubAnalyticsTable = {
+  __typename?: 'DataHubAnalyticsTable';
+  /** Whether it has been built into its table. */
+  build_state?: Maybe<DataHubAnalyticsBuildState>;
+  /** When it was created. */
+  created_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Other analytics queries that read this one, which break if it is renamed or deleted. Null, with an error, when any query's SQL could not be read, since that one might read it. */
+  dependent_table_names?: Maybe<Array<Scalars['String']['output']>>;
+  /** Its SELECT. Null, with an error, when it could not be read. */
+  select_sql?: Maybe<Scalars['String']['output']>;
+  /** The query, and the table it builds. */
+  table_name?: Maybe<Scalars['String']['output']>;
+  /** When it last changed. */
+  updated_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+};
+
+/** A change to an analytics query. Its table changes on the next export, not now. */
+export type DataHubAnalyticsTableChange = {
+  __typename?: 'DataHubAnalyticsTableChange';
+  /** More about it. */
+  message?: Maybe<Scalars['String']['output']>;
+  /** What was done. */
+  status?: Maybe<Scalars['String']['output']>;
+  /** The query. */
+  table_name?: Maybe<Scalars['String']['output']>;
+};
+
+/** An analytics query that was renamed. The next export drops the old table and builds the new one. */
+export type DataHubAnalyticsTableRename = {
+  __typename?: 'DataHubAnalyticsTableRename';
+  /** Other analytics queries that read the old name, and now need updating. */
+  dependent_table_names?: Maybe<Array<Scalars['String']['output']>>;
+  /** More about it. */
+  message?: Maybe<Scalars['String']['output']>;
+  /** Its old name. */
+  previous_table_name?: Maybe<Scalars['String']['output']>;
+  /** What was done. */
+  status?: Maybe<Scalars['String']['output']>;
+  /** Its new name. */
+  table_name?: Maybe<Scalars['String']['output']>;
+};
+
+/** What exporting one board costs. */
+export type DataHubBoardCredits = {
+  __typename?: 'DataHubBoardCredits';
+  /** The monday board. */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** What exporting it costs. */
+  credits?: Maybe<Scalars['Int']['output']>;
+};
+
+/** What the caller can do in Data Hub, to decide what to offer them. */
+export type DataHubCapabilities = {
+  __typename?: 'DataHubCapabilities';
+  /** Whether scheduled exports are available on the caller's account. */
+  has_scheduled_exports?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the caller holds the Data Hub admin grant: account-wide exports, credits, allowances and the schedule. Not the same as being a monday account admin. */
+  is_admin?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** The most one of a user's exports may cost. */
+export type DataHubExportAllowance = {
+  __typename?: 'DataHubExportAllowance';
+  /** The allowance in credits. */
+  credits?: Maybe<Scalars['Int']['output']>;
+  /** Whether an admin set it, rather than it being the account's default share. */
+  is_custom?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** What one of the caller's exports may cost, and how exports are priced. */
+export type DataHubExportBudget = {
+  __typename?: 'DataHubExportBudget';
+  /** The caller's allowance: the most one of their exports may cost. A run over it is stopped before it starts. */
+  max_credits?: Maybe<Scalars['Int']['output']>;
+  /** How a run is priced. */
+  pricing?: Maybe<DataHubExportPricing>;
+  /** Where light, medium and heavy exports begin. */
+  size_thresholds?: Maybe<DataHubExportSizeThresholds>;
+};
+
+/** A run's price in export credits. */
+export type DataHubExportCost = {
+  __typename?: 'DataHubExportCost';
+  /** The most one of its owner's exports may cost, when the run was checked. */
+  allowance?: Maybe<Scalars['Int']['output']>;
+  /** What the run costs. */
+  credits?: Maybe<Scalars['Int']['output']>;
+  /** The boards that cost the most, heaviest first. */
+  heaviest_boards?: Maybe<Array<DataHubHeavyBoard>>;
+  /** Whether pricing stopped early, so `credits` is a lower bound. */
+  is_partial?: Maybe<Scalars['Boolean']['output']>;
+  /** How many boards were priced. */
+  priced_boards?: Maybe<Scalars['Int']['output']>;
+};
+
+/** What a selection would cost to export now, without exporting it. Ask for it again by id until status is not RUNNING. */
+export type DataHubExportEstimate = {
+  __typename?: 'DataHubExportEstimate';
+  /** The most one of the selection owner's exports may cost. */
+  allowance?: Maybe<Scalars['Int']['output']>;
+  /** What each priced board costs. */
+  board_credits?: Maybe<Array<DataHubBoardCredits>>;
+  /** How many boards the selection covers. */
+  boards_count?: Maybe<Scalars['Int']['output']>;
+  /** What exporting the selection would cost. Null until priced. */
+  credits?: Maybe<Scalars['Int']['output']>;
+  /** Why it failed, when it did. */
+  failure?: Maybe<DataHubExportEstimateFailure>;
+  /** Identifies the selection that was priced. Compare with requested_fingerprint: an estimate already running for an earlier selection is answered instead of a new one. */
+  fingerprint?: Maybe<Scalars['String']['output']>;
+  /** When it finished. Null while running. */
+  finished_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** The boards that cost the most, heaviest first. */
+  heaviest_boards?: Maybe<Array<DataHubHeavyBoard>>;
+  /** The estimate. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Whether pricing stopped early, so `credits` is a lower bound. */
+  is_partial?: Maybe<Scalars['Boolean']['output']>;
+  /** How far it has got, while running. */
+  progress?: Maybe<DataHubExportEstimateProgress>;
+  /** Identifies the selection this request asked to price. */
+  requested_fingerprint?: Maybe<Scalars['String']['output']>;
+  /** When pricing started. */
+  started_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Where the estimate is. */
+  status?: Maybe<DataHubExportEstimateStatus>;
+};
+
+/** Why an estimate failed. */
+export enum DataHubExportEstimateFailure {
+  /** The boards could not be priced. */
+  PricingFailed = 'PRICING_FAILED',
+  /** Pricing took too long and was given up. */
+  TimedOut = 'TIMED_OUT'
+}
+
+/** How far a running estimate has got. */
+export type DataHubExportEstimateProgress = {
+  __typename?: 'DataHubExportEstimateProgress';
+  /** Boards to price. Null until they are found. */
+  boards_count?: Maybe<Scalars['Int']['output']>;
+  /** Boards priced so far. */
+  priced_boards?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Where an estimate is. */
+export enum DataHubExportEstimateStatus {
+  /** Priced. */
+  Done = 'DONE',
+  /** Could not be priced; see `failure`. */
+  Failed = 'FAILED',
+  /** Still pricing; ask again. */
+  Running = 'RUNNING'
+}
+
+/** Why the export budget stopped a run before it fetched anything. */
+export enum DataHubExportFailureCode {
+  /** The run could not be priced, so it was not started. */
+  CostCheckFailed = 'COST_CHECK_FAILED',
+  /** The account's credits for today could not cover the run. */
+  CreditsExhausted = 'CREDITS_EXHAUSTED',
+  /** The run costs more than its owner's allowance. */
+  OverBudget = 'OVER_BUDGET'
+}
+
+/** One export run: the Sync History row for it. */
+export type DataHubExportJob = {
+  __typename?: 'DataHubExportJob';
+  /** How many boards it exports. Null until they are found. */
+  boards_count?: Maybe<Scalars['Int']['output']>;
+  /** How many boards are still to export. Null when the live count can't be read right now: unknown, not 0. */
+  boards_left?: Maybe<Scalars['Int']['output']>;
+  /** When it ended, whichever way. Null while it runs. */
+  completed_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** What it costs in export credits. Null until it is priced. */
+  cost?: Maybe<DataHubExportCost>;
+  /** When the run started. */
+  created_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Boards that could not be exported. */
+  failed_board_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Why the export budget stopped it, when it did. */
+  failure_code?: Maybe<DataHubExportFailureCode>;
+  /** Why it failed, in words for its owner: the export budget's reason when failure_code is set, otherwise "The export could not be completed." */
+  failure_reason?: Maybe<Scalars['String']['output']>;
+  /** The run. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Where the run is. */
+  status?: Maybe<DataHubExportJobStatus>;
+  /** The workspaces it covers. */
+  workspace_ids?: Maybe<Array<Scalars['ID']['output']>>;
+};
+
+/** Where an export run is. */
+export enum DataHubExportJobStatus {
+  /** Cancelled before it finished. */
+  Aborted = 'ABORTED',
+  /** Finished. Some boards may have failed. */
+  Completed = 'COMPLETED',
+  /** Stopped without finishing. */
+  Failed = 'FAILED',
+  /** Finding and pricing the boards. */
+  Initializing = 'INITIALIZING',
+  /** Exporting boards. */
+  InProgress = 'IN_PROGRESS',
+  /** Waiting for the user's data space to be created; runs once it exists. */
+  Provisioning = 'PROVISIONING'
+}
+
+/** A page of export runs, newest first. */
+export type DataHubExportJobsPage = {
+  __typename?: 'DataHubExportJobsPage';
+  /** The runs on this page. */
+  data?: Maybe<Array<DataHubExportJob>>;
+  /** Whether more follow, and the cursor for them. */
+  page_info?: Maybe<DataHubPageInfo>;
+};
+
+/** How a run is priced: credits_per_board for every board, plus one credit per items_per_credit items, times linked_item_multiplier for a board with linked items. */
+export type DataHubExportPricing = {
+  __typename?: 'DataHubExportPricing';
+  /** Credits each board costs. */
+  credits_per_board?: Maybe<Scalars['Int']['output']>;
+  /** Items one credit buys. */
+  items_per_credit?: Maybe<Scalars['Int']['output']>;
+  /** What item credits are multiplied by on a board with linked items. */
+  linked_item_multiplier?: Maybe<Scalars['Int']['output']>;
+};
+
+/** The account's export schedule: when users' exports run on their own. */
+export type DataHubExportSchedule = {
+  __typename?: 'DataHubExportSchedule';
+  /** The hours (0–23, in `timezone`) it runs at, once or twice a day. */
+  hours_of_day?: Maybe<Array<Scalars['Int']['output']>>;
+  /** Whether it runs, or is paused. */
+  is_enabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Its most recent run. Null before the first. */
+  last_run?: Maybe<DataHubExportScheduleLastRun>;
+  /** When it next runs. Null while paused. */
+  next_run_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** The IANA timezone of the hours. */
+  timezone?: Maybe<Scalars['String']['output']>;
+  /** When it was last saved. */
+  updated_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** The admin who last saved it. */
+  updated_by?: Maybe<Scalars['ID']['output']>;
+  /** The users it runs for, when user_scope is SELECTED. Empty for ALL. */
+  user_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Whose exports it runs. */
+  user_scope?: Maybe<DataHubExportScheduleUserScope>;
+  /** Pass as expected_version when saving, so a concurrent save is not overwritten. */
+  version?: Maybe<Scalars['Int']['output']>;
+};
+
+/** The account's export schedule, to save. */
+export type DataHubExportScheduleInput = {
+  /** The version you read (0 if there is no schedule yet). Saving fails with CONFLICT if someone saved since. */
+  expected_version: Scalars['Int']['input'];
+  /** One or two different hours (0–23) to run at, in `timezone`. */
+  hours_of_day: Array<Scalars['Int']['input']>;
+  /** Run it, or keep it paused. */
+  is_enabled: Scalars['Boolean']['input'];
+  /** An IANA timezone, e.g. Europe/Berlin. */
+  timezone: Scalars['String']['input'];
+  /** The users to run for, when user_scope is SELECTED: 1 to 1,000. */
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Whose exports to run. */
+  user_scope: DataHubExportScheduleUserScope;
+};
+
+/** The schedule's most recent run. */
+export type DataHubExportScheduleLastRun = {
+  __typename?: 'DataHubExportScheduleLastRun';
+  /** Exports that failed to start. */
+  failed?: Maybe<Scalars['Int']['output']>;
+  /** When it finished. */
+  finished_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** How late after scheduled_at it ran. */
+  late_by_seconds?: Maybe<Scalars['Int']['output']>;
+  /** What happened. */
+  outcome?: Maybe<DataHubExportScheduleOutcome>;
+  /** Exports started. */
+  queued?: Maybe<Scalars['Int']['output']>;
+  /** Why it was missed or dropped. */
+  reason?: Maybe<Scalars['String']['output']>;
+  /** The time it was scheduled for. */
+  scheduled_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Users skipped. */
+  skipped?: Maybe<Scalars['Int']['output']>;
+};
+
+/** What happened at a scheduled run. */
+export enum DataHubExportScheduleOutcome {
+  /** The run was not made, e.g. Data Hub or scheduled exports were off. */
+  Dropped = 'DROPPED',
+  /** The run came too late and was skipped. */
+  Missed = 'MISSED',
+  /** The users' exports were started. */
+  Started = 'STARTED'
+}
+
+/** Whose exports a schedule runs. */
+export enum DataHubExportScheduleUserScope {
+  /** Every user with a saved selection, including users who save one later. */
+  All = 'ALL',
+  /** Only the users named in user_ids. */
+  Selected = 'SELECTED'
+}
+
+/** What the caller's exports cover: their standing selection of workspaces, folders and boards, used by every export of theirs. */
+export type DataHubExportSelection = {
+  __typename?: 'DataHubExportSelection';
+  /** When the selection was last saved. Null when it never was. */
+  updated_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** The workspaces selected. Empty when the caller has opted out, or never chose. */
+  workspaces?: Maybe<Array<DataHubWorkspaceSelection>>;
+};
+
+/** The credits where an export stops being light, and stops being medium. */
+export type DataHubExportSizeThresholds = {
+  __typename?: 'DataHubExportSizeThresholds';
+  /** The most credits a light export costs. */
+  light_max?: Maybe<Scalars['Int']['output']>;
+  /** The most credits a medium export costs; above it is heavy. */
+  medium_max?: Maybe<Scalars['Int']['output']>;
+};
+
+/** One of the boards that cost the most credits. */
+export type DataHubHeavyBoard = {
+  __typename?: 'DataHubHeavyBoard';
+  /** The monday board. */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** What exporting it costs. */
+  credits?: Maybe<Scalars['Int']['output']>;
+  /** The board's name when it was priced. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** A layer of the caller's own exported monday data. */
+export enum DataHubLayer {
+  /** Tables built from the caller's analytics queries. */
+  Analytics = 'ANALYTICS',
+  /** The exported boards, items, users and workspaces, as exported. */
+  Trusted = 'TRUSTED'
+}
+
+/** When the account's export schedule next exports the caller's selection. */
+export type DataHubNextExportRun = {
+  __typename?: 'DataHubNextExportRun';
+  /** When the next scheduled run starts. Null when none will run for the caller: no schedule, it is paused, it does not cover them, or scheduled exports are not available on the account. */
+  next_run_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+};
+
+/** Where a page of a cursor-paged list sits. */
+export type DataHubPageInfo = {
+  __typename?: 'DataHubPageInfo';
+  /** Pass as `cursor` to get the next page. Opaque: do not parse or build one. Null on the last page. */
+  end_cursor?: Maybe<Scalars['String']['output']>;
+  /** Whether another page follows this one. */
+  has_next_page?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** A column of a query's results. */
+export type DataHubQueryColumn = {
+  __typename?: 'DataHubQueryColumn';
+  /** The column. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Its SQL type. */
+  type?: Maybe<Scalars['String']['output']>;
+};
+
+/** Where a query is and, once it has SUCCEEDED, a page of its rows. Ask again while it is QUEUED or RUNNING. */
+export type DataHubQueryResults = {
+  __typename?: 'DataHubQueryResults';
+  /** The results' columns. Empty until it has SUCCEEDED. */
+  columns?: Maybe<Array<DataHubQueryColumn>>;
+  /** Why it failed or was cancelled. */
+  failure_reason?: Maybe<Scalars['String']['output']>;
+  /** Whether more rows follow, and the cursor for them. */
+  page_info?: Maybe<DataHubPageInfo>;
+  /** This page of rows. Empty until it has SUCCEEDED. */
+  rows?: Maybe<Array<DataHubQueryRow>>;
+  /** Where the query is. */
+  status?: Maybe<DataHubQueryStatus>;
+};
+
+/** One row of results. */
+export type DataHubQueryRow = {
+  __typename?: 'DataHubQueryRow';
+  /** Its values as text, in the order of `columns`. Null for SQL NULL. */
+  values: Array<Maybe<Scalars['String']['output']>>;
+};
+
+/** A query that was started. */
+export type DataHubQueryStart = {
+  __typename?: 'DataHubQueryStart';
+  /** The query: pass to data_hub_query_results. */
+  id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Where a query is. */
+export enum DataHubQueryStatus {
+  /** Cancelled. */
+  Cancelled = 'CANCELLED',
+  /** Failed; see failure_reason. */
+  Failed = 'FAILED',
+  /** Waiting to run. */
+  Queued = 'QUEUED',
+  /** Running. */
+  Running = 'RUNNING',
+  /** Finished; its rows can be read. */
+  Succeeded = 'SUCCEEDED'
+}
+
+/** A user's export that was started. */
+export type DataHubQueuedUserExport = {
+  __typename?: 'DataHubQueuedUserExport';
+  /** The run started for them; follow it with data_hub_account_export_users. */
+  job_id?: Maybe<Scalars['ID']['output']>;
+  /** The monday user. */
+  user_id?: Maybe<Scalars['ID']['output']>;
+  /** Workspaces it covers. */
+  workspace_count?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A user's export that was not started. */
+export type DataHubSkippedUserExport = {
+  __typename?: 'DataHubSkippedUserExport';
+  /** More about why, for a refused start. Null for FAILED: the error behind it can name our infrastructure, so it is logged, not shown. */
+  detail?: Maybe<Scalars['String']['output']>;
+  /** Why it was not started. */
+  reason?: Maybe<DataHubAccountExportSkipReason>;
+  /** The monday user. */
+  user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A table the caller can query. */
+export type DataHubTable = {
+  __typename?: 'DataHubTable';
+  /** Its columns. */
+  columns?: Maybe<Array<DataHubTableColumn>>;
+  /** The table, as SQL names it. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** A column of a table. */
+export type DataHubTableColumn = {
+  __typename?: 'DataHubTableColumn';
+  /** The column. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Its SQL type. */
+  type?: Maybe<Scalars['String']['output']>;
+};
+
+/** A user's export run that was cancelled. */
+export type DataHubUserExportCancellation = {
+  __typename?: 'DataHubUserExportCancellation';
+  /** The run. */
+  job_id?: Maybe<Scalars['ID']['output']>;
+  /** The monday user. */
+  user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** What a user's saved selection would cost to export now, as an admin sees it: the estimate, plus the account's daily credits and what is left of them today. Ask for it again by id until status is not RUNNING. */
+export type DataHubUserExportEstimate = {
+  __typename?: 'DataHubUserExportEstimate';
+  /** The most one of the selection owner's exports may cost. */
+  allowance?: Maybe<Scalars['Int']['output']>;
+  /** What each priced board costs. */
+  board_credits?: Maybe<Array<DataHubBoardCredits>>;
+  /** How many boards the selection covers. */
+  boards_count?: Maybe<Scalars['Int']['output']>;
+  /** The account's export credits per day when it was priced. */
+  budget?: Maybe<Scalars['Int']['output']>;
+  /** What exporting the selection would cost. Null until priced. */
+  credits?: Maybe<Scalars['Int']['output']>;
+  /** Why it failed, when it did. */
+  failure?: Maybe<DataHubExportEstimateFailure>;
+  /** Identifies the selection that was priced. Compare with requested_fingerprint: an estimate already running for an earlier selection is answered instead of a new one. */
+  fingerprint?: Maybe<Scalars['String']['output']>;
+  /** When it finished. Null while running. */
+  finished_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** The boards that cost the most, heaviest first. */
+  heaviest_boards?: Maybe<Array<DataHubHeavyBoard>>;
+  /** The estimate. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Whether pricing stopped early, so `credits` is a lower bound. */
+  is_partial?: Maybe<Scalars['Boolean']['output']>;
+  /** How far it has got, while running. */
+  progress?: Maybe<DataHubExportEstimateProgress>;
+  /** What the account had left of them today when it was priced: whether a run would start now. */
+  remaining_today?: Maybe<Scalars['Int']['output']>;
+  /** Identifies the selection this request asked to price. */
+  requested_fingerprint?: Maybe<Scalars['String']['output']>;
+  /** When pricing started. */
+  started_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Where the estimate is. */
+  status?: Maybe<DataHubExportEstimateStatus>;
+};
+
+/** One workspace in an export selection, whole or in part. */
+export type DataHubWorkspaceSelection = {
+  __typename?: 'DataHubWorkspaceSelection';
+  /** Individual boards exported, when not the whole workspace. */
+  board_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Folders whose boards are exported, when not the whole workspace. */
+  folder_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Whether every board in the workspace is exported, including boards added later. When true, folder_ids and board_ids are empty. */
+  include_all_boards?: Maybe<Scalars['Boolean']['output']>;
+  /** The monday workspace. */
+  workspace_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** One workspace to export, whole or in part. */
+export type DataHubWorkspaceSelectionInput = {
+  /** Individual boards to export, when not the whole workspace. */
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Folders whose boards to export, when not the whole workspace. */
+  folder_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Export every board in the workspace, including boards added later. When false, name at least one folder or board. */
+  include_all_boards: Scalars['Boolean']['input'];
+  /** The monday workspace. */
+  workspace_id: Scalars['ID']['input'];
+};
+
+/** A board view (tab) that contains widgets not supported on a DataSet board. */
+export type DataSetUnsupportedBoardView = {
+  __typename?: 'DataSetUnsupportedBoardView';
+  /** The board view's unique identifier */
+  id: Scalars['ID']['output'];
+  /** The board view's name */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Every unsupported widget inside this view */
+  unsupported_widgets: Array<DataSetUnsupportedWidget>;
+};
+
+/** A widget that is not supported on a DataSet board and must be removed before conversion. */
+export type DataSetUnsupportedWidget = {
+  __typename?: 'DataSetUnsupportedWidget';
+  /** The widget's unique identifier */
+  id: Scalars['ID']['output'];
+  /** The widget (overview section) type */
+  type?: Maybe<Scalars['String']['output']>;
+};
+
+/** Input for specifying a data source for a multi-board vibe app */
+export type DataSourceInput = {
+  /** The ID of the data source (e.g. board ID) */
+  id: Scalars['String']['input'];
+  /** The type of data source */
+  type: MondayDataSourceType;
+};
+
+/** A data view that aggregates data from multiple sources into a unified structure. */
+export type DataView = {
+  __typename?: 'DataView';
+  /** The account identifier. */
+  account_id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the data view is archived. */
+  archived?: Maybe<Scalars['Boolean']['output']>;
+  /** The authorization object associated with a data view. */
+  authorization_object?: Maybe<DataViewAuthorizationObject>;
+  /** The date and time of creation. */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** The user identifier of the creator. */
+  created_by?: Maybe<Scalars['Int']['output']>;
+  /** The description of the data view. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** The unique identifier of the data view. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The name of the data view. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The revision number of the data view. */
+  revision?: Maybe<Scalars['Int']['output']>;
+  /** The paginated sources of the data view. */
+  sources?: Maybe<DataViewPaginatedSources>;
+  /** The materialized view id for the subitem relation type. */
+  subitems_mv_id?: Maybe<Scalars['ID']['output']>;
+  /** The materialized view state for the subitem relation type. */
+  subitems_mv_state?: Maybe<Scalars['String']['output']>;
+  /** The target schema for the subitem relation type. */
+  subitems_target?: Maybe<DataViewTarget>;
+  /** The target schema of the data view. */
+  target?: Maybe<DataViewTarget>;
+  /** The date and time of the last update. */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** The added target column plus the per-source mappings that were auto-created for it. */
+export type DataViewAddTargetColumnResult = {
+  __typename?: 'DataViewAddTargetColumnResult';
+  /** The column that was added to the target. */
+  column?: Maybe<DataViewColumn>;
+  /** One entry per standalone source that the new column could be auto-mapped to. Sources with no matching column are omitted. */
+  sources?: Maybe<Array<DataViewAddTargetColumnSourceMapping>>;
+};
+
+/** A mapping auto-created for one source when the target column was added. */
+export type DataViewAddTargetColumnSourceMapping = {
+  __typename?: 'DataViewAddTargetColumnSourceMapping';
+  /** The mapping created between the source column and the new target column. */
+  mapping?: Maybe<DataViewColumnMapping>;
+  /** The source the mapping was created for. */
+  source_id?: Maybe<DataViewSourceId>;
+};
+
+/** The kind of object that authorizes access to a data view. */
+export enum DataViewAuthorizationKind {
+  /** A monday.com board. */
+  Board = 'BOARD',
+  /** A monday.com overview. */
+  Overview = 'OVERVIEW',
+  VibeApp = 'VIBE_APP'
+}
+
+/** The authorization object associated with a data view. */
+export type DataViewAuthorizationObject = {
+  __typename?: 'DataViewAuthorizationObject';
+  /** The identifier of the authorization object. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The type of the authorization object. */
+  type?: Maybe<Scalars['String']['output']>;
+};
+
+/** The authorization object that gates access to the data view. */
+export type DataViewAuthorizationObjectInput = {
+  /** The identifier of the authorization object. */
+  id: Scalars['ID']['input'];
+  /** The type of the authorization object. */
+  type: DataViewAuthorizationKind;
+};
+
+/** The result of calculating a data view target schema and per-source column mappings. */
+export type DataViewAutomapping = {
+  __typename?: 'DataViewAutomapping';
+  /** The calculated sources with their mappings and errors. */
+  sources?: Maybe<DataViewAutomappingSources>;
+  /** The calculated (or provided) target schema. */
+  target?: Maybe<DataViewTarget>;
+};
+
+/** The calculated sources of a data view automapping, each with its computed mappings and errors. */
+export type DataViewAutomappingSources = {
+  __typename?: 'DataViewAutomappingSources';
+  /** The calculated sources. */
+  items?: Maybe<Array<DataViewSource>>;
+};
+
+/** A column definition within a data view target. */
+export type DataViewColumn = {
+  __typename?: 'DataViewColumn';
+  /** Whether the column is archived. */
+  archived?: Maybe<Scalars['Boolean']['output']>;
+  /** The column model identifier. */
+  column_model_id?: Maybe<Scalars['ID']['output']>;
+  /** The column model strategy. */
+  column_model_strategy?: Maybe<Scalars['String']['output']>;
+  /** The column description. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** The global column identifier. */
+  global_column_id?: Maybe<Scalars['ID']['output']>;
+  /** The unique identifier of the column. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The column labels. */
+  labels?: Maybe<Scalars['JSON']['output']>;
+  /** The column label positions. */
+  labels_positions_v2?: Maybe<Scalars['JSON']['output']>;
+  /** The column settings. */
+  settings?: Maybe<Scalars['JSON']['output']>;
+  /** For mirror/lookup columns, the type of the column being displayed. */
+  sub_type?: Maybe<Scalars['String']['output']>;
+  /** The display title of the column. */
+  title?: Maybe<Scalars['String']['output']>;
+  /** The column type. */
+  type?: Maybe<Scalars['String']['output']>;
+  /** The numeric column unit settings. */
+  unit?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** A column definition within a data view target. */
+export type DataViewColumnInput = {
+  /** Whether the column is archived. */
+  archived?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The column model identifier. */
+  column_model_id?: InputMaybe<Scalars['ID']['input']>;
+  /** The column model strategy. */
+  column_model_strategy?: InputMaybe<Scalars['String']['input']>;
+  /** The column description. */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** The global column identifier. */
+  global_column_id?: InputMaybe<Scalars['ID']['input']>;
+  /** The unique identifier of the column. */
+  id: Scalars['ID']['input'];
+  /** The column labels. */
+  labels?: InputMaybe<Scalars['JSON']['input']>;
+  /** The column label positions. */
+  labels_positions_v2?: InputMaybe<Scalars['JSON']['input']>;
+  /** The column settings. */
+  settings?: InputMaybe<Scalars['JSON']['input']>;
+  /** For mirror/lookup columns, the type of the column being displayed; `resource` for a resource connect-boards column. */
+  sub_type?: InputMaybe<DataViewColumnSubType>;
+  /** The display title of the column. */
+  title?: InputMaybe<Scalars['String']['input']>;
+  /** The column type. */
+  type?: InputMaybe<Scalars['String']['input']>;
+  /** The numeric column unit settings. */
+  unit?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+/** A column-level error indicating an issue with a specific column in the source. */
+export type DataViewColumnLevelError = {
+  __typename?: 'DataViewColumnLevelError';
+  /** The identifier of the column with the error. */
+  column_id?: Maybe<Scalars['ID']['output']>;
+  /** The error code. */
+  error?: Maybe<Scalars['String']['output']>;
+  /** The error type discriminator. */
+  type?: Maybe<Scalars['String']['output']>;
+};
+
+/** A mapping between a source column and a target column. */
+export type DataViewColumnMapping = {
+  __typename?: 'DataViewColumnMapping';
+  /** The source column identifier. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** The target column identifier. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A mapping between a source column and a target column. */
+export type DataViewColumnMappingInput = {
+  /** The source column identifier. */
+  source_column_id: Scalars['ID']['input'];
+  /** The target column identifier. */
+  target_column_id: Scalars['ID']['input'];
+};
+
+/** The sub type of a data view column: for mirror/lookup columns, the type of the column being displayed; `resource` for a resource connect-boards column. */
+export enum DataViewColumnSubType {
+  AutoNumber = 'auto_number',
+  BoardRelation = 'board_relation',
+  Button = 'button',
+  Checkbox = 'checkbox',
+  ColorPicker = 'color_picker',
+  Country = 'country',
+  CreationLog = 'creation_log',
+  Date = 'date',
+  Dependency = 'dependency',
+  DirectDoc = 'direct_doc',
+  Doc = 'doc',
+  Dropdown = 'dropdown',
+  Email = 'email',
+  File = 'file',
+  Formula = 'formula',
+  Group = 'group',
+  Hour = 'hour',
+  Integration = 'integration',
+  ItemAssignees = 'item_assignees',
+  ItemId = 'item_id',
+  LastUpdated = 'last_updated',
+  Link = 'link',
+  Location = 'location',
+  LongText = 'long_text',
+  Mirror = 'mirror',
+  Name = 'name',
+  Numbers = 'numbers',
+  People = 'people',
+  Person = 'person',
+  Phone = 'phone',
+  Progress = 'progress',
+  Rating = 'rating',
+  /** A resource connect-boards column. */
+  Resource = 'resource',
+  Status = 'status',
+  Subtasks = 'subtasks',
+  Tags = 'tags',
+  Team = 'team',
+  Text = 'text',
+  TimeTracking = 'time_tracking',
+  Timeline = 'timeline',
+  Unsupported = 'unsupported',
+  Vote = 'vote',
+  Week = 'week',
+  WorldClock = 'world_clock'
+}
+
+/** A column to add to a data view target. Unlike DataViewColumnInput, `id` is optional: when omitted the server generates one from the column type. */
+export type DataViewNewTargetColumnInput = {
+  /** Whether the column is archived. */
+  archived?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The column model identifier. */
+  column_model_id?: InputMaybe<Scalars['ID']['input']>;
+  /** The column model strategy. */
+  column_model_strategy?: InputMaybe<Scalars['String']['input']>;
+  /** The column description. */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** The global column identifier. */
+  global_column_id?: InputMaybe<Scalars['ID']['input']>;
+  /** The column identifier. Generated by the server when omitted. */
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** The column labels. */
+  labels?: InputMaybe<Scalars['JSON']['input']>;
+  /** The column label positions. */
+  labels_positions_v2?: InputMaybe<Scalars['JSON']['input']>;
+  /** The column settings. */
+  settings?: InputMaybe<Scalars['JSON']['input']>;
+  /** For mirror/lookup columns, the type of the column being displayed; `resource` for a resource connect-boards column. */
+  sub_type?: InputMaybe<DataViewColumnSubType>;
+  /** The display title of the column. */
+  title?: InputMaybe<Scalars['String']['input']>;
+  /** The column type. */
+  type?: InputMaybe<Scalars['String']['input']>;
+  /** The numeric column unit settings. */
+  unit?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+/** A paginated list of data view sources. */
+export type DataViewPaginatedSources = {
+  __typename?: 'DataViewPaginatedSources';
+  /** The data view sources for the current page. */
+  items?: Maybe<Array<DataViewSource>>;
+  /** The pagination metadata. */
+  pagination?: Maybe<DataViewPaginationMetadata>;
+};
+
+/** Pagination metadata for data view sources. */
+export type DataViewPaginationMetadata = {
+  __typename?: 'DataViewPaginationMetadata';
+  /** The current page number. */
+  page?: Maybe<Scalars['Int']['output']>;
+  /** The number of items per page. */
+  page_size?: Maybe<Scalars['Int']['output']>;
+  /** The total number of items. */
+  total_count?: Maybe<Scalars['Int']['output']>;
+  /** The total number of pages. */
+  total_pages?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Why a source was not restored with its data view. */
+export enum DataViewRestoreDroppedReason {
+  /** The caller passed include_source_ids and this source was not among them. */
+  NotIncluded = 'NOT_INCLUDED',
+  /** The board or entity behind the source no longer exists. */
+  ProjectDeleted = 'PROJECT_DELETED'
+}
+
+/** A source that was on the deleted data view but was not restored with it. */
+export type DataViewRestoreDroppedSource = {
+  __typename?: 'DataViewRestoreDroppedSource';
+  /** Why the source was dropped. */
+  reason?: Maybe<DataViewRestoreDroppedReason>;
+  /** The identifier of the source that was dropped. */
+  source_id?: Maybe<DataViewSourceId>;
+};
+
+/** A mapping that could not be re-established on restore. */
+export type DataViewRestoreMappingError = {
+  __typename?: 'DataViewRestoreMappingError';
+  /** The target column the mapping pointed at. */
+  column_id?: Maybe<Scalars['ID']['output']>;
+  /** The source whose mapping could not be restored. */
+  source_id?: Maybe<DataViewSourceId>;
+};
+
+/** The outcome of restoring a deleted data view. */
+export type DataViewRestoreResult = {
+  __typename?: 'DataViewRestoreResult';
+  /** The restored data view. */
+  data_view?: Maybe<DataView>;
+  /** The sources that were not restored, and why. Empty when everything was restored. */
+  dropped?: Maybe<Array<DataViewRestoreDroppedSource>>;
+  /** The mappings that could not be re-established. Empty when every mapping was restored. */
+  mapping_errors?: Maybe<Array<DataViewRestoreMappingError>>;
+};
+
+/** A union of possible data view source types. */
+export type DataViewSource = ChildBoardDataViewSource | EntityDataViewSource | StandaloneBoardDataViewSource;
+
+/** A column of a data view source, used to render source column options. */
+export type DataViewSourceColumn = {
+  __typename?: 'DataViewSourceColumn';
+  /** The column identifier. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** For a mirror column, the column type it displays (e.g. color, numeric, date, timerange, multiple-person). Null for every other column type. */
+  sub_type?: Maybe<Scalars['String']['output']>;
+  /** The column title. */
+  title?: Maybe<Scalars['String']['output']>;
+  /** The column type. */
+  type?: Maybe<Scalars['String']['output']>;
+  /** Set when the column is listed for context but cannot be mapped. Null when it can. */
+  unavailable?: Maybe<DataViewSourceColumnUnavailable>;
+};
+
+/** Why a source column is listed but cannot be chosen for mapping. */
+export type DataViewSourceColumnUnavailable = {
+  __typename?: 'DataViewSourceColumnUnavailable';
+  /** Why the column cannot be chosen. Clients should key off this, not the reason. */
+  code?: Maybe<DataViewSourceColumnUnavailableCode>;
+  /** A human-readable detail of why. Not localized; clients should key off the code. */
+  reason?: Maybe<Scalars['String']['output']>;
+};
+
+/** Why a source column is listed but cannot be chosen for mapping. */
+export enum DataViewSourceColumnUnavailableCode {
+  /** The column was deleted from the board. */
+  ColumnDeleted = 'COLUMN_DELETED',
+  /** The formula is not valid. */
+  FormulaInvalid = 'FORMULA_INVALID',
+  /** The formula depends on columns nested deeper than is supported. */
+  FormulaMaxDepthExceeded = 'FORMULA_MAX_DEPTH_EXCEEDED',
+  /** The formula references a column that does not exist. */
+  FormulaMissingColumn = 'FORMULA_MISSING_COLUMN',
+  /** The formula reads a column type that cannot be materialized. */
+  FormulaUnsupportedColumnType = 'FORMULA_UNSUPPORTED_COLUMN_TYPE',
+  /** The formula uses a function that cannot be materialized. */
+  FormulaUnsupportedFunction = 'FORMULA_UNSUPPORTED_FUNCTION',
+  /** The formula reads a column in a way that cannot be materialized. */
+  FormulaUnsupportedReference = 'FORMULA_UNSUPPORTED_REFERENCE',
+  /** The formula uses a value that is not a column, such as the board or group name, which cannot be materialized. */
+  FormulaUnsupportedStaticReference = 'FORMULA_UNSUPPORTED_STATIC_REFERENCE'
+}
+
+/** A union of possible source errors. */
+export type DataViewSourceError = DataViewColumnLevelError;
+
+/** The identifier of a data view source, consisting of an id and type that uniquely identify the source */
+export type DataViewSourceId = {
+  __typename?: 'DataViewSourceId';
+  /** The object identifier. */
+  object_id?: Maybe<Scalars['ID']['output']>;
+  /** The object type. */
+  object_type?: Maybe<Scalars['String']['output']>;
+};
+
+/** The identifier of a data view source, consisting of an id and type that uniquely identify the source. */
+export type DataViewSourceIdInput = {
+  /** The object identifier. */
+  object_id: Scalars['ID']['input'];
+  /** The object type. */
+  object_type: DataViewSourceKind;
+};
+
+/** A source to include in a data view. */
+export type DataViewSourceInput = {
+  /** The column mappings for this source. If omitted, mappings are auto-calculated by the server. */
+  mappings?: InputMaybe<Array<DataViewColumnMappingInput>>;
+  /** main (default) or subitem — the source relation type. */
+  relation_type?: InputMaybe<DataViewSourceRelationType>;
+  /** The source identifier. */
+  source_id: DataViewSourceIdInput;
+};
+
+/** The kind of object backing a data view source. */
+export enum DataViewSourceKind {
+  /** A monday.com board. */
+  Board = 'BOARD',
+  /** A data entity (schema-type source). */
+  DataEntity = 'DATA_ENTITY'
+}
+
+/** The relation type of a data view source. */
+export enum DataViewSourceRelationType {
+  /** The main/items relation. */
+  Main = 'MAIN',
+  /** The subitems relation. */
+  Subitem = 'SUBITEM'
+}
+
+/** A source already attached to a data view, whose column mappings are being replaced. Unlike DataViewSourceInput, mappings are required: omitting them would leave the stored mappings untouched, making the update a no-op. */
+export type DataViewSourceUpdateInput = {
+  /** The full set of column mappings for this source. Replaces the stored mappings entirely. */
+  mappings: Array<DataViewColumnMappingInput>;
+  /** The source identifier. Must already be attached to the data view. */
+  source_id: DataViewSourceIdInput;
+};
+
+/** The structure of a data view: per source, the mapped columns and — for entities — the boards behind it. Deleted and archived boards are omitted. */
+export type DataViewStructure = {
+  __typename?: 'DataViewStructure';
+  /** The sources of the data view, in the data view’s own order. */
+  sources?: Maybe<Array<DataViewStructureSource>>;
+};
+
+/** The resolved structure of a single data view source. */
+export type DataViewStructureSource = {
+  __typename?: 'DataViewStructureSource';
+  /** Only the source columns that are mapped into the target. Fields the structure lookup does not resolve — such as archived, description and the column model fields — are always null here. */
+  columns?: Maybe<Array<DataViewColumn>>;
+  /** The boards implementing this entity. Present only when source_kind is ENTITY. */
+  managed_board_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** The column mappings for this source. */
+  mappings?: Maybe<Array<DataViewColumnMapping>>;
+  /** The source identifier. */
+  source_id?: Maybe<DataViewSourceId>;
+  /** How this source is grouped. */
+  source_kind?: Maybe<DataViewStructureSourceKind>;
+};
+
+/** How the structure endpoint groups a data view source. */
+export enum DataViewStructureSourceKind {
+  /** An entity, with its implementing boards listed in managed_board_ids. */
+  Entity = 'ENTITY',
+  /** A board attached directly to the data view. */
+  StandaloneBoard = 'STANDALONE_BOARD'
+}
+
+/** The target schema of a data view, defining the unified column structure. */
+export type DataViewTarget = {
+  __typename?: 'DataViewTarget';
+  /** The column configurations for the target. */
+  column_configurations?: Maybe<Scalars['JSON']['output']>;
+  /** The columns in the target schema. */
+  columns?: Maybe<Array<DataViewColumn>>;
+};
+
+/** The editable properties of an existing data view target column. */
+export type DataViewTargetColumnChangesInput = {
+  /** The new description. Pass null to clear it. */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** The new display title. */
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The target schema of a data view, defining the unified column structure. */
+export type DataViewTargetInput = {
+  /** The column configurations for the target, keyed by column id. */
+  column_configurations?: InputMaybe<Scalars['JSON']['input']>;
+  /** The columns in the target schema. */
+  columns: Array<DataViewColumnInput>;
+};
+
+/** Details of why a validation check did not pass. */
+export type DataViewValidationFailure = {
+  __typename?: 'DataViewValidationFailure';
+  /** The input field the failure relates to. */
+  field?: Maybe<Scalars['String']['output']>;
+  /** Present only when the failure is a sources limit breach. */
+  limit_details?: Maybe<DataViewValidationLimitDetails>;
+  /** A human readable explanation of the failure. */
+  reason?: Maybe<Scalars['String']['output']>;
+};
+
+/** The counts behind a sources limit failure. */
+export type DataViewValidationLimitDetails = {
+  __typename?: 'DataViewValidationLimitDetails';
+  /** The number of sources already on the data view. */
+  current?: Maybe<Scalars['Int']['output']>;
+  /** The maximum number of sources allowed for this account. */
+  limit?: Maybe<Scalars['Int']['output']>;
+  /** The number of sources the caller asked to add. */
+  requested?: Maybe<Scalars['Int']['output']>;
+};
+
+/** The outcome of a data view validation check. */
+export type DataViewValidationResult = {
+  __typename?: 'DataViewValidationResult';
+  /** Present only when `valid` is false. */
+  invalid_result?: Maybe<DataViewValidationFailure>;
+  /** Whether the validation passed. */
+  valid?: Maybe<Scalars['Boolean']['output']>;
+};
 
 /** Answer for a date question. */
 export type DateAnswerInput = {
@@ -3755,6 +9539,13 @@ export type DeleteWorkflowResult = {
   is_success: Scalars['Boolean']['output'];
 };
 
+/** Represents a document block that was successfully deleted. */
+export type DeletedDocBlock = {
+  __typename?: 'DeletedDocBlock';
+  /** The deleted block's unique identifier. */
+  id: Scalars['ID']['output'];
+};
+
 /** A department in the account. */
 export type Department = {
   __typename?: 'Department';
@@ -3861,6 +9652,13 @@ export type DependencyConfig = {
   orderedMandatoryFields?: Maybe<Array<DependencyField>>;
 };
 
+/** A single cycle in the board dependency graph */
+export type DependencyCycle = {
+  __typename?: 'DependencyCycle';
+  /** The ordered items forming the cycle */
+  path?: Maybe<Array<CycleEdge>>;
+};
+
 /** A dependency edge representing a predecessor relationship between two items */
 export type DependencyEdge = {
   __typename?: 'DependencyEdge';
@@ -3883,12 +9681,39 @@ export type DependencyField = {
   targetFieldKey?: Maybe<Scalars['String']['output']>;
 };
 
+/** Represents a dependency link between two items, including the relationship type and lag. */
+export type DependencyLink = {
+  __typename?: 'DependencyLink';
+  /** The dependency relationship type (0=FS, 1=SS, 2=FF, 3=SF). */
+  dependency_type?: Maybe<Scalars['Int']['output']>;
+  /** The lag in days between the dependent items. */
+  lag?: Maybe<Scalars['Int']['output']>;
+  /** The ID of the linked dependent item. */
+  linked_item_id: Scalars['ID']['output'];
+};
+
 /** Input type for updating a single pulse dependency value */
 export type DependencyPulseValueInput = {
   /** The ID of the pulse to update the dependency value for */
   pulseId: Scalars['ID']['input'];
   /** The value of the dependency pulse value to update */
   value: DependencyValueInput;
+};
+
+/** The type of the dependency related column */
+export enum DependencyRelatedColumnTypes {
+  /** Date column */
+  Date = 'DATE',
+  /** Timeline column */
+  Timeline = 'TIMELINE'
+}
+
+/** The value of the dependency related column. when updating a date column the from and to fields should have the same value */
+export type DependencyRelatedValueInput = {
+  /** From value */
+  from?: InputMaybe<Scalars['String']['input']>;
+  /** To value */
+  to?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Type of dependency relationship between items */
@@ -3907,6 +9732,8 @@ export type DependencyValue = ColumnValue & {
   __typename?: 'DependencyValue';
   /** The column that this value belongs to. */
   column: Column;
+  /** The linked items with dependency metadata (type and lag). */
+  dependency_links: Array<DependencyLink>;
   /** A string representing all the names of the linked items, separated by commas */
   display_value: Scalars['String']['output'];
   /** The column's unique identifier. */
@@ -3935,9 +9762,36 @@ export type DependencyValueInput = {
   removed_pulse?: InputMaybe<Array<UpdateDependencyColumnInput>>;
 };
 
+/** Result of a deployment operation */
+export type DeploymentResult = {
+  __typename?: 'DeploymentResult';
+  /** Whether the operation was successful */
+  success?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Result of detaching managed workflows from a template for a given host instance */
+export type DetachWorkflowsFromTemplateResult = {
+  __typename?: 'DetachWorkflowsFromTemplateResult';
+  /** Number of workflows successfully detached from template */
+  workflows_detached_count: Scalars['Int']['output'];
+  /** Number of workflows that failed to detach */
+  workflows_failed_count: Scalars['Int']['output'];
+};
+
+/** An app version */
+export type DeveloperAppVersion = {
+  __typename?: 'DeveloperAppVersion';
+  /** The unique identifier of the app version */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The current lifecycle status of this app version */
+  status?: Maybe<AppVersionStatus>;
+};
+
 /** A document block that was changed between two versions, including its content and what type of change occurred. */
 export type DiffBlock = {
   __typename?: 'DiffBlock';
+  /** The ID of the AI agent that made the change to this block, or null if the change was made by a user. */
+  agent_id?: Maybe<Scalars['ID']['output']>;
   /** The changes that occurred to this block (added, deleted, or changed). */
   changes?: Maybe<BlockChanges>;
   /** The block content as a JSON string. */
@@ -3950,6 +9804,8 @@ export type DiffBlock = {
   summary?: Maybe<Scalars['String']['output']>;
   /** The type of block (e.g., text, image, list). */
   type?: Maybe<Scalars['String']['output']>;
+  /** The ID of the user who made the change to this block, or null if not available. */
+  user_id?: Maybe<Scalars['ID']['output']>;
 };
 
 export type DirectDocValue = ColumnValue & {
@@ -3983,6 +9839,8 @@ export type DirectoryResource = {
   location?: Maybe<Scalars['String']['output']>;
   /** The name of the directory resource. */
   name: Scalars['String']['output'];
+  /** The type of the resource (user, viewer, or guest). */
+  resource_type?: Maybe<DirectoryResourceKind>;
   /** The skills of the directory resource. */
   skills?: Maybe<Array<Scalars['String']['output']>>;
 };
@@ -3995,6 +9853,16 @@ export enum DirectoryResourceAttribute {
   Location = 'LOCATION',
   /** Represents the resource directory skills attribute. */
   Skills = 'SKILLS'
+}
+
+/** The type of a directory resource */
+export enum DirectoryResourceKind {
+  /** A guest user */
+  Guest = 'GUEST',
+  /** A member or admin user */
+  User = 'USER',
+  /** A view-only user */
+  Viewer = 'VIEWER'
 }
 
 /** Paginated response containing directory resources and cursor for next page */
@@ -4022,6 +9890,20 @@ export type DisabledReasonInput = {
   edit_settings?: InputMaybe<Scalars['String']['input']>;
   /** Reason why the column title cannot be edited */
   edit_title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type DiscardObjectSchemaBoardChangesInput = {
+  /** The template's board. */
+  editor_board_id: Scalars['ID']['input'];
+  /** The object schema the board follows. */
+  object_schema_id: Scalars['ID']['input'];
+};
+
+/** Payload returned after disconnecting an external agent */
+export type DisconnectExternalAgentPayload = {
+  __typename?: 'DisconnectExternalAgentPayload';
+  /** Whether the disconnection was successful */
+  success?: Maybe<Scalars['Boolean']['output']>;
 };
 
 /** The period of a discount */
@@ -4109,6 +9991,17 @@ export enum DocKind {
   /** Shareable document */
   Share = 'share'
 }
+
+/** Object link data for a doc attached to a column - contains the parent board, item, and column identifiers. */
+export type DocObjectLink = {
+  __typename?: 'DocObjectLink';
+  /** The ID of the doc column on the item. */
+  column_id: Scalars['ID']['output'];
+  /** The ID of the item the doc is attached to. */
+  item_id: Scalars['ID']['output'];
+  /** The object ID of the parent board that contains the doc column. */
+  parent_object_id: Scalars['ID']['output'];
+};
 
 /** A single restoring point (snapshot) in the document version history. Represents a group of changes made within a time window, including which users made changes. */
 export type DocRestoringPoint = {
@@ -4200,10 +10093,10 @@ export enum DocsOrderBy {
 
 /**
  * Represents a monday.com doc - a rich-text page built from editable blocks (text, files, embeds, etc.).
- *   A doc can belong to:
- *   (1) a workspace (left-pane doc),
- *   (2) an item (doc on column),
- *   (3) a board view (doc as a board view).
+ * A doc can belong to:
+ * (1) a workspace (left-pane doc),
+ * (2) an item (doc on column),
+ * (3) a board view (doc as a board view).
  */
 export type Document = {
   __typename?: 'Document';
@@ -4249,10 +10142,10 @@ export type Document = {
 
 /**
  * Represents a monday.com doc - a rich-text page built from editable blocks (text, files, embeds, etc.).
- *   A doc can belong to:
- *   (1) a workspace (left-pane doc),
- *   (2) an item (doc on column),
- *   (3) a board view (doc as a board view).
+ * A doc can belong to:
+ * (1) a workspace (left-pane doc),
+ * (2) an item (doc on column),
+ * (3) a board view (doc as a board view).
  */
 export type DocumentBlocksArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
@@ -4447,6 +10340,19 @@ export enum EffortUnit {
   Weekly = 'WEEKLY'
 }
 
+/** Email metadata for email-type timeline items. */
+export type EmailTimelineItemMetadata = {
+  __typename?: 'EmailTimelineItemMetadata';
+  /** List of BCC email addresses. */
+  bcc?: Maybe<Array<Scalars['String']['output']>>;
+  /** List of CC email addresses. */
+  cc?: Maybe<Array<Scalars['String']['output']>>;
+  /** The email sender address. */
+  from?: Maybe<Scalars['String']['output']>;
+  /** List of recipient email addresses. */
+  to?: Maybe<Array<Scalars['String']['output']>>;
+};
+
 export type EmailValue = ColumnValue & {
   __typename?: 'EmailValue';
   /** The column that this value belongs to. */
@@ -4467,6 +10373,15 @@ export type EmailValue = ColumnValue & {
   updated_at?: Maybe<Scalars['Date']['output']>;
   /** The column's raw value in JSON format. */
   value?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** The result of turning on scale mode for a connect boards column */
+export type EnableConnectBoardsScaleModeResult = {
+  __typename?: 'EnableConnectBoardsScaleModeResult';
+  /** The data view the column now reads its connected items through */
+  data_view: DataView;
+  /** The column's mirror columns that couldn't be pointed at a data view column. Each one needs a column picked in its settings. */
+  skipped_mirror_column_ids: Array<Scalars['ID']['output']>;
 };
 
 /** Result of enhancing a prompt with AI capabilities */
@@ -4497,6 +10412,23 @@ export type EnrollToSequenceResult = {
   succeeded_item_ids?: Maybe<Array<Scalars['ID']['output']>>;
 };
 
+/** A schema-type data view source. */
+export type EntityDataViewSource = {
+  __typename?: 'EntityDataViewSource';
+  /** Number of child board sources under this schema. */
+  children_count?: Maybe<Scalars['Int']['output']>;
+  /** The live columns of this source. Populated by the automapping query. */
+  columns?: Maybe<Array<DataViewSourceColumn>>;
+  /** The errors associated with this source. */
+  errors?: Maybe<Array<DataViewSourceError>>;
+  /** The column mappings for this source. */
+  mappings?: Maybe<Array<DataViewColumnMapping>>;
+  /** Whether this source has the main (items) or subitem relation type. */
+  relation_type?: Maybe<DataViewSourceRelationType>;
+  /** The source identifier. */
+  source_id?: Maybe<DataViewSourceId>;
+};
+
 /** Input type for entity ID mapping. */
 export type EntityIdMappingInput = {
   /** The new ID of the entity. */
@@ -4504,6 +10436,115 @@ export type EntityIdMappingInput = {
   /** The old ID of the entity. */
   oldId: Scalars['String']['input'];
 };
+
+/** An entity's generated knowledge document — a digest of its structure, flows, and business context. */
+export type EntityKnowledge = {
+  __typename?: 'EntityKnowledge';
+  /** Coarse access classification of the knowledge document's source entity. */
+  access_tier?: Maybe<EntityKnowledgeAccessTier>;
+  /** Seconds since this knowledge document was last generated. */
+  age_seconds?: Maybe<Scalars['Int']['output']>;
+  /** The identifier of the entity this knowledge document was generated for. */
+  entity_id?: Maybe<Scalars['ID']['output']>;
+  /** The entity's human-readable name, when known. */
+  entity_name?: Maybe<Scalars['String']['output']>;
+  /** The kind of entity this knowledge document was generated for. */
+  entity_type?: Maybe<EntityKnowledgeType>;
+  /** When this knowledge document is next due for revalidation. */
+  expires_at?: Maybe<Scalars['Date']['output']>;
+  /** The sections making up this knowledge document. Pass `keys` to return only those sections. */
+  sections?: Maybe<Array<EntityKnowledgeSection>>;
+  /** Freshness of this served knowledge document. */
+  status?: Maybe<EntityKnowledgeStatus>;
+  /** A high-level digest of the whole knowledge document. */
+  summary?: Maybe<Scalars['String']['output']>;
+  /** Seconds this knowledge document is considered fresh for once generated. */
+  ttl_seconds?: Maybe<Scalars['Int']['output']>;
+};
+
+
+/** An entity's generated knowledge document — a digest of its structure, flows, and business context. */
+export type EntityKnowledgeSectionsArgs = {
+  keys?: InputMaybe<Array<EntityKnowledgeSectionKey>>;
+};
+
+/** Coarse access classification of an entity knowledge document. */
+export enum EntityKnowledgeAccessTier {
+  /** Generated from a public board or an open workspace. */
+  Public = 'PUBLIC',
+  /** Generated from a private/shareable board or a closed workspace. */
+  Restricted = 'RESTRICTED'
+}
+
+/** One section of an entity knowledge document — a self-contained facet such as structure or column dictionary. */
+export type EntityKnowledgeSection = {
+  __typename?: 'EntityKnowledgeSection';
+  /** The prose Markdown body. Present only when `kind` is MARKDOWN. */
+  body_markdown?: Maybe<Scalars['String']['output']>;
+  /** Confidence in this section, from 0 to 1. Behaviour-derived sections score below 1. */
+  confidence?: Maybe<Scalars['Float']['output']>;
+  /** The structured payload as a JSON object. Present only when `kind` is STRUCTURED. Example shape: `{ "columns": [{ "id": "status", "title": "Status", "type": "status" }] }`. */
+  data_json?: Maybe<Scalars['JSON']['output']>;
+  /** The section's stable identifier. */
+  key?: Maybe<EntityKnowledgeSectionKey>;
+  /** Whether this section carries prose Markdown or a structured JSON payload. */
+  kind?: Maybe<EntityKnowledgeSectionKind>;
+  /** The section's human-readable title. */
+  title?: Maybe<Scalars['String']['output']>;
+  /** ISO timestamp of when this section's content last changed. */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** A knowledge-document section's stable identifier. */
+export enum EntityKnowledgeSectionKey {
+  /** Workspace map of boards and docs. */
+  BoardDocsMap = 'BOARD_DOCS_MAP',
+  /** Board business context. */
+  BusinessContext = 'BUSINESS_CONTEXT',
+  /** Workspace business goal. */
+  BusinessGoal = 'BUSINESS_GOAL',
+  /** Board column dictionary. */
+  ColumnDictionary = 'COLUMN_DICTIONARY',
+  /** Workflows detected across a workspace. */
+  DetectedWorkflows = 'DETECTED_WORKFLOWS',
+  /** Knowledge extracted from a workdoc. */
+  ExtractedKnowledge = 'EXTRACTED_KNOWLEDGE',
+  /** Board lifecycle and workflow. */
+  LifecycleWorkflow = 'LIFECYCLE_WORKFLOW',
+  /** Workspace overview, composed from member boards. */
+  Overview = 'OVERVIEW',
+  /** People and roles across a workspace. */
+  PeopleAndRoles = 'PEOPLE_AND_ROLES',
+  /** People and roles on a board. */
+  PeopleRoles = 'PEOPLE_ROLES',
+  /** Boards this board connects to. */
+  RelatedBoards = 'RELATED_BOARDS',
+  /** Workdoc provenance metadata. */
+  WorkdocMetadata = 'WORKDOC_METADATA'
+}
+
+/** A section's body shape. */
+export enum EntityKnowledgeSectionKind {
+  /** The section body is prose Markdown, in `body_markdown`. */
+  Markdown = 'MARKDOWN',
+  /** The section body is a queryable JSON object, in `data_json`. */
+  Structured = 'STRUCTURED'
+}
+
+/** Freshness of a served entity. */
+export enum EntityKnowledgeStatus {
+  /** The entity reflects the current source content. */
+  Fresh = 'FRESH',
+  /** The entity is being served from cache while a background revalidation is in flight; content may lag the source. */
+  Stale = 'STALE'
+}
+
+/** The kind of the knowledge entity. */
+export enum EntityKnowledgeType {
+  Board = 'BOARD',
+  Workdoc = 'WORKDOC',
+  Workspace = 'WORKSPACE'
+}
 
 /** User-facing error with code and optional path */
 export type Error = {
@@ -4537,6 +10578,13 @@ export type Event = {
   updated_at?: Maybe<Scalars['String']['output']>;
 };
 
+/** Event counts grouped by the requested dimension */
+export type EventCountsResult = {
+  __typename?: 'EventCountsResult';
+  /** Explicit mode (IDs supplied): one bucket per requested ID, count 0 for IDs with no events. Discovery mode (group_by USER without user_ids): top-N users active on the given boards. */
+  buckets?: Maybe<Array<GroupCountBucket>>;
+};
+
 /** Paginated export of events */
 export type EventsExport = {
   __typename?: 'EventsExport';
@@ -4550,12 +10598,44 @@ export type EventsExport = {
   total?: Maybe<Scalars['Int']['output']>;
 };
 
+/** Reference to a started async board export. Poll export_job_status with the job_id until the status is COMPLETED, FAILED, or CANCELLED. fetch_export_job_status is a deprecated alias reachable only on dev. */
+export type ExportAsyncJob = {
+  __typename?: 'ExportAsyncJob';
+  /** Opaque identifier for this export job. Pass to export_job_status. */
+  job_id?: Maybe<Scalars['ID']['output']>;
+};
+
 /** Result of a board export operation */
 export type ExportBoardResult = {
   __typename?: 'ExportBoardResult';
   /** URL to download the exported Excel file */
   download_url?: Maybe<Scalars['String']['output']>;
   /** Expiration timestamp of the download URL */
+  expires_at?: Maybe<Scalars['String']['output']>;
+};
+
+/** Structured reason an async export job failed. */
+export enum ExportFailureReason {
+  /** The caller lost permission to read the board. */
+  BoardInaccessible = 'BOARD_INACCESSIBLE',
+  /** The board is deleted or archived. */
+  BoardUnavailable = 'BOARD_UNAVAILABLE',
+  /** An unexpected internal error occurred. Retry the mutation. */
+  InternalError = 'INTERNAL_ERROR',
+  /** The request was rejected during validation (e.g. unsupported CSV options). */
+  InvalidRequest = 'INVALID_REQUEST',
+  /** The board has more items than the export limit allows. */
+  ItemLimitExceeded = 'ITEM_LIMIT_EXCEEDED',
+  /** The board or a referenced resource could not be found. */
+  NotFound = 'NOT_FOUND'
+}
+
+/** A completed synchronous board export, ready to download. */
+export type ExportFile = {
+  __typename?: 'ExportFile';
+  /** Presigned URL to download the exported file. */
+  download_url?: Maybe<Scalars['String']['output']>;
+  /** When download_url stops working, ISO 8601. Re-export to get a new URL. */
   expires_at?: Maybe<Scalars['String']['output']>;
 };
 
@@ -4566,6 +10646,31 @@ export enum ExportFormat {
   /** Excel spreadsheet format (.xlsx). */
   Xlsx = 'XLSX'
 }
+
+/** Lifecycle status of an async board export job. Polling clients should treat COMPLETED, FAILED, and CANCELLED as terminal. */
+export enum ExportJobStatus {
+  /** The export was cancelled. */
+  Cancelled = 'CANCELLED',
+  /** The export finished successfully. download_url will be populated. */
+  Completed = 'COMPLETED',
+  /** The export failed. failure_reason and (when available) failure_message will be populated. */
+  Failed = 'FAILED',
+  /** The export is in progress. */
+  Running = 'RUNNING'
+}
+
+/** Status of an async board export job, including download URL when completed. */
+export type ExportJobStatusInfo = {
+  __typename?: 'ExportJobStatusInfo';
+  /** Presigned S3 download URL, available only when the job completed successfully and the URL has not yet expired. Returns null once expired — re-trigger the export to get a new one. */
+  download_url?: Maybe<Scalars['String']['output']>;
+  /** Human-readable error detail. Populated only when the job failed and the reason exposes safe text. */
+  failure_message?: Maybe<Scalars['String']['output']>;
+  /** Structured reason for failure. Populated only when the job failed. */
+  failure_reason?: Maybe<ExportFailureReason>;
+  /** Current job status. Terminal values: COMPLETED, FAILED, CANCELLED. */
+  status?: Maybe<ExportJobStatus>;
+};
 
 /** Response from exporting document content as markdown. Contains the generated markdown text or error details. */
 export type ExportMarkdownResult = {
@@ -4580,15 +10685,24 @@ export type ExportMarkdownResult = {
 
 /** Options for board export */
 export type ExportOptionsInput = {
+  /** Output format for connected items (Connect Boards) column values in CSV exports. NAME (the default) uses the linked items' display names; ID uses their IDs instead. Ignored for non-CSV formats. */
+  connected_item_column_format?: InputMaybe<ConnectedItemColumnFormat>;
   /** Header row format for CSV exports. Ignored for other formats. */
   header_row?: InputMaybe<HeaderFormat>;
+  /** Include item_id (and parent_item_id when subitems are enabled) columns at the end of CSV exports. */
+  include_item_identifiers?: InputMaybe<Scalars['Boolean']['input']>;
   /** Include subitems in the export */
   include_subitems?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Include updates/comments in the export */
+  /** Include updates/comments in the export. Requires export_format: XLSX. */
   include_updates?: InputMaybe<Scalars['Boolean']['input']>;
   /** Behavior for columns with no codec support in CSV exports. Ignored for other formats. */
   non_importable_columns?: InputMaybe<NonImportableColumns>;
+  /** Output format for people column values in CSV exports. When set to NAME, display names are used instead of IDs (e.g. "Alice Smith" instead of "user:123"). Ignored for non-CSV formats. */
+  people_column_format?: InputMaybe<PeopleColumnFormat>;
 };
+
+/** Result of create_board_export. Either a completed synchronous export (ExportFile) or a started async job (ExportAsyncJob). The server chooses which branch to return; callers MUST handle both. Use ... on ExportFile { download_url } and ... on ExportAsyncJob { job_id }. */
+export type ExportResult = ExportAsyncJob | ExportFile;
 
 /** Result of a single operation */
 export type ExtendTrialPeriod = {
@@ -4600,6 +10714,89 @@ export type ExtendTrialPeriod = {
   /** Result of a single operation */
   success: Scalars['Boolean']['output'];
 };
+
+/** Result of checking eligibility to enable Invite Users mode on a vibe app */
+export type ExternalAccessEligibility = {
+  __typename?: 'ExternalAccessEligibility';
+  /** Blockers preventing Invite Users mode; empty when ok is true */
+  blockers?: Maybe<Array<ExternalAccessEligibilityBlocker>>;
+  /** Whether the caller may enable Invite Users mode on this app */
+  ok?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Why the caller may not enable Invite Users mode on a vibe app */
+export enum ExternalAccessEligibilityBlocker {
+  AppDisabled = 'APP_DISABLED',
+  AppNotFound = 'APP_NOT_FOUND',
+  FeatureNotAvailable = 'FEATURE_NOT_AVAILABLE',
+  NotAppOwner = 'NOT_APP_OWNER',
+  NotOnCloudflare = 'NOT_ON_CLOUDFLARE',
+  NoPermission = 'NO_PERMISSION',
+  PasswordProtected = 'PASSWORD_PROTECTED'
+}
+
+/** An external user invited to access a vibe app */
+export type ExternalMember = {
+  __typename?: 'ExternalMember';
+  /** Display name of the external user */
+  display_name?: Maybe<Scalars['String']['output']>;
+  /** Email address of the external user */
+  email: Scalars['String']['output'];
+  /** ID of the external user. Pass it as `external_user_id` to `remove_external_member`. */
+  external_user_id: Scalars['ID']['output'];
+  /** Membership ID */
+  id: Scalars['ID']['output'];
+  /** User ID of the person who invited this external user */
+  invited_by_user_id: Scalars['ID']['output'];
+  /** When the person last signed in to the app. Null if they never have. Stamped at login only. */
+  last_accessed_at?: Maybe<Scalars['Date']['output']>;
+  /** Last time an invitation or sign-in link was emailed to this guest. */
+  last_invitation_sent_at: Scalars['Date']['output'];
+  /** Current membership status */
+  status: ExternalMembershipStatus;
+};
+
+/** A page of external members with a cursor for the next page */
+export type ExternalMembersPage = {
+  __typename?: 'ExternalMembersPage';
+  /** The external members on this page */
+  items: Array<ExternalMember>;
+  /** Pass this as `cursor` to fetch the next page. Null when there are no more results. */
+  next_cursor?: Maybe<Scalars['String']['output']>;
+};
+
+/** Status of an external user membership on an app */
+export enum ExternalMembershipStatus {
+  Active = 'ACTIVE',
+  Pending = 'PENDING',
+  Revoked = 'REVOKED'
+}
+
+/** Codes returned in `extensions.code` when an external-user operation fails */
+export enum ExternalUserErrorCode {
+  /** The app is disabled and cannot take external users */
+  AppDisabled = 'APP_DISABLED',
+  /** The app does not exist */
+  AppNotFound = 'APP_NOT_FOUND',
+  /** Inviting external users is not available for this app yet */
+  AppNotSupported = 'APP_NOT_SUPPORTED',
+  /** The app is password protected; remove the password before inviting guests */
+  AppPasswordProtected = 'APP_PASSWORD_PROTECTED',
+  /** The app is public; switch it to Everyone in account before inviting external users */
+  AppPublic = 'APP_PUBLIC',
+  /** The app is not published; publish it before inviting external users */
+  AppUnpublished = 'APP_UNPUBLISHED',
+  /** The email address is not valid */
+  InvalidEmail = 'INVALID_EMAIL',
+  /** The email belongs to a member of this account, who already has access as a regular user */
+  InviteAccountMember = 'INVITE_ACCOUNT_MEMBER',
+  /** The external user has no membership on this app */
+  MembershipNotFound = 'MEMBERSHIP_NOT_FOUND',
+  /** The caller may not publish vibe apps to the public web, which inviting external users needs */
+  NoPermission = 'NO_PERMISSION',
+  /** Turning guest access on or off did not complete; nothing was lost, so retry */
+  TransitionFailed = 'TRANSITION_FAILED'
+}
 
 /** Widget types available for creating data visualizations and displays */
 export enum ExternalWidget {
@@ -4615,6 +10812,8 @@ export enum ExternalWidget {
   EmbeddedSite = 'EMBEDDED_SITE',
   /** A Gantt chart visualization of board timelines with dependencies, grouping, and coloring capabilities. */
   Gantt = 'GANTT',
+  /** Kanban widgets for visualizing work in a card-based board layout. Supports pivoting by column, dividing by column, custom card columns, gallery display, and kanban-type configuration. */
+  Kanban = 'KANBAN',
   /** ListView widgets for displaying cross-board items in a tabular list format with filtering and sorting. */
   Listview = 'LISTVIEW',
   /** Map widgets for geographic data visualization. Displays location-based data on interactive maps. */
@@ -4622,36 +10821,18 @@ export enum ExternalWidget {
   /** Number widgets for displaying numeric metrics such as accumulated sums, averages, counts, totals, percentages. Ideal for showing single-value metrics, counters, calculated aggregations, and key performance indicators in a prominent numeric format. */
   Number = 'NUMBER',
   /** Table widgets for visualization */
-  Table = 'TABLE'
+  Table = 'TABLE',
+  /** Timeline widgets for visualizing time-based data using timeline, date, week, and lookup columns. Maps board IDs to arrays of column IDs via columnIdsByBoardId. */
+  Timeline = 'TIMELINE'
 }
 
-/** A theme produced by extracting brand identity from a URL. Extends VibeTheme with extraction metadata. */
-export type ExtractedVibeTheme = {
-  __typename?: 'ExtractedVibeTheme';
-  /** Three representative HSL colors for the picker swatch: [primary, accent (= brand secondary), chart-3 (= primary +60° hue)]. Differs from VibeTheme.colors which uses [primary, accent, secondary]: extracted themes leave the scaffold "secondary" slot neutral, so chart-3 is substituted to give three distinct brand-related hues. */
-  colors?: Maybe<Array<Scalars['String']['output']>>;
-  /** Dark mode CSS token values (HSL strings keyed by CSS variable name) */
-  dark?: Maybe<Scalars['JSON']['output']>;
-  /** Pass-through warnings from brand-extraction */
-  extraction_notes?: Maybe<Array<Scalars['String']['output']>>;
-  /** Primary font family name */
-  font_family?: Maybe<Scalars['String']['output']>;
-  /** Secondary font family name */
-  font_family_secondary?: Maybe<Scalars['String']['output']>;
-  /** The theme identifier (e.g. extracted_<8-char-hash>) */
-  id?: Maybe<Scalars['ID']['output']>;
-  /** User-friendly display name */
-  label?: Maybe<Scalars['String']['output']>;
-  /** Light mode CSS token values (HSL strings keyed by CSS variable name) */
-  light?: Maybe<Scalars['JSON']['output']>;
-  /** Primary logo URL for FE preview hint */
-  logo_url?: Maybe<Scalars['String']['output']>;
-  /** Theme display name (derived from extracted brand) */
-  name?: Maybe<Scalars['String']['output']>;
-  /** Base border radius value */
-  radius?: Maybe<Scalars['String']['output']>;
-  /** URL the theme was extracted from */
-  source_url?: Maybe<Scalars['String']['output']>;
+/** Information about a failed team board role update, including the team ID and the error encountered. */
+export type FailedTeamBoardRoleUpdate = {
+  __typename?: 'FailedTeamBoardRoleUpdate';
+  /** The error message describing why the role update failed. */
+  error: Scalars['String']['output'];
+  /** The ID of the team whose board role update failed. */
+  team_id: Scalars['ID']['output'];
 };
 
 /** Information about a failed user board role update, including the user ID and the error encountered. */
@@ -4662,6 +10843,33 @@ export type FailedUserBoardRoleUpdate = {
   /** The ID of the user whose board role update failed. */
   user_id: Scalars['ID']['output'];
 };
+
+/** A user whose profile picture could not be updated, with the requested URL and failure reason. */
+export type FailedUserProfilePicture = {
+  __typename?: 'FailedUserProfilePicture';
+  /** The ID of the user that failed to update. */
+  id: Scalars['ID']['output'];
+  /** The profile picture URL that was requested. */
+  photo_url?: Maybe<Scalars['String']['output']>;
+  /** The reason the profile picture could not be updated. */
+  reason?: Maybe<Scalars['String']['output']>;
+};
+
+/** User feedback on an agent run. */
+export enum FeedbackRating {
+  /** Negative feedback. */
+  Negative = 'NEGATIVE',
+  /** Positive feedback. */
+  Positive = 'POSITIVE'
+}
+
+/** The sentiment of user feedback */
+export enum FeedbackSentiment {
+  /** Negative feedback indicating dissatisfaction */
+  Negative = 'NEGATIVE',
+  /** Positive feedback indicating satisfaction */
+  Positive = 'POSITIVE'
+}
 
 /** Information about a field */
 export type FieldInformation = {
@@ -4696,15 +10904,11 @@ export type FieldType = {
   uniqueKey?: Maybe<Scalars['String']['output']>;
 };
 
-/** Implementation of a field type */
+/** An interface (app feature) that a field type implements */
 export type FieldTypeImplementation = {
   __typename?: 'FieldTypeImplementation';
-  /** Unique identifier for the implementation */
-  id?: Maybe<Scalars['Int']['output']>;
-  /** Name of the implementation */
-  name?: Maybe<Scalars['String']['output']>;
-  /** Unique key of the app feature */
-  uniqueKey?: Maybe<Scalars['String']['output']>;
+  /** Reference id of the app feature interface this field type implements */
+  app_feature_reference_id?: Maybe<Scalars['ID']['output']>;
 };
 
 /** The type of relation between a field and its type */
@@ -4856,6 +11060,8 @@ export enum FileLinkValueKind {
 /** Presigned URL for uploading a file to S3 */
 export type FileUploadUrl = {
   __typename?: 'FileUploadUrl';
+  /** Assets-core upload session — present when file_size was provided. Pass upload_id and part ETags to vibe.asset_complete_upload after uploading to each part URL. */
+  asset_upload_result?: Maybe<AssetUploadResult>;
   /** When the presigned URL expires */
   expires_at?: Maybe<Scalars['Date']['output']>;
   /** S3 key where the file will be stored */
@@ -4883,6 +11089,14 @@ export type FileValue = ColumnValue & {
 
 /** A single file in a column. */
 export type FileValueItem = FileAssetInvalidValue | FileAssetValue | FileDocValue | FileLinkValue;
+
+/** Determines how the building block types list is interpreted. */
+export enum FilterMode {
+  /** Only create the specified building block types. */
+  AllowOnly = 'ALLOW_ONLY',
+  /** Create all building block types except those specified. */
+  Exclude = 'EXCLUDE'
+}
 
 /** The first day of work week */
 export enum FirstDayOfTheWeek {
@@ -5265,6 +11479,12 @@ export enum FormFontSize {
   Small = 'Small'
 }
 
+/** String specifying the form display format. Can be a step by step form or a classic one page form. */
+export enum FormFormat {
+  Classic = 'Classic',
+  OneByOne = 'OneByOne'
+}
+
 /** Object containing form structure and presentation settings. */
 export type FormLayout = {
   __typename?: 'FormLayout';
@@ -5336,7 +11556,7 @@ export type FormMonday = {
   __typename?: 'FormMonday';
   /** Boolean adding a name question to the form. This is a special question type that represents the name column from the associated monday board */
   includeNameQuestion: Scalars['Boolean']['output'];
-  /** Boolean adding an update/comment field to the form. This is a special question type that represents the updates from the associated item of the submission on the monday board.  */
+  /** Boolean adding an update/comment field to the form. This is a special question type that represents the updates from the associated item of the submission on the monday board. */
   includeUpdateQuestion: Scalars['Boolean']['output'];
   /** The board group ID where new items from form responses will be created. */
   itemGroupId?: Maybe<Scalars['String']['output']>;
@@ -5350,7 +11570,7 @@ export type FormMondayInput = {
   allow_create_item?: InputMaybe<Scalars['Boolean']['input']>;
   /** Boolean adding a name question to the form. This is a special question type that represents the name column from the associated monday board */
   includeNameQuestion?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Boolean adding an update/comment field to the form. This is a special question type that represents the updates from the associated item of the submission on the monday board.  */
+  /** Boolean adding an update/comment field to the form. This is a special question type that represents the updates from the associated item of the submission on the monday board. */
   includeUpdateQuestion?: InputMaybe<Scalars['Boolean']['input']>;
   /** The board group ID where new items from form responses will be created. */
   itemGroupId?: InputMaybe<Scalars['String']['input']>;
@@ -5394,6 +11614,17 @@ export type FormPreSubmissionViewInput = {
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Preview of a form that will be created in the Magic solution. */
+export type FormPreview = {
+  __typename?: 'FormPreview';
+  /** The ID of the board associated with this form. */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** The ID of the form view. */
+  form_view_id?: Maybe<Scalars['ID']['output']>;
+  /** The name of the form. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
 export type FormQuestion = {
   __typename?: 'FormQuestion';
   /** Optional explanatory text providing additional context, instructions, or examples for the question. */
@@ -5429,6 +11660,19 @@ export type FormQuestionOption = {
   /** Boolean controlling whether this option is visible to respondents. */
   visible?: Maybe<Scalars['Boolean']['output']>;
 };
+
+/** Account data lookups for prefilling question values */
+export enum FormQuestionPrefillAccountLookups {
+  Email = 'Email',
+  FirstName = 'FirstName',
+  LastName = 'LastName',
+  Location = 'Location',
+  ManagerName = 'ManagerName',
+  Name = 'Name',
+  Phone = 'Phone',
+  Timezone = 'Timezone',
+  Title = 'Title'
+}
 
 /** Sources for prefilling question values */
 export enum FormQuestionPrefillSources {
@@ -5702,6 +11946,27 @@ export type FormulaValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** Result of generating a marketplace template for a vibe app */
+export type GenerateMarketplaceTemplateResult = {
+  __typename?: 'GenerateMarketplaceTemplateResult';
+  /** The share token for the marketplace template */
+  share_token?: Maybe<Scalars['String']['output']>;
+};
+
+/** Result of generating a public template link for a vibe app */
+export type GeneratePublicTemplateLinkResult = {
+  __typename?: 'GeneratePublicTemplateLinkResult';
+  /** The share token for the public template link */
+  share_token?: Maybe<Scalars['String']['output']>;
+};
+
+/** Result of generating a public template link for a vibe app (deprecated alias) */
+export type GenerateRemixLinkResult = {
+  __typename?: 'GenerateRemixLinkResult';
+  /** The share token for the public template link */
+  share_token?: Maybe<Scalars['String']['output']>;
+};
+
 /** Paginated response containing allocations */
 export type GetAllocationsResponse = {
   __typename?: 'GetAllocationsResponse';
@@ -5766,6 +12031,16 @@ export type GetSnapshotsQueryResults = {
   /** The status of the snapshot. */
   status: SnapshotStatus;
 };
+
+/** The governance risk level of an agent. */
+export enum GovernanceRisk {
+  /** High risk — sensitive data access combined with high-reach tools. */
+  High = 'High',
+  /** Low risk — no sensitive data access and low-reach tools. */
+  Low = 'Low',
+  /** Medium risk — moderate combined score. */
+  Medium = 'Medium'
+}
 
 export type GrantMarketplaceAppDiscount = {
   __typename?: 'GrantMarketplaceAppDiscount';
@@ -5848,6 +12123,11 @@ export enum GraphqlMondayObject {
   Folder = 'Folder',
   /** A monday.com workspace */
   Workspace = 'Workspace'
+}
+
+export enum GreetingType {
+  Goodbye = 'GOODBYE',
+  Hello = 'HELLO'
 }
 
 /** A group of items in a board. */
@@ -5936,6 +12216,15 @@ export type GroupBySortSettingsInput = {
   type?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** A grouped entity and its event count */
+export type GroupCountBucket = {
+  __typename?: 'GroupCountBucket';
+  /** Number of events for this entity within the filtered range */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** The grouped entity ID (board ID or user ID, depending on group_by) */
+  key?: Maybe<Scalars['ID']['output']>;
+};
+
 /** Input for a group of validation rules with a logical operator */
 export type GroupInput = {
   /** The group configuration */
@@ -5997,12 +12286,42 @@ export type HierarchyObjectIdInputType = {
   type: GraphqlMondayObject;
 };
 
+/** The reason the queryable historical range starts later than the earliest requested timestamp. */
+export enum HistoricalRangeLimitReason {
+  /** Data capture for this board began after the earliest requested timestamp. */
+  DataLimit = 'DATA_LIMIT',
+  /** The earliest requested timestamp exceeds the account plan's maximum history window. */
+  PlanLimit = 'PLAN_LIMIT'
+}
+
 /** Information about the entity that holds or owns an asset. */
 export type HolderInfoInput = {
   /** The identifier of the holder entity. */
   id: Scalars['ID']['input'];
   /** The type of the holder entity. */
   type: AssetHolder;
+};
+
+/** Types of entities that can host an AI app instance */
+export enum HostEntityType {
+  /** A monday.com board hosting the app instance */
+  Board = 'BOARD',
+  /** A monday.com board view hosting the app instance */
+  BoardView = 'BOARD_VIEW',
+  /** A monday.com dashboard hosting the app instance */
+  Dashboard = 'DASHBOARD',
+  /** A monday.com item hosting the app instance */
+  Item = 'ITEM',
+  /** A monday.com workspace hosting the app instance */
+  Workspace = 'WORKSPACE'
+}
+
+/** Input for specifying the host target where the app will be installed */
+export type HostTargetInput = {
+  /** The ID of the host entity */
+  id?: InputMaybe<Scalars['String']['input']>;
+  /** The type of host entity (e.g. board) */
+  type: Scalars['String']['input'];
 };
 
 export enum HostType {
@@ -6043,6 +12362,28 @@ export type HourValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** Error details for a failed image action request */
+export type ImageActionError = {
+  __typename?: 'ImageActionError';
+  /** Machine-readable error code */
+  code?: Maybe<Scalars['String']['output']>;
+  /** Human-readable error message */
+  message?: Maybe<Scalars['String']['output']>;
+};
+
+/** Response from a runtime image-generation action request */
+export type ImageActionResponse = {
+  __typename?: 'ImageActionResponse';
+  /** Permanent CDN URL of the generated image (present only when success is true) */
+  cdn_url?: Maybe<Scalars['String']['output']>;
+  /** Error details, present only when success is false */
+  error?: Maybe<ImageActionError>;
+  /** Whether the request was successful */
+  success?: Maybe<Scalars['Boolean']['output']>;
+  /** Token usage information */
+  usage?: Maybe<TokenUsage>;
+};
+
 /** Input for creating image blocks */
 export type ImageBlockInput = {
   /** The monday.com asset ID of the image */
@@ -6078,6 +12419,16 @@ export type ImportDocFromHtmlResult = {
   /** True if HTML was successfully converted and imported as a new document */
   success: Scalars['Boolean']['output'];
 };
+
+/** The reason an agent is inactive */
+export enum InactiveReason {
+  /** The agent was deactivated due to an account-level block */
+  AccountLevelBlocking = 'ACCOUNT_LEVEL_BLOCKING',
+  /** The agent was manually deactivated by a user */
+  DeactivatedByUser = 'DEACTIVATED_BY_USER',
+  /** The agent was deactivated automatically because it exceeded the runs rate limit */
+  RunsRateLimitExceeded = 'RUNS_RATE_LIMIT_EXCEEDED'
+}
 
 /** Interface for input field configuration */
 export type InputFieldConfig = {
@@ -6131,6 +12482,19 @@ export type InsertOpsInput = {
   text?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** A curated design/style inspiration for app creation */
+export type InspirationItem = {
+  __typename?: 'InspirationItem';
+  /** The inspiration identifier */
+  id: Scalars['ID']['output'];
+  /** Style name, e.g. "Minimal SaaS" */
+  style: Scalars['String']['output'];
+  /** Absolute CDN URL for the thumbnail image */
+  thumbnail_url: Scalars['String']['output'];
+  /** Use case tagline, e.g. "Clean, airy, lots of whitespace" */
+  use_case: Scalars['String']['output'];
+};
+
 /** Input for installing an app on the current account. */
 export type InstallAppInput = {
   /** The app identifier (numeric ID or slug) */
@@ -6146,6 +12510,55 @@ export type InstallAppResponse = {
   app_id?: Maybe<Scalars['ID']['output']>;
   /** Whether a new install was created (false if app was already installed) */
   created?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Result of installing an app from a public template link */
+export type InstallFromPublicTemplateLinkResult = {
+  __typename?: 'InstallFromPublicTemplateLinkResult';
+  /** The ID of the newly created app */
+  ai_app_id?: Maybe<Scalars['ID']['output']>;
+  /** The number of boards included in the installed template */
+  boards_count?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Result of installing an app from a public template link (deprecated alias) */
+export type InstallFromRemixResult = {
+  __typename?: 'InstallFromRemixResult';
+  /** The ID of the newly created app */
+  ai_app_id?: Maybe<Scalars['ID']['output']>;
+  /** The number of boards included in the installed template */
+  boards_count?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Represents an instance of a managed template. */
+export type Instance = {
+  __typename?: 'Instance';
+  /** The timestamp when the instance was created. */
+  createdAt?: Maybe<Scalars['Date']['output']>;
+  /** The timestamp when the instance was soft-deleted, if applicable. */
+  deletedAt?: Maybe<Scalars['Date']['output']>;
+  /** The ID of the entity this instance represents (e.g., a board ID). */
+  entityId?: Maybe<Scalars['ID']['output']>;
+  /** The type of the entity (e.g., 'board'). */
+  entityType?: Maybe<Scalars['String']['output']>;
+  /** The unique identifier for the instance. */
+  id?: Maybe<Scalars['Int']['output']>;
+  /** The current synchronization status of the instance (e.g., "synced", "failed"). */
+  syncStatus?: Maybe<Scalars['String']['output']>;
+  /** Additional data about the sync status, like error details. */
+  syncStatusData?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** Input for an integration block picked in the UI and attached to a chat message */
+export type IntegrationBlockReferenceInput = {
+  /** Provider/app name, for icon or grouping */
+  app_name?: InputMaybe<Scalars['String']['input']>;
+  /** The block-app-feature reference id — used by the backend to provision the integration */
+  block_reference_id: Scalars['ID']['input'];
+  /** Chip icon URL — must be absolute https, otherwise it is dropped */
+  icon_url?: InputMaybe<Scalars['String']['input']>;
+  /** Human-readable label shown in the message chip, e.g. "Gmail" / "Send Slack message" */
+  name: Scalars['String']['input'];
 };
 
 /** Result of executing an integration block */
@@ -6177,6 +12590,25 @@ export type IntegrationValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** An integration variable (credentials or field value) */
+export type IntegrationVariable = {
+  __typename?: 'IntegrationVariable';
+  /** ID of the AI app this variable belongs to */
+  ai_app_id?: Maybe<Scalars['ID']['output']>;
+  /** Reference ID of the app feature */
+  app_feature_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** Type of variable: AppFeatureCredentials or AppFeatureFieldType */
+  app_feature_type?: Maybe<Scalars['String']['output']>;
+  /** The date and time the object was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Unique identifier for the variable */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The date and time the object was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** The variable key slot */
+  variable_key?: Maybe<Scalars['Int']['output']>;
+};
+
 /** Intelligence data. */
 export type Intelligence = {
   __typename?: 'Intelligence';
@@ -6186,8 +12618,12 @@ export type Intelligence = {
   context?: Maybe<UserContextResponse>;
   /** Top visited boards ranked by relevance (frequency + recency). */
   relevant_boards?: Maybe<Array<RelevantBoard>>;
+  /** Top loaded docs ranked by relevance (frequency + recency). */
+  relevant_docs?: Maybe<Array<RelevantDoc>>;
   /** Top related users ranked by relevance (multi-signal frequency + recency). */
   relevant_people?: Maybe<Array<RelevantPerson>>;
+  /** Top workspaces ranked by relevance (activity on their boards and docs, plus favorites). */
+  relevant_workspaces?: Maybe<Array<RelevantWorkspace>>;
 };
 
 
@@ -6201,11 +12637,26 @@ export type IntelligenceAssigned_BoardsArgs = {
 /** Intelligence data. */
 export type IntelligenceRelevant_BoardsArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
+  workspace_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Intelligence data. */
+export type IntelligenceRelevant_DocsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  workspace_id?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
 /** Intelligence data. */
 export type IntelligenceRelevant_PeopleArgs = {
+  board_id?: InputMaybe<Scalars['ID']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Intelligence data. */
+export type IntelligenceRelevant_WorkspacesArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
@@ -6238,6 +12689,14 @@ export type InterfaceInputFieldConfig = InputFieldConfig & {
   type?: Maybe<FieldTypeRelationType>;
 };
 
+/** Configuration for internal microservice callback. Used for service-to-service communication. */
+export type InternalCallbackInput = {
+  /** The path/endpoint on the service to call. */
+  path: Scalars['String']['input'];
+  /** The name of the internal Monday service to call. */
+  service_name: Scalars['String']['input'];
+};
+
 /** The method by which a user was added to the account. */
 export enum InvitationMethod {
   /** Created as an agent user. */
@@ -6260,6 +12719,8 @@ export enum InvitationMethod {
   ServicePortalUserInvitation = 'SERVICE_PORTAL_USER_INVITATION',
   /** Added via single sign-on. */
   Sso = 'SSO',
+  /** Created via system creation flow. */
+  SystemCreation = 'SYSTEM_CREATION',
   /** Unknown invitation method. */
   Unknown = 'UNKNOWN',
   /** Invited by another user. */
@@ -6310,6 +12771,8 @@ export type Item = {
   description?: Maybe<ItemDescription>;
   /** The item's email. */
   email: Scalars['String']['output'];
+  /** Diagnostic field for the Cosmo entity-batch synthetic. Resolves to "pam:<batchId>:<itemId>", where batchId is unique per _entities request (per chunk) so a synthetic can verify items were split across >1 batch. */
+  entity_batch_probe?: Maybe<Scalars['String']['output']>;
   /** The group that contains this item. */
   group?: Maybe<Group>;
   /** The item's unique identifier. */
@@ -6375,6 +12838,19 @@ export type ItemUpdates_PageArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** An item-level activity event (item created, deleted, or archived). */
+export type ItemActivity = AgentActivityEvent & {
+  __typename?: 'ItemActivity';
+  /** ID of the board that contains the item. */
+  board_id: Scalars['ID']['output'];
+  /** Raw activity-log event name (e.g. create_pulse, update_column_value). */
+  event: Scalars['String']['output'];
+  /** ID of the item on which this activity occurred. */
+  item_id: Scalars['ID']['output'];
+  /** ISO 8601 timestamp when this activity occurred. */
+  occurred_at: Scalars['String']['output'];
+};
+
 /** An item and all its dependency predecessor edges */
 export type ItemDependency = {
   __typename?: 'ItemDependency';
@@ -6384,17 +12860,17 @@ export type ItemDependency = {
   predecessors?: Maybe<Array<DependencyEdge>>;
 };
 
-/** An item description. */
+/** An item's description, resolved by the monolith from the item id. */
 export type ItemDescription = {
   __typename?: 'ItemDescription';
   /** The item's content blocks */
   blocks?: Maybe<Array<Maybe<DocumentBlock>>>;
-  /** The item's unique identifier. */
+  /** The description's unique identifier. */
   id?: Maybe<Scalars['ID']['output']>;
 };
 
 
-/** An item description. */
+/** An item's description, resolved by the monolith from the item id. */
 export type ItemDescriptionBlocksArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
@@ -6417,6 +12893,14 @@ export type ItemIdValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** Item metadata that can be added as extra columns in CSV exports. */
+export enum ItemMetadataField {
+  /** The item's `created_at`. */
+  CreatedAt = 'CREATED_AT',
+  /** The item's `updated_at`. Equal to `created_at` until the item is first edited. */
+  LastUpdatedAt = 'LAST_UPDATED_AT'
+}
+
 /** Input type for item nickname configuration */
 export type ItemNicknameInput = {
   /** The plural form of the item nickname */
@@ -6430,16 +12914,26 @@ export type ItemNicknameInput = {
 /** A single item returned by the items_page query */
 export type ItemResult = {
   __typename?: 'ItemResult';
+  /** The ID of the board this item belongs to. Populated only for data-view queries. */
+  board_id?: Maybe<Scalars['ID']['output']>;
   /** Structured column values */
   column_values?: Maybe<Array<ItemsPageColumnValue>>;
   /** ISO 8601 timestamp of when the item was created */
   created_at?: Maybe<Scalars['String']['output']>;
-  /** The ID of the group this item belongs to */
-  group_id?: Maybe<Scalars['ID']['output']>;
+  /** The item's creator */
+  creator?: Maybe<User>;
+  /** The user ID of the item creator */
+  creator_id?: Maybe<Scalars['ID']['output']>;
+  /** The item's description. */
+  description?: Maybe<ItemDescription>;
+  /** The group this item belongs to (id, title, color). */
+  group?: Maybe<ItemsPageGroup>;
   /** The unique identifier of the item */
   id?: Maybe<Scalars['ID']['output']>;
   /** The name of the item */
   name?: Maybe<Scalars['String']['output']>;
+  /** The parent item when this item is a subitem within the result set. Null for top-level items. */
+  parent_item?: Maybe<ItemResult>;
   /** The state of the item (active, deleted, etc.) */
   state?: Maybe<Scalars['String']['output']>;
   /** Subitems of this item */
@@ -6501,7 +12995,7 @@ export enum ItemsHistoryFilterOperator {
 export type ItemsHistoryFilterRuleInput = {
   /** The unique identifier of the column to filter by. */
   column_id: Scalars['ID']['input'];
-  /** Optional attribute for complex column types. */
+  /** For columns whose value has multiple comparable parts (such as `timeline` columns with a start and end date), indicates which part to compare. For example, set `"date"` to compare against the timeline date. Leave unset for columns with a single comparable value. */
   compare_attribute?: InputMaybe<Scalars['String']['input']>;
   /** The value(s) to compare against. Can be a string, number, boolean, or array. */
   compare_value?: InputMaybe<Scalars['JSON']['input']>;
@@ -6603,14 +13097,14 @@ export type ItemsHistoryOrderByInput = {
 
 /** Input for querying historical item data from a board at a specific date. */
 export type ItemsHistoryQueryInput = {
-  /** Array of ISO timestamp/date strings. Currently limited to 1 timestamp per request. */
+  /** Cursor for forward pagination. Returns items after this cursor position. */
+  after?: InputMaybe<Scalars['String']['input']>;
+  /** Array of ISO timestamp/date strings to retrieve historical snapshots for. */
   at_timestamps: Array<Scalars['String']['input']>;
   /** The data source for the query (board with TABLE type). */
   from: ItemsHistoryFromInput;
   /** Maximum number of items to return. Default: 50, max: 500. */
   limit?: InputMaybe<Scalars['Int']['input']>;
-  /** Number of items to skip for pagination. Default: 0. */
-  offset?: InputMaybe<Scalars['Int']['input']>;
   /** Sort configuration. Defaults to ordering by item ID. */
   order_by?: InputMaybe<Array<ItemsHistoryOrderByInput>>;
   /** Filters for items. Without filters, all items are included. */
@@ -6639,6 +13133,12 @@ export type ItemsHistoryResultEntry = {
 /** The complete result set from an items_history query. */
 export type ItemsHistoryResultSet = {
   __typename?: 'ItemsHistoryResultSet';
+  /** Cursor for the next page. Null if there are no more results. */
+  after?: Maybe<Scalars['String']['output']>;
+  /** When partial results are returned (some requested timestamps preceded the queryable range), the ISO 8601 date of the earliest available data. Null when the full requested range was served. */
+  earliest_available?: Maybe<Scalars['String']['output']>;
+  /** Why the range was limited. Set alongside earliest_available; null when nothing was dropped. */
+  range_limit_reason?: Maybe<HistoricalRangeLimitReason>;
   /** Array of item snapshots at the requested timestamp. */
   results?: Maybe<Array<ItemsHistoryItem>>;
 };
@@ -6726,7 +13226,7 @@ export type ItemsJobStatus = {
   status?: Maybe<BulkImportState>;
 };
 
-/** Sort direction */
+/** The direction to order the items by */
 export enum ItemsOrderByDirection {
   /** Ascending order */
   Asc = 'asc',
@@ -6734,17 +13234,86 @@ export enum ItemsOrderByDirection {
   Desc = 'desc'
 }
 
+/** The rollup value of a status column on a multi-level board: a distribution of status counts. */
+export type ItemsPageBatteryValue = ItemsPageColumnValue & {
+  __typename?: 'ItemsPageBatteryValue';
+  /** Per-status counts aggregated across the item and its subitems. */
+  battery_value: Array<ItemsPageBatteryValueItem>;
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Stringified text representation */
+  text?: Maybe<Scalars['String']['output']>;
+  /** Column type */
+  type?: Maybe<Scalars['String']['output']>;
+  /** JSON string value matching old API format */
+  value?: Maybe<Scalars['String']['output']>;
+};
+
+/** A single status-count entry in a battery (status rollup) value. */
+export type ItemsPageBatteryValueItem = {
+  __typename?: 'ItemsPageBatteryValueItem';
+  /** Number of items with this status. */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** The status label index/key. */
+  key?: Maybe<Scalars['ID']['output']>;
+};
+
 /** The value of a board relation column. */
 export type ItemsPageBoardRelationValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageBoardRelationValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Comma-separated display text of linked item names */
   display_value?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** IDs of linked items */
   linked_item_ids: Array<Scalars['ID']['output']>;
   /** Linked items with id and name */
   linked_items: Array<ItemsPageLinkedItem>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Stringified text representation */
+  text?: Maybe<Scalars['String']['output']>;
+  /** Column type */
+  type?: Maybe<Scalars['String']['output']>;
+  /** JSON string value matching old API format */
+  value?: Maybe<Scalars['String']['output']>;
+};
+
+/** A mirrored board entity (the linked item's board). */
+export type ItemsPageBoardValue = ItemsPageColumnValue & {
+  __typename?: 'ItemsPageBoardValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** The board name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -6756,8 +13325,18 @@ export type ItemsPageBoardRelationValue = ItemsPageColumnValue & {
 /** The value of a button column. */
 export type ItemsPageButtonValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageButtonValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -6773,13 +13352,48 @@ export type ItemsPageByColumnValuesQuery = {
   column_values: Array<InputMaybe<Scalars['String']['input']>>;
 };
 
+/** The calculated (rollup) capability configuration of a column. */
+export type ItemsPageCalculatedCapability = {
+  __typename?: 'ItemsPageCalculatedCapability';
+  /** The resolved value type of the calculation, when applicable. */
+  calculated_type?: Maybe<Scalars['String']['output']>;
+  /** The aggregation function applied to child values. */
+  function?: Maybe<ItemsPageCalculatedFunction>;
+};
+
+/** Aggregation function used by a calculated (rollup) column on a multi-level board. */
+export enum ItemsPageCalculatedFunction {
+  /** Count of items per status key (status columns). */
+  CountKeys = 'COUNT_KEYS',
+  /** Maximum value. */
+  Max = 'MAX',
+  /** Minimum value. */
+  Min = 'MIN',
+  /** Min/max range (timeline columns). */
+  MinMax = 'MIN_MAX',
+  /** Calculation disabled (capability metadata retained). */
+  None = 'NONE',
+  /** Sum of values (numbers columns). */
+  Sum = 'SUM'
+}
+
 /** The value of a checkbox column. */
 export type ItemsPageCheckboxValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageCheckboxValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
   /** Whether the checkbox is checked */
   checked?: Maybe<Scalars['Boolean']['output']>;
-  /** Column ID */
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -6791,14 +13405,48 @@ export type ItemsPageCheckboxValue = ItemsPageColumnValue & {
 /** The value of a color picker column. */
 export type ItemsPageColorPickerValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageColorPickerValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
   type?: Maybe<Scalars['String']['output']>;
   /** JSON string value matching old API format */
   value?: Maybe<Scalars['String']['output']>;
+};
+
+/** Board-level metadata of the column this value belongs to. */
+export type ItemsPageColumn = {
+  __typename?: 'ItemsPageColumn';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Column ID */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The column's settings object, reshaped to match the legacy items_page shape. Status columns fold `labels`/`color_mapping`/`labels_positions_v2`/`done_colors`/`labels_colors` into an enriched `labels` array (`{id, label, color, index, is_done, is_deactivated, hex}`); dropdown columns return `labels` as `{id, label, is_deactivated}`; mirror columns return `displayed_linked_columns` as an array of `{board_id, column_ids}`. All other column types pass the raw data-structure settings through unchanged. Columns with no settings return `{}` (matching the legacy API). */
+  settings: Scalars['JSON']['output'];
+  /** The column title. */
+  title?: Maybe<Scalars['String']['output']>;
+  /** The column type. */
+  type?: Maybe<Scalars['String']['output']>;
+};
+
+/** Capabilities of a column (e.g. calculated/rollup metadata on multi-level boards). */
+export type ItemsPageColumnCapabilities = {
+  __typename?: 'ItemsPageColumnCapabilities';
+  /** Calculated/rollup capability, present only on rollup columns. */
+  calculated?: Maybe<ItemsPageCalculatedCapability>;
+  /** Visibility capability setting of the column, when present. */
+  visibility?: Maybe<Scalars['String']['output']>;
 };
 
 /** Column capability flags accepted by the column_values capabilities filter. */
@@ -6889,8 +13537,18 @@ export enum ItemsPageColumnTypeFilter {
 
 /** A column value for an item returned by items_page */
 export type ItemsPageColumnValue = {
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -6902,12 +13560,22 @@ export type ItemsPageColumnValue = {
 /** The value of a country column. */
 export type ItemsPageCountryValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageCountryValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Full country name */
   country_name?: Maybe<Scalars['String']['output']>;
   /** ISO 2-letter country code */
   country_short_name?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -6919,12 +13587,24 @@ export type ItemsPageCountryValue = ItemsPageColumnValue & {
 /** The value of a creation log column. */
 export type ItemsPageCreationLogValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageCreationLogValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** ISO timestamp of item creation */
   created_at?: Maybe<Scalars['String']['output']>;
+  /** The user who created the item */
+  creator?: Maybe<User>;
   /** ID of the user who created the item */
   creator_id?: Maybe<Scalars['ID']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -6936,10 +13616,20 @@ export type ItemsPageCreationLogValue = ItemsPageColumnValue & {
 /** The value of a date column. */
 export type ItemsPageDateValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageDateValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Date portion (YYYY-MM-DD) */
   date?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Time portion (HH:MM:SS) */
@@ -6953,14 +13643,47 @@ export type ItemsPageDateValue = ItemsPageColumnValue & {
 /** The value of a dependency column. */
 export type ItemsPageDependencyValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageDependencyValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Comma-separated display text of dependency item names */
   display_value?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** IDs of dependency items */
   linked_item_ids: Array<Scalars['ID']['output']>;
   /** Dependency items with id and name */
   linked_items: Array<ItemsPageLinkedItem>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Stringified text representation */
+  text?: Maybe<Scalars['String']['output']>;
+  /** Column type */
+  type?: Maybe<Scalars['String']['output']>;
+  /** JSON string value matching old API format */
+  value?: Maybe<Scalars['String']['output']>;
+};
+
+/** The value of a direct doc column (the item page's item-description doc). */
+export type ItemsPageDirectDocValue = ItemsPageColumnValue & {
+  __typename?: 'ItemsPageDirectDocValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -6972,8 +13695,20 @@ export type ItemsPageDependencyValue = ItemsPageColumnValue & {
 /** The value of a document column. */
 export type ItemsPageDocValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageDocValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** The monday doc attached to the column. */
+  file?: Maybe<ItemsPageFileDocValue>;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -6985,8 +13720,18 @@ export type ItemsPageDocValue = ItemsPageColumnValue & {
 /** The value of a dropdown column. */
 export type ItemsPageDropdownValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageDropdownValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7009,10 +13754,20 @@ export type ItemsPageDropdownValueOption = {
 /** The value of an email column. */
 export type ItemsPageEmailValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageEmailValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Email address */
   email?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7020,12 +13775,95 @@ export type ItemsPageEmailValue = ItemsPageColumnValue & {
   /** JSON string value matching old API format */
   value?: Maybe<Scalars['String']['output']>;
 };
+
+/** An uploaded asset attached to a file column. */
+export type ItemsPageFileAssetValue = {
+  __typename?: 'ItemsPageFileAssetValue';
+  /** The asset associated with the file. */
+  asset?: Maybe<Asset>;
+  /** The asset's id. */
+  asset_id?: Maybe<Scalars['ID']['output']>;
+  /** ISO timestamp of the file's creation. */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** The user who created the file. */
+  creator?: Maybe<User>;
+  /** The ID of the user who created the file. */
+  creator_id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the file is an image. */
+  is_image?: Maybe<Scalars['Boolean']['output']>;
+  /** The file's name. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** A monday doc attached to a file column. */
+export type ItemsPageFileDocValue = {
+  __typename?: 'ItemsPageFileDocValue';
+  /** ISO timestamp of the file's creation. */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** The user who created the file. */
+  creator?: Maybe<User>;
+  /** The ID of the user who created the file. */
+  creator_id?: Maybe<Scalars['ID']['output']>;
+  /** The doc associated with the file. */
+  doc?: Maybe<Document>;
+  /** The file's unique identifier. */
+  file_id?: Maybe<Scalars['ID']['output']>;
+  /** The associated board or object's unique identifier. */
+  object_id?: Maybe<Scalars['ID']['output']>;
+  /** The file's url. */
+  url?: Maybe<Scalars['String']['output']>;
+};
+
+/** An external link (Google Drive, Dropbox, Box, OneDrive, or generic link) attached to a file column. */
+export type ItemsPageFileLinkValue = {
+  __typename?: 'ItemsPageFileLinkValue';
+  /** ISO timestamp of the file's creation. */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** The user who created the file. */
+  creator?: Maybe<User>;
+  /** The ID of the user who created the file. */
+  creator_id?: Maybe<Scalars['ID']['output']>;
+  /** The file's id. */
+  file_id?: Maybe<Scalars['ID']['output']>;
+  /** The link's kind. */
+  kind?: Maybe<ItemsPageFileLinkValueKind>;
+  /** The file's name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The file's url. */
+  url?: Maybe<Scalars['String']['output']>;
+};
+
+/** The type of an external link stored inside a file column. */
+export enum ItemsPageFileLinkValueKind {
+  /** Box file */
+  Box = 'box',
+  /** Dropbox file */
+  Dropbox = 'dropbox',
+  /** Google Drive file */
+  GoogleDrive = 'google_drive',
+  /** Generic link file */
+  Link = 'link',
+  /** OneDrive file */
+  Onedrive = 'onedrive'
+}
 
 /** The value of a file column. */
 export type ItemsPageFileValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageFileValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** The files attached to the column. */
+  files: Array<Maybe<ItemsPageFileValueItem>>;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7034,15 +13872,66 @@ export type ItemsPageFileValue = ItemsPageColumnValue & {
   value?: Maybe<Scalars['String']['output']>;
 };
 
+/** A single file attached to a file column: an uploaded asset, an external link, or a monday doc. */
+export type ItemsPageFileValueItem = ItemsPageFileAssetValue | ItemsPageFileDocValue | ItemsPageFileLinkValue;
+
 /** The value of a formula column. */
 export type ItemsPageFormulaValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageFormulaValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** The computed formula result as a display string */
   display_value?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
+  /** Column type */
+  type?: Maybe<Scalars['String']['output']>;
+  /** JSON string value matching old API format */
+  value?: Maybe<Scalars['String']['output']>;
+};
+
+/** The group an item belongs to. */
+export type ItemsPageGroup = {
+  __typename?: 'ItemsPageGroup';
+  /** The group color. */
+  color?: Maybe<Scalars['String']['output']>;
+  /** The group ID. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The group title. */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** A mirrored group entity (the linked item's group). */
+export type ItemsPageGroupValue = ItemsPageColumnValue & {
+  __typename?: 'ItemsPageGroupValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** The group color. */
+  color?: Maybe<Scalars['String']['output']>;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Stringified text representation */
+  text?: Maybe<Scalars['String']['output']>;
+  /** The group title. */
+  title?: Maybe<Scalars['String']['output']>;
   /** Column type */
   type?: Maybe<Scalars['String']['output']>;
   /** JSON string value matching old API format */
@@ -7052,12 +13941,22 @@ export type ItemsPageFormulaValue = ItemsPageColumnValue & {
 /** The value of an hour column. */
 export type ItemsPageHourValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageHourValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Hour (0-23) */
   hour?: Maybe<Scalars['Int']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** Minute (0-59) */
   minute?: Maybe<Scalars['Int']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7068,11 +13967,15 @@ export type ItemsPageHourValue = ItemsPageColumnValue & {
 
 /** Input arguments for the items_page query */
 export type ItemsPageInput = {
-  /** The board to query */
-  board_id: Scalars['ID']['input'];
+  /** The board to query. Provide either board_id or data_view_id, not both. */
+  board_id?: InputMaybe<Scalars['ID']['input']>;
+  /** The data view UUID to query. Provide either data_view_id or board_id, not both. */
+  data_view_id?: InputMaybe<Scalars['ID']['input']>;
   /** Optional group ID to scope the query to a specific group */
   group_id?: InputMaybe<Scalars['String']['input']>;
-  /** Page size (default 25, max 500) */
+  /** For multi-level boards: controls how filters apply across the item hierarchy. Use "allItems" to evaluate filters against parents and subitems and return matches at every level. Accepted values: allItems, parentItems. */
+  hierarchy_scope_config?: InputMaybe<Scalars['String']['input']>;
+  /** Page size (default 25, max 2000) */
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Optional filter and sort configuration */
   query?: InputMaybe<ItemsQuery>;
@@ -7081,10 +13984,20 @@ export type ItemsPageInput = {
 /** The value of an item ID column. */
 export type ItemsPageItemIdValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageItemIdValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** The item ID */
   item_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7096,14 +14009,26 @@ export type ItemsPageItemIdValue = ItemsPageColumnValue & {
 /** The value of a last updated column. */
 export type ItemsPageLastUpdatedValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageLastUpdatedValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
   type?: Maybe<Scalars['String']['output']>;
   /** ISO timestamp of last update */
   updated_at?: Maybe<Scalars['String']['output']>;
+  /** The user who last updated the item */
+  updater?: Maybe<User>;
   /** ID of the user who last updated the item */
   updater_id?: Maybe<Scalars['ID']['output']>;
   /** JSON string value matching old API format */
@@ -7113,10 +14038,20 @@ export type ItemsPageLastUpdatedValue = ItemsPageColumnValue & {
 /** The value of a link column. */
 export type ItemsPageLinkValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageLinkValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** Display text for the link */
   link_text?: Maybe<Scalars['String']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7127,9 +14062,20 @@ export type ItemsPageLinkValue = ItemsPageColumnValue & {
   value?: Maybe<Scalars['String']['output']>;
 };
 
+/** The board a linked item lives on. */
+export type ItemsPageLinkedBoard = {
+  __typename?: 'ItemsPageLinkedBoard';
+  /** The board ID. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The board name. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
 /** A linked item referenced by a relation column. */
 export type ItemsPageLinkedItem = {
   __typename?: 'ItemsPageLinkedItem';
+  /** The board the linked item belongs to (id and name). */
+  board?: Maybe<ItemsPageLinkedBoard>;
   /** The linked item ID. */
   id?: Maybe<Scalars['ID']['output']>;
   /** The linked item name. */
@@ -7141,12 +14087,22 @@ export type ItemsPageLocationValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageLocationValue';
   /** Human-readable address */
   address?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** Latitude */
   lat?: Maybe<Scalars['String']['output']>;
   /** Longitude */
   lng?: Maybe<Scalars['String']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7158,8 +14114,18 @@ export type ItemsPageLocationValue = ItemsPageColumnValue & {
 /** The value of a long text column. */
 export type ItemsPageLongTextValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageLongTextValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7171,12 +14137,22 @@ export type ItemsPageLongTextValue = ItemsPageColumnValue & {
 /** The value of a mirror (connected boards) column. */
 export type ItemsPageMirrorValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageMirrorValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Comma-separated display text of mirrored values */
   display_value?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** Mirrored column values from linked items */
   mirrored_items: Array<ItemsPageMirroredItem>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7185,9 +14161,13 @@ export type ItemsPageMirrorValue = ItemsPageColumnValue & {
   value?: Maybe<Scalars['String']['output']>;
 };
 
-/** A mirrored item containing the mirrored column value. */
+/** A mirrored item: the mirrored column value plus the linked item/board it came from. */
 export type ItemsPageMirroredItem = {
   __typename?: 'ItemsPageMirroredItem';
+  /** The ID of the board the mirrored value came from. */
+  linked_board_id?: Maybe<Scalars['ID']['output']>;
+  /** The linked item the mirrored value came from. */
+  linked_item?: Maybe<ItemResult>;
   /** The mirrored column value from the linked item. */
   mirrored_value?: Maybe<ItemsPageColumnValue>;
 };
@@ -7195,10 +14175,20 @@ export type ItemsPageMirroredItem = {
 /** The value of a numbers column. */
 export type ItemsPageNumbersValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageNumbersValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** Numeric value */
   number?: Maybe<Scalars['Float']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7219,10 +14209,20 @@ export type ItemsPagePeopleEntity = {
 /** The value of a people column. */
 export type ItemsPagePeopleValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPagePeopleValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** People and teams assigned */
   persons_and_teams: Array<ItemsPagePeopleEntity>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7234,12 +14234,45 @@ export type ItemsPagePeopleValue = ItemsPageColumnValue & {
 /** The value of a phone column. */
 export type ItemsPagePhoneValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPagePhoneValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** ISO country short name */
   country_short_name?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** Phone number */
   phone?: Maybe<Scalars['String']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Stringified text representation */
+  text?: Maybe<Scalars['String']['output']>;
+  /** Column type */
+  type?: Maybe<Scalars['String']['output']>;
+  /** JSON string value matching old API format */
+  value?: Maybe<Scalars['String']['output']>;
+};
+
+/** The value of a progress (battery) column. */
+export type ItemsPageProgressValue = ItemsPageColumnValue & {
+  __typename?: 'ItemsPageProgressValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7251,10 +14284,20 @@ export type ItemsPagePhoneValue = ItemsPageColumnValue & {
 /** The value of a rating column. */
 export type ItemsPageRatingValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageRatingValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** Rating value */
   rating?: Maybe<Scalars['Int']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7277,12 +14320,22 @@ export type ItemsPageResult = {
 /** The value of a status column. */
 export type ItemsPageStatusValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageStatusValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
   /** Status label index */
   index?: Maybe<Scalars['Int']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
   /** Resolved status label text */
   label?: Maybe<Scalars['String']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7291,15 +14344,34 @@ export type ItemsPageStatusValue = ItemsPageColumnValue & {
   value?: Maybe<Scalars['String']['output']>;
 };
 
+/** A subitem referenced by a subtasks column. */
+export type ItemsPageSubitem = {
+  __typename?: 'ItemsPageSubitem';
+  /** The subitem ID. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The subitem name. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
 /** The value of a subtasks (subitems) column. */
 export type ItemsPageSubtasksValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageSubtasksValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Comma-separated display text of subitem names */
   display_value?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
   /** Subitems with id and name */
-  subitems: Array<ItemsPageLinkedItem>;
+  subitems: Array<ItemsPageSubitem>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7311,10 +14383,20 @@ export type ItemsPageSubtasksValue = ItemsPageColumnValue & {
 /** The value of a tags column. */
 export type ItemsPageTagsValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageTagsValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
   /** List of tag IDs */
   tag_ids: Array<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7326,8 +14408,18 @@ export type ItemsPageTagsValue = ItemsPageColumnValue & {
 /** The value of a text column. */
 export type ItemsPageTextValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageTextValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7339,14 +14431,30 @@ export type ItemsPageTextValue = ItemsPageColumnValue & {
 /** The value of a time tracking column. */
 export type ItemsPageTimeTrackingValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageTimeTrackingValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Total tracked duration in seconds */
   duration?: Maybe<Scalars['Float']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Whether the time tracker is currently running */
+  running?: Maybe<Scalars['Boolean']['output']>;
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** ISO timestamp of when the running session started */
+  started_at?: Maybe<Scalars['String']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
   type?: Maybe<Scalars['String']['output']>;
+  /** ISO timestamp of when the column value was last updated */
+  updated_at?: Maybe<Scalars['String']['output']>;
   /** JSON string value matching old API format */
   value?: Maybe<Scalars['String']['output']>;
 };
@@ -7354,10 +14462,20 @@ export type ItemsPageTimeTrackingValue = ItemsPageColumnValue & {
 /** The value of a timeline column. */
 export type ItemsPageTimelineValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageTimelineValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Start date (YYYY-MM-DD) */
   from_date?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** End date (YYYY-MM-DD) */
@@ -7371,8 +14489,18 @@ export type ItemsPageTimelineValue = ItemsPageColumnValue & {
 /** A column value of an unsupported or unrecognized column type. */
 export type ItemsPageUnknownValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageUnknownValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7384,8 +14512,18 @@ export type ItemsPageUnknownValue = ItemsPageColumnValue & {
 /** The value of a vote column. */
 export type ItemsPageVoteValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageVoteValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7394,17 +14532,31 @@ export type ItemsPageVoteValue = ItemsPageColumnValue & {
   value?: Maybe<Scalars['String']['output']>;
   /** Number of votes */
   vote_count?: Maybe<Scalars['Int']['output']>;
+  /** IDs of users who voted */
+  voter_ids: Array<Scalars['ID']['output']>;
+  /** The users who voted */
+  voters: Array<Maybe<User>>;
 };
 
 /** The value of a week column. */
 export type ItemsPageWeekValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageWeekValue';
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
   /** Week end date (YYYY-MM-DD) */
   end_date?: Maybe<Scalars['String']['output']>;
-  /** Column ID */
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
   /** Week start date (YYYY-MM-DD) */
   start_date?: Maybe<Scalars['String']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Column type */
@@ -7416,8 +14568,18 @@ export type ItemsPageWeekValue = ItemsPageColumnValue & {
 /** The value of a world clock column. */
 export type ItemsPageWorldClockValue = ItemsPageColumnValue & {
   __typename?: 'ItemsPageWorldClockValue';
-  /** Column ID */
+  /** Column capabilities (calculated/rollup metadata on multi-level boards). */
+  capabilities: ItemsPageColumnCapabilities;
+  /** Board-level metadata of this value's column (id, title, type, capabilities, settings). Not recommended: resolving column metadata per value is redundant across items — prefer querying it once per board via `boards { columns { ... } }` and joining client-side. */
+  column: ItemsPageColumn;
+  /** Column ID. On the data view path this is the target column id. */
   id?: Maybe<Scalars['ID']['output']>;
+  /** Multi-level boards: whether this item is a leaf (has no subitems). */
+  is_leaf: Scalars['Boolean']['output'];
+  /** Data views only: the id this column has on the source board the item came from. Null for board queries, and for items whose board the view does not map this column on. */
+  source_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Data views only: the column's id on the view's target schema. Null for board queries. */
+  target_column_id?: Maybe<Scalars['ID']['output']>;
   /** Stringified text representation */
   text?: Maybe<Scalars['String']['output']>;
   /** Timezone string (e.g. "America/New_York") */
@@ -7451,7 +14613,7 @@ export type ItemsQueryGroup = {
   rules?: InputMaybe<Array<ItemsQueryRule>>;
 };
 
-/** Logical operator */
+/** The condition between the query rules */
 export enum ItemsQueryOperator {
   /** Logical AND */
   And = 'and',
@@ -7474,7 +14636,7 @@ export type ItemsQueryRule = {
   operator?: InputMaybe<ItemsQueryRuleOperator>;
 };
 
-/** Rule operator */
+/** The operator to use for the value comparison */
 export enum ItemsQueryRuleOperator {
   /** Any of the values */
   AnyOf = 'any_of',
@@ -7522,8 +14684,86 @@ export type ItemsResponse = {
   items: Array<Item>;
 };
 
+/** Status of an async job */
+export enum JobState {
+  /** Job was cancelled */
+  Cancelled = 'CANCELLED',
+  /** Job completed successfully */
+  Completed = 'COMPLETED',
+  /** Job expired before completion */
+  Expired = 'EXPIRED',
+  /** Job failed */
+  Failed = 'FAILED',
+  /** Job is queued but not yet started */
+  Pending = 'PENDING',
+  /** Job is actively executing */
+  Running = 'RUNNING'
+}
+
 /** Status of a job operation. Currently supports items job status for backfill and ingest operations. */
 export type JobStatus = ItemsJobStatus;
+
+/** A named job in a jobs migration plan. */
+export type JobsMigrationJobInput = {
+  /** Instructions the agent follows when the job runs. */
+  instructions: Scalars['String']['input'];
+  /** An existing job to reuse, keeping its run history. Omit for a new job. */
+  job_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Job name. */
+  name: Scalars['String']['input'];
+  /** The triggers that fire the job. */
+  triggers: Array<JobsMigrationTriggerInput>;
+};
+
+/** A trigger created by a jobs migration. */
+export type JobsMigrationNewTriggerInput = {
+  /** Reference id of the trigger block type. */
+  block_reference_id: Scalars['ID']['input'];
+  /** Human-readable trigger description. */
+  description: Scalars['String']['input'];
+  /** Trigger field values. Shape depends on the trigger type; see agent_triggers_catalog. */
+  field_values?: InputMaybe<Scalars['JSON']['input']>;
+  /** Id of the existing trigger this new trigger replaces or splits. */
+  split_from_trigger_id: Scalars['ID']['input'];
+};
+
+/** A plan splitting an agent's general instructions into an Identity and named jobs. */
+export type JobsMigrationPlanInput = {
+  /** The agent Identity that remains after the split. */
+  identity: Scalars['String']['input'];
+  /** The jobs to end up with. */
+  jobs: Array<JobsMigrationJobInput>;
+  /** Jobs awaiting migration that the plan drops. */
+  remove_job_ids: Array<Scalars['ID']['input']>;
+  /** Triggers that the plan drops. */
+  remove_trigger_ids: Array<Scalars['ID']['input']>;
+};
+
+/** A generated, non-binding preview of the jobs an agent's setup would split into. */
+export type JobsMigrationPreview = {
+  __typename?: 'JobsMigrationPreview';
+  /** Proposed jobs */
+  jobs: Array<JobsMigrationPreviewJob>;
+};
+
+/** One job in the non-binding jobs migration preview. */
+export type JobsMigrationPreviewJob = {
+  __typename?: 'JobsMigrationPreviewJob';
+  /** The existing job whose triggers this job takes over; null when it could not be matched */
+  job_id?: Maybe<Scalars['ID']['output']>;
+  /** Proposed job name */
+  name: Scalars['String']['output'];
+  /** One sentence on what the job does */
+  summary: Scalars['String']['output'];
+};
+
+/** A trigger on a migrated job: either an existing trigger to move (move_trigger_id), or a new one that replaces or splits an existing trigger (new_trigger). Exactly one is set. */
+export type JobsMigrationTriggerInput = {
+  /** Id of an existing trigger to move onto the job, unchanged. */
+  move_trigger_id?: InputMaybe<Scalars['ID']['input']>;
+  /** A new trigger. */
+  new_trigger?: InputMaybe<JobsMigrationNewTriggerInput>;
+};
 
 /** Kind of assignee */
 export enum Kind {
@@ -7543,6 +14783,100 @@ export type KnowledgeBaseAnswer = {
   /** List of knowledge base snippets used to generate the answer. */
   raw_snippets?: Maybe<Array<SnippetSearchResult>>;
 };
+
+/** The permission level the agent has on a resource */
+export enum KnowledgePermission {
+  /** Agent can read the resource */
+  Read = 'READ',
+  /** Agent can read and write the resource */
+  ReadWrite = 'READ_WRITE'
+}
+
+/** The type of monday.com resource granted to an agent */
+export enum KnowledgeScope {
+  /** A monday.com board */
+  Board = 'BOARD',
+  /** A monday.com doc */
+  Doc = 'DOC',
+  /** A monday.com workspace */
+  Workspace = 'WORKSPACE'
+}
+
+/** The source type of a knowledge entry */
+export enum KnowledgeSource {
+  /** Knowledge sourced from an uploaded file */
+  File = 'FILE'
+}
+
+/** The state of a knowledge entry */
+export enum KnowledgeState {
+  /** Knowledge is active and available for retrieval */
+  Active = 'ACTIVE',
+  /** Knowledge has been deleted */
+  Deleted = 'DELETED',
+  /** Knowledge is being processed */
+  Pending = 'PENDING'
+}
+
+/** Available LLM models for code generation */
+export enum LlmModelInput {
+  /** Anthropic Claude 4.5 Sonnet */
+  Claude_4_5Sonnet = 'CLAUDE_4_5_SONNET',
+  /** Anthropic Claude 4.6 Sonnet */
+  Claude_4_6Sonnet = 'CLAUDE_4_6_SONNET',
+  /** Anthropic Claude Sonnet 5.5 */
+  Claude_5_5Sonnet = 'CLAUDE_5_5_SONNET',
+  /** Anthropic Claude Sonnet 5 */
+  Claude_5Sonnet = 'CLAUDE_5_SONNET',
+  /** Anthropic Claude Haiku 4.5 */
+  ClaudeHaiku_4_5 = 'CLAUDE_HAIKU_4_5',
+  /** Anthropic Claude Haiku 5.5 */
+  ClaudeHaiku_5_5 = 'CLAUDE_HAIKU_5_5',
+  /** Anthropic Claude Opus 4.6 */
+  ClaudeOpus_4_6 = 'CLAUDE_OPUS_4_6',
+  /** Anthropic Claude Opus 5 */
+  ClaudeOpus_5 = 'CLAUDE_OPUS_5',
+  /** Anthropic Claude Opus 5.5 */
+  ClaudeOpus_5_5 = 'CLAUDE_OPUS_5_5',
+  /** Google Gemini 3.1 Flash Lite */
+  Gemini_3_1FlashLite = 'GEMINI_3_1_FLASH_LITE',
+  /** Google Gemini 3.5 Flash */
+  Gemini_3_5Flash = 'GEMINI_3_5_FLASH',
+  /** Google Gemini 3.5 Flash Lite */
+  Gemini_3_5FlashLite = 'GEMINI_3_5_FLASH_LITE',
+  /** Google Gemini 3.6 Flash */
+  Gemini_3_6Flash = 'GEMINI_3_6_FLASH',
+  /** Google Gemini 3.7 Flash */
+  Gemini_3_7Flash = 'GEMINI_3_7_FLASH',
+  /** Google Gemini 3.8 Flash */
+  Gemini_3_8Flash = 'GEMINI_3_8_FLASH',
+  /** Google Gemini 4 Argon */
+  Gemini_4Argon = 'GEMINI_4_ARGON',
+  /** OpenAI GPT-6.1 Sol */
+  Gpt_6_1Sol = 'GPT_6_1_SOL'
+}
+
+/** The vendor family a model belongs to, as restricted by account AI policies */
+export enum LlmModelVendor {
+  /** Anthropic Claude models */
+  Anthropic = 'ANTHROPIC',
+  /** Google Gemini models */
+  Google = 'GOOGLE',
+  /** OpenAI GPT models */
+  Openai = 'OPENAI',
+  /** Open-source models served by the AI Gateway */
+  Opensource = 'OPENSOURCE'
+}
+
+/** How much the code-generation model reasons before it answers */
+export enum LlmThinkingEffort {
+  /** Most reasoning; slowest responses */
+  High = 'HIGH',
+  /** Least reasoning; fastest responses */
+  Low = 'LOW',
+  /** Balanced reasoning and speed */
+  Medium = 'MEDIUM'
+}
 
 export type LastUpdatedValue = ColumnValue & {
   __typename?: 'LastUpdatedValue';
@@ -7570,19 +14904,19 @@ export type LastUpdatedValue = ColumnValue & {
  *
  * Behaviour:
  * • When a layout is created the system automatically generates
- *   column_count child "cell" blocks (one per column).
+ * column_count child "cell" blocks (one per column).
  * • The layout block itself is just a container; each generated cell block has
- *   parentBlockId === <layout-block-id> and acts as the direct parent for any
- *   content you want to insert into that column.
+ * parentBlockId === <layout-block-id> and acts as the direct parent for any
+ * content you want to insert into that column.
  * • The creation response already contains the ordered list of generated cell
- *   IDs under `content[0].cells` (1-D array from left to right).
+ * IDs under `content[0].cells` (1-D array from left to right).
  * • To populate a layout:
- *     1. Create the layout and capture its ID.
- *     2. Obtain the cell block IDs either by inspecting `content[0].cells`
- *        in the response **or** by querying the document for children of the
- *        layout block.
- *     3. Create your content blocks (textBlock, imageBlock, tableBlock, etc.)
- *        with parentBlockId set to the specific cell block ID.
+ * 1. Create the layout and capture its ID.
+ * 2. Obtain the cell block IDs either by inspecting `content[0].cells`
+ * in the response **or** by querying the document for children of the
+ * layout block.
+ * 3. Create your content blocks (textBlock, imageBlock, tableBlock, etc.)
+ * with parentBlockId set to the specific cell block ID.
  * • Use afterBlockId only to order siblings *within* the same cell.
  */
 export type LayoutBlockInput = {
@@ -7707,6 +15041,16 @@ export type ListBlockInput = {
   parent_block_id?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Types of lists in hierarchyMS */
+export enum ListType {
+  /** A customized list with specific settings */
+  CustomizedList = 'CustomizedList',
+  /** A personal list owned by a user */
+  PersonalList = 'PersonalList',
+  /** A workspace-level list */
+  Workspace = 'Workspace'
+}
+
 /** Context data for the lite builder, including sentence configuration and field source mappings */
 export type LiteBuilderContextData = {
   __typename?: 'LiteBuilderContextData';
@@ -7720,6 +15064,33 @@ export type LiteBuilderContextData = {
   sentence_part_configurations?: Maybe<Scalars['JSON']['output']>;
   /** Mapping of inbound field keys to their source configuration */
   source_config?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** A page of live workflow automations with cursor-based pagination metadata */
+export type LiveWorkflowAutomationsPage = {
+  __typename?: 'LiveWorkflowAutomationsPage';
+  /** List of live workflow automations in this page */
+  data?: Maybe<Array<WorkflowAutomation>>;
+  /** Cursor-based pagination metadata */
+  page_info?: Maybe<WorkflowAutomationsPageInfo>;
+};
+
+/** A page of live workflows with pagination metadata */
+export type LiveWorkflowsPage = {
+  __typename?: 'LiveWorkflowsPage';
+  /** List of live workflows in this page */
+  data: Array<Workflow>;
+  /** Cursor-based pagination metadata for fetching subsequent pages */
+  page_info: LiveWorkflowsPageInfo;
+};
+
+/** Cursor-based pagination metadata for live workflows */
+export type LiveWorkflowsPageInfo = {
+  __typename?: 'LiveWorkflowsPageInfo';
+  /** Cursor of the last item in the current page; pass as `lastId` to fetch the next page */
+  end_cursor?: Maybe<Scalars['ID']['output']>;
+  /** Whether there are more results beyond the current page */
+  has_next_page: Scalars['Boolean']['output'];
 };
 
 /** Answer for a location question. */
@@ -7848,6 +15219,43 @@ export type LookupNamespaceBoardsArgs = {
   workspace_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
+/** The Monday.com product kind for the magic solution. */
+export enum MagicProductKind {
+  /** Core work management product (default). */
+  Core = 'CORE',
+  /** CRM product. */
+  Crm = 'CRM',
+  /** Marketing product. */
+  Marketing = 'MARKETING',
+  /** Service product. */
+  Service = 'SERVICE',
+  /** Dev product. */
+  Software = 'SOFTWARE'
+}
+
+/** Details about a file that failed to process. */
+export type MagicSolutionFileError = {
+  __typename?: 'MagicSolutionFileError';
+  /** Error message describing why the file failed to process. */
+  message?: Maybe<Scalars['String']['output']>;
+  /** Optional MIME type override provided by the caller. */
+  mime_type?: Maybe<Scalars['String']['output']>;
+  /** Optional file name override provided by the caller. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The file URL that failed to process. */
+  url?: Maybe<Scalars['String']['output']>;
+};
+
+/** File entry to attach to the Magic solution context. */
+export type MagicSolutionFileInput = {
+  /** Optional MIME type override. */
+  mime_type?: InputMaybe<Scalars['String']['input']>;
+  /** Optional file name override. */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** HTTPS URL of the file to attach. */
+  url: Scalars['String']['input'];
+};
+
 export type ManagedColumn = {
   __typename?: 'ManagedColumn';
   /** The date and time of creation. */
@@ -7876,28 +15284,11 @@ export enum ManagedColumnTypes {
   Status = 'status'
 }
 
-export type MarketplaceAiSearchInput = {
-  /** Maximum number of search results to return */
-  limit?: InputMaybe<Scalars['Int']['input']>;
-  /** The search query term */
-  query: Scalars['String']['input'];
-};
-
-export type MarketplaceAiSearchResult = {
-  __typename?: 'MarketplaceAiSearchResult';
-  /** List of relevant features that match the user needs */
-  features: Array<Scalars['String']['output']>;
-  /** The ID of the marketplace app */
-  marketplace_app_id: Scalars['ID']['output'];
-  /** How well the app matches the user query (0-100) */
-  match_percentage: Scalars['Float']['output'];
-  /** The name of the marketplace app */
-  name: Scalars['String']['output'];
-};
-
-export type MarketplaceAiSearchResults = {
-  __typename?: 'MarketplaceAiSearchResults';
-  results: Array<MarketplaceAiSearchResult>;
+/** Result of recording that the caller has read a conversation */
+export type MarkAgentConversationReadResult = {
+  __typename?: 'MarkAgentConversationReadResult';
+  /** The conversation whose read position was recorded */
+  conversation_id?: Maybe<Scalars['ID']['output']>;
 };
 
 export type MarketplaceAppDiscount = {
@@ -7919,56 +15310,39 @@ export type MarketplaceAppDiscount = {
   valid_until: Scalars['String']['output'];
 };
 
-export type MarketplaceAppMetadata = {
-  __typename?: 'MarketplaceAppMetadata';
-  /** The number of installs for the marketplace app */
-  installsCount: Scalars['Int']['output'];
-  /** The average rating of the marketplace app */
-  rating: Scalars['Float']['output'];
-  /** The number of ratings for the marketplace app */
-  ratingCount: Scalars['Int']['output'];
+/** Optional limits on how many entities of each type can be created. */
+export type MaxEntitiesPerTypeInput = {
+  /** Maximum number of boards to create. */
+  boards?: InputMaybe<Scalars['Int']['input']>;
+  /** Maximum number of dashboards to create. */
+  dashboards?: InputMaybe<Scalars['Int']['input']>;
 };
 
-export type MarketplaceSearchAppDocument = {
-  __typename?: 'MarketplaceSearchAppDocument';
-  /** The description of the marketplace app */
-  description: Scalars['String']['output'];
-  /** The keywords associated with the marketplace app */
-  keywords: Scalars['String']['output'];
-  /** The ID of the marketplace app */
-  marketplace_app_id: Scalars['ID']['output'];
-  metadata: MarketplaceAppMetadata;
-  /** The name of the marketplace app */
-  name: Scalars['String']['output'];
-  /** The short description of the marketplace app */
-  short_description: Scalars['String']['output'];
+/** An MCP App (MCP UI) widget resource served by an external MCP server the agent uses. */
+export type McpUiResource = {
+  __typename?: 'McpUiResource';
+  /** Domains the widget declared it needs. */
+  csp?: Maybe<McpUiResourceCsp>;
+  /** Widget HTML, to render in a sandboxed iframe. */
+  html?: Maybe<Scalars['String']['output']>;
+  /** Resource mime type, e.g. text/html;profile=mcp-app. */
+  mime_type?: Maybe<Scalars['String']['output']>;
 };
 
-export type MarketplaceSearchHit = {
-  __typename?: 'MarketplaceSearchHit';
-  document: MarketplaceSearchAppDocument;
-  /** The unique identifier of the search result */
-  id: Scalars['String']['output'];
-  /** The relevance score of the search result */
-  score: Scalars['Float']['output'];
+/** Domains an MCP App widget declared it needs; everything else is blocked by its sandbox policy. */
+export type McpUiResourceCsp = {
+  __typename?: 'McpUiResourceCsp';
+  /** Origins the widget may call with fetch or WebSocket. */
+  connect_domains?: Maybe<Array<Scalars['String']['output']>>;
+  /** Origins the widget may load scripts, styles, images and fonts from. */
+  resource_domains?: Maybe<Array<Scalars['String']['output']>>;
 };
 
-export type MarketplaceSearchInput = {
-  /** Maximum number of search results to return */
-  limit?: InputMaybe<Scalars['Int']['input']>;
-  /** Number of search results to skip */
-  offset?: InputMaybe<Scalars['Int']['input']>;
-  /** The search query term */
-  query: Scalars['String']['input'];
-};
-
-export type MarketplaceSearchResults = {
-  __typename?: 'MarketplaceSearchResults';
-  /** The total number of search results */
-  count: Scalars['Int']['output'];
-  /** The time taken to perform the search */
-  elapsed: Scalars['String']['output'];
-  hits: Array<MarketplaceSearchHit>;
+/** The raw MCP tool result of a tool call an MCP App widget requested. */
+export type McpUiToolCallResult = {
+  __typename?: 'McpUiToolCallResult';
+  /** The MCP CallToolResult, JSON-encoded, to hand back to the widget unchanged. */
+  result_json?: Maybe<Scalars['String']['output']>;
 };
 
 /** A recorded meeting with its metadata, transcript, and insights. */
@@ -7978,16 +15352,28 @@ export type Meeting = {
   access_type: MeetingAccess;
   /** The action items from the meeting. */
   action_items?: Maybe<Array<ActionItem>>;
+  /** Speaker and turn-taking statistics computed from the transcript. Null when the meeting has no transcript or they have not been computed yet. */
+  dynamics?: Maybe<MeetingDynamics>;
   /** The end time of the meeting. */
   end_time: Scalars['Date']['output'];
+  /** A concise AI-generated gist of the meeting. */
+  gist?: Maybe<Scalars['String']['output']>;
   /** The unique identifier of the meeting. */
   id: Scalars['ID']['output'];
+  /** The matched content slices. Populated only for content search (when search_in is provided). */
+  matches: Array<MeetingMatch>;
   /** The URL to view the meeting in the notetaker. */
   meeting_link: Scalars['String']['output'];
   /** The list of participants in the meeting. */
   participants: Array<Participant>;
+  /** A temporary download link for the meeting recording: video for bot and desktop recordings, audio for mobile recordings and phone calls. Null when the meeting has no recording. Only a limited number of recordings can be requested per query. */
+  recording?: Maybe<MeetingRecording>;
   /** The duration of the recording in seconds. */
   recording_duration?: Maybe<Scalars['Int']['output']>;
+  /** The search relevance score. Set for meeting (gist) search; null for content search and the list path. */
+  relevance?: Maybe<Scalars['Float']['output']>;
+  /** The id of the recurring calendar series this meeting belongs to. Null for one-off meetings and meetings without a calendar event. */
+  series_id?: Maybe<Scalars['ID']['output']>;
   /** The start time of the meeting. */
   start_time: Scalars['Date']['output'];
   /** The AI-generated summary of the meeting. */
@@ -7998,6 +15384,8 @@ export type Meeting = {
   topics?: Maybe<Array<Topic>>;
   /** The transcript entries for the meeting. */
   transcript?: Maybe<Array<TranscriptEntry>>;
+  /** The workspaces this meeting is linked to that the current user can open. */
+  workspaces: Array<MeetingWorkspace>;
 };
 
 /** The type of access the current user has to a meeting. */
@@ -8022,6 +15410,140 @@ export enum MeetingAccessFilter {
   SharedWithMe = 'SHARED_WITH_ME'
 }
 
+/** Speaker and turn-taking statistics computed from the meeting transcript. */
+export type MeetingDynamics = {
+  __typename?: 'MeetingDynamics';
+  /** Number of times a speaker started before the previous one finished. */
+  interruption_count: Scalars['Int']['output'];
+  /** The longest uninterrupted stretch by a single speaker. */
+  longest_monologue?: Maybe<MeetingMonologue>;
+  /** Calendar attendees who did not speak. */
+  silent_attendees: Array<Scalars['String']['output']>;
+  /** Per-speaker talk time, sorted by talk time descending. */
+  speaker_stats: Array<MeetingSpeakerStat>;
+  /** Total seconds of speech across all speakers. */
+  total_talk_time_seconds: Scalars['Int']['output'];
+  /** How often the speaker changed, per minute of conversation. */
+  turn_switches_per_minute: Scalars['Float']['output'];
+};
+
+/** A relevant slice of meeting content matched by a content search. */
+export type MeetingMatch = {
+  __typename?: 'MeetingMatch';
+  /** The matched content text. */
+  content: Scalars['String']['output'];
+  /** The relevance score of this match for the search query. */
+  score: Scalars['Float']['output'];
+  /** The start offset of this match within the meeting, in seconds, when applicable. */
+  start_offset_seconds?: Maybe<Scalars['Float']['output']>;
+  /** The title of the topic this match belongs to, when applicable. */
+  topic_title?: Maybe<Scalars['String']['output']>;
+  /** The area of content this match came from. */
+  type: MeetingSearchArea;
+};
+
+/** Selects the meeting fields to rank on. Set a field to true to match on it. At least one field must be true; omit match_by to search all indexed fields. */
+export type MeetingMatchByInput = {
+  /** AI-generated one-sentence meeting gist. */
+  gist?: InputMaybe<Scalars['Boolean']['input']>;
+  /** AI-generated meeting summary. */
+  summary?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Meeting title. */
+  title?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** The longest uninterrupted stretch one speaker talked. */
+export type MeetingMonologue = {
+  __typename?: 'MeetingMonologue';
+  /** Length of the monologue in seconds. */
+  duration_seconds: Scalars['Int']['output'];
+  /** The speaker label as it appears in the transcript. */
+  speaker: Scalars['String']['output'];
+  /** Offset into the recording, in seconds, where the monologue starts. */
+  start_time_seconds: Scalars['Int']['output'];
+};
+
+/** A temporary download link for a meeting recording. */
+export type MeetingRecording = {
+  __typename?: 'MeetingRecording';
+  /** The latest time the link works; it can stop working earlier. Null when the expiry is unknown. */
+  expires_at?: Maybe<Scalars['Date']['output']>;
+  /** Whether the recording is video or audio only. */
+  media_type: RecordingMediaType;
+  /** A temporary signed download link. Anyone with the link can download the file until it expires, so do not share or log it. Download it with an HTTP GET; request a new link if it returns 403 or has expired. */
+  url: Scalars['String']['output'];
+};
+
+/** Controls which meetings are returned based on ownership and sharing scope. */
+export enum MeetingSearchAccess {
+  /** All accessible meetings (default). */
+  All = 'ALL',
+  /** Only meetings owned by the caller. */
+  Own = 'OWN',
+  /** Meetings shared with the caller's account. */
+  SharedWithAccount = 'SHARED_WITH_ACCOUNT',
+  /** Meetings shared directly with the caller. */
+  SharedWithMe = 'SHARED_WITH_ME'
+}
+
+/** An area of meeting content to search in. */
+export enum MeetingSearchArea {
+  /** An action item from the meeting. */
+  ActionItem = 'ACTION_ITEM',
+  /** A section of the meeting summary. */
+  Summary = 'SUMMARY',
+  /** A discussed topic. */
+  Topic = 'TOPIC',
+  /** A verbatim segment of the transcript. */
+  Transcript = 'TRANSCRIPT'
+}
+
+/** Specifies which indexed meeting fields to include in the search. Set a field to true to search it. If the entire object is omitted, all fields are searched. */
+export type MeetingSearchFieldsInput = {
+  /** Action items from the meeting. */
+  action_points?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Names of meeting participants. */
+  attendee_names?: InputMaybe<Scalars['Boolean']['input']>;
+  /** AI-generated meeting gist/summary. */
+  gist?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Meeting summary text. */
+  summary?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Meeting talking points and topics. */
+  talking_points?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Meeting title. */
+  title?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** How much one transcript speaker talked in the meeting. */
+export type MeetingSpeakerStat = {
+  __typename?: 'MeetingSpeakerStat';
+  /** Number of questions this speaker asked. */
+  questions_asked: Scalars['Int']['output'];
+  /** The speaker label as it appears in the transcript. */
+  speaker: Scalars['String']['output'];
+  /** This speaker's share of the meeting's total talk time, 0-100. */
+  talk_time_percentage: Scalars['Float']['output'];
+  /** Total seconds this speaker talked, rounded. */
+  talk_time_seconds: Scalars['Int']['output'];
+};
+
+/** A workspace the meeting is linked to. */
+export type MeetingWorkspace = {
+  __typename?: 'MeetingWorkspace';
+  /** The workspace id. */
+  id: Scalars['ID']['output'];
+  /** The workspace name. */
+  name: Scalars['String']['output'];
+};
+
+/** Date range filter for meetings based on start time. */
+export type MeetingsDateRangeInput = {
+  /** Return meetings that start on or after this date. */
+  from?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Return meetings that start on or before this date. */
+  to?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+};
+
 /** Filters for the meetings query. */
 export type MeetingsFilterInput = {
   /** Filter meetings by access level. Defaults to OWN, returning only meetings the user owns. */
@@ -8030,6 +15552,50 @@ export type MeetingsFilterInput = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Search meetings by title, participant name, or email. */
   search?: InputMaybe<Scalars['String']['input']>;
+  /** Areas of meeting content to search in (e.g. [TOPIC, SUMMARY]). When provided alongside search, runs content search and returns matched slices per meeting. Omit for meeting-level discovery, which unions a title rank and a gist rank (top-k each). */
+  search_in?: InputMaybe<Array<MeetingSearchArea>>;
+  /** Only include meetings starting at or after this time. */
+  start_time_from?: InputMaybe<Scalars['Date']['input']>;
+  /** Only include meetings starting at or before this time. */
+  start_time_to?: InputMaybe<Scalars['Date']['input']>;
+};
+
+/** Configuration for highlight snippets returned with meeting search results. */
+export type MeetingsHighlightConfigInput = {
+  /** Per-field highlight settings that override the global defaults above. */
+  field_overrides?: InputMaybe<MeetingsHighlightFieldOverridesInput>;
+  /** Default maximum character length of each highlight fragment. */
+  fragment_size?: InputMaybe<Scalars['Int']['input']>;
+  /** Default maximum number of highlight fragments to return per field. */
+  number_of_fragments?: InputMaybe<Scalars['Int']['input']>;
+  /** Tag inserted after highlighted terms. Defaults to empty string. */
+  post_tags?: InputMaybe<Scalars['String']['input']>;
+  /** Tag inserted before highlighted terms. Defaults to empty string. */
+  pre_tags?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Per-field highlight settings that override the global highlight_config defaults. */
+export type MeetingsHighlightFieldOverrideInput = {
+  /** Maximum character length of each highlight fragment for this field. */
+  fragment_size?: InputMaybe<Scalars['Int']['input']>;
+  /** Maximum number of highlight fragments to return for this field. */
+  number_of_fragments?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Per-field highlight overrides. Each field is optional; only specified fields receive custom settings. */
+export type MeetingsHighlightFieldOverridesInput = {
+  /** Highlight overrides for the action_points field. */
+  action_points?: InputMaybe<MeetingsHighlightFieldOverrideInput>;
+  /** Highlight overrides for the attendee_names field. */
+  attendee_names?: InputMaybe<MeetingsHighlightFieldOverrideInput>;
+  /** Highlight overrides for the gist field. */
+  gist?: InputMaybe<MeetingsHighlightFieldOverrideInput>;
+  /** Highlight overrides for the summary field. */
+  summary?: InputMaybe<MeetingsHighlightFieldOverrideInput>;
+  /** Highlight overrides for the talking_points field. */
+  talking_points?: InputMaybe<MeetingsHighlightFieldOverrideInput>;
+  /** Highlight overrides for the title field. */
+  title?: InputMaybe<MeetingsHighlightFieldOverrideInput>;
 };
 
 /** A paginated response containing meetings. */
@@ -8040,6 +15606,26 @@ export type MeetingsResponse = {
   /** Pagination metadata for fetching additional pages. */
   page_info?: Maybe<PageInfo>;
 };
+
+/** The role a user holds within an account. */
+export enum MembershipRole {
+  /** Administrator of the account with full management permissions. */
+  AccountAdmin = 'ACCOUNT_ADMIN',
+  /** Guest with limited access to the account. */
+  Guest = 'GUEST',
+  /** Standard member of the account. */
+  Member = 'MEMBER',
+  /** Holder of a view-only seat in the account. */
+  Viewer = 'VIEWER'
+}
+
+/** The status of a user's membership within an account. */
+export enum MembershipStatus {
+  /** The membership is active. */
+  Active = 'ACTIVE',
+  /** The membership is inactive. */
+  Inactive = 'INACTIVE'
+}
 
 /** Mention object for user or document references */
 export type Mention = {
@@ -8071,6 +15657,72 @@ export enum MentionType {
   /** Mention a user */
   User = 'User'
 }
+
+/** A chat message. */
+export type Message = {
+  __typename?: 'Message';
+  /** ID of the channel this message belongs to. */
+  channel_id?: Maybe<Scalars['ID']['output']>;
+  /** Structured message content (text blocks, mentions, attachments). Uses JSON scalar — a typed MessageContent input type will be added in a future version. */
+  content?: Maybe<Scalars['JSON']['output']>;
+  /** ISO 8601 timestamp when the message was sent. */
+  created_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Unique message identifier (UUID). */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the message body has been edited after it was originally sent. */
+  is_edited?: Maybe<Scalars['Boolean']['output']>;
+  /** Categorizes the message — STANDARD messages or AGENT_ERROR system notifications. */
+  message_type?: Maybe<MessageType>;
+  /** Aggregated reactions on this message, one entry per distinct emoji. */
+  reactions?: Maybe<Array<ReactionSummary>>;
+  /** Whether the sender is a human user or an AI agent. */
+  sender_type?: Maybe<MessageSenderType>;
+  /** User or agent ID of the sender. */
+  sender_user_id?: Maybe<Scalars['ID']['output']>;
+  /** Thread preview for this message when it is a root with at least one reply. Null for replies and for roots with no replies yet. */
+  thread_session_metadata?: Maybe<ThreadSessionMetadata>;
+};
+
+export enum MessageKind {
+  CreateSubmissionMapping = 'CREATE_SUBMISSION_MAPPING'
+}
+
+/** Identifies who sent a message. */
+export enum MessageSenderType {
+  /** An AI agent. */
+  Agent = 'AGENT',
+  /** A human user. */
+  User = 'USER'
+}
+
+/** Categorizes the purpose of a message. */
+export enum MessageType {
+  /** A system notification recorded when an agent fails to respond. */
+  AgentError = 'AGENT_ERROR',
+  /** A regular chat message. */
+  Standard = 'STANDARD'
+}
+
+/** Message type for sending chat messages */
+export enum MessageTypeInput {
+  /** A question message (ask mode - no code generation, just answers) */
+  Ask = 'ASK',
+  /** An error message with a list of errors */
+  Error = 'ERROR',
+  /** A plan mode message (planning phase before code generation) */
+  Plan = 'PLAN',
+  /** A text message (triggers code generation) */
+  Text = 'TEXT'
+}
+
+/** A cursor-paginated page of messages, ordered newest-first. */
+export type MessagesPage = {
+  __typename?: 'MessagesPage';
+  /** Pass as the cursor argument in a subsequent request to fetch the next (older) page. Null when there are no more messages. */
+  cursor?: Maybe<Scalars['String']['output']>;
+  /** Messages in this page, ordered newest-first. */
+  messages?: Maybe<Array<Message>>;
+};
 
 /** Metadata wrapper containing payload information for dependency configuration */
 export type MetadataInput = {
@@ -8174,6 +15826,29 @@ export type MirroredItem = {
 /** Represents a mirrored value (column value, group, or board). */
 export type MirroredValue = BatteryValue | Board | BoardRelationValue | ButtonValue | CheckboxValue | ColorPickerValue | CountryValue | CreationLogValue | DateValue | DependencyValue | DirectDocValue | DocValue | DropdownValue | EmailValue | FileValue | FormulaValue | Group | GroupValue | HourValue | IntegrationValue | ItemIdValue | LastUpdatedValue | LinkValue | LocationValue | LongTextValue | MirrorValue | NumbersValue | PeopleValue | PersonValue | PhoneValue | ProgressValue | RatingValue | StatusValue | SubtasksValue | TagsValue | TeamValue | TextValue | TimeTrackingValue | TimelineValue | UnsupportedValue | VoteValue | WeekValue | WorldClockValue;
 
+/** Configuration for internal microservice callback. Used for service-to-service communication. */
+export type ModifyMagicSolutionInternalCallbackInput = {
+  /** The path/endpoint on the service to call. */
+  path: Scalars['String']['input'];
+  /** The name of the internal Monday service to call. */
+  service_name: Scalars['String']['input'];
+};
+
+/** Response payload for the modify_magic_solution mutation. */
+export type ModifyMagicSolutionPayload = {
+  __typename?: 'ModifyMagicSolutionPayload';
+  /** The agent response message. Available when status is COMPLETED. */
+  message?: Maybe<Scalars['String']['output']>;
+  /** ISO 8601 timestamp when the operation was queued. Only present in async mode. */
+  queued_at?: Maybe<Scalars['String']['output']>;
+  /** The session identifier for the Magic solution. */
+  session_id?: Maybe<Scalars['ID']['output']>;
+  /** The current status of the operation. */
+  status?: Maybe<OperationStatus>;
+  /** Preview of the updated solution structure. Available when status is COMPLETED. */
+  structure_preview?: Maybe<StructurePreview>;
+};
+
 /** Context data for Monday agents */
 export type MondayAgentsContextData = {
   __typename?: 'MondayAgentsContextData';
@@ -8189,9 +15864,21 @@ export type MondayAssetDocumentSourceInput = {
   asset_id: Scalars['ID']['input'];
 };
 
+/** Types of Monday.com entities that can be used as data sources */
+export enum MondayDataSourceType {
+  /** A Monday.com board as data source */
+  Board = 'BOARD',
+  /** A Monday.com item as data source */
+  Item = 'ITEM',
+  /** A Monday.com object as data source */
+  Object = 'OBJECT'
+}
+
 /** Root mutation type for the Dependencies service */
 export type Mutation = {
   __typename?: 'Mutation';
+  /** Activate an existing agent. An agent blocked at account level (inactive_reason ACCOUNT_LEVEL_BLOCKING) can be activated only by an account admin. */
+  activate_agent?: Maybe<AgentStateResult>;
   /** Activate a form to make it visible to users and accept new submissions. */
   activate_form?: Maybe<Scalars['Boolean']['output']>;
   /** Activate a live workflow */
@@ -8200,10 +15887,14 @@ export type Mutation = {
   activate_managed_column?: Maybe<ManagedColumn>;
   /** Activates the specified users. */
   activate_users?: Maybe<ActivateUsersResult>;
+  /** Grant an agent access to a monday.com board, doc or workspace. Creates a draft version, applies the change, and promotes to live. Returns the access the agent actually got: downgraded is true when the caller could only grant read access. Fails with RESOURCE_NOT_FOUND for a board the caller cannot see, and with RESOURCE_GRANT_FAILED when the platform refused the grant. */
+  add_agent_resource_access?: Maybe<AgentResourceAccessResult>;
   /** Add resources to the planner without allocations */
   add_allocated_resources?: Maybe<Array<AllocatedResourceOperationResult>>;
   /** Add allocations to resources that already exist on the Resource Planner */
   add_allocations_to_resources?: Maybe<AddAllocationsToResourcesResponse>;
+  /** Promote an existing agent-produced asset to a workspace left-pane object on request */
+  add_asset_to_left_pane?: Maybe<AddAssetToLeftPaneResult>;
   /** Adds connected boards to a board relation column. */
   add_board_relation_connected_boards?: Maybe<Array<BoardRelationConnectedBoardsResult>>;
   /** Adds markdown content to an existing document by converting it into document blocks. Use this to append content to the end of a document or insert content after a specific block. The markdown will be parsed and converted into the appropriate document block types (text, headers, lists, etc.). Returns the IDs of the newly created blocks on success. */
@@ -8214,6 +15905,8 @@ export type Mutation = {
   add_file_to_update?: Maybe<Asset>;
   /** Add a required column to a board */
   add_required_column?: Maybe<RequiredColumns>;
+  /** Attach a skill to an agent by its catalog id. Use agent_skills_catalog to discover available ids. */
+  add_skill_to_agent?: Maybe<MutationResult>;
   /**
    * Add subscribers to a board.
    * @deprecated use add_users_to_board instead
@@ -8225,12 +15918,23 @@ export type Mutation = {
   add_teams_to_board?: Maybe<Array<Maybe<Team>>>;
   /** Add teams to a workspace. */
   add_teams_to_workspace?: Maybe<Array<Maybe<Team>>>;
+  /**
+   * Adds a trigger to an agent as a new unnamed job with that one trigger. The change is saved to the draft and promoted to live asynchronously, so agent_active_triggers can show the old list for a few seconds. Returns { success: true } on success. Get available trigger types and field schemas from agent_triggers_catalog.
+   * @deprecated Use the jobs API: read agent_jobs, then upsert_job_on_agent to create or change a job, then upsert_trigger_on_job and remove_trigger_from_job for its triggers.
+   */
+  add_trigger_to_agent?: Maybe<MutationResult>;
   /** Add subscribers to a board. */
   add_users_to_board?: Maybe<Array<Maybe<User>>>;
   /** Add users to team. */
   add_users_to_team?: Maybe<ChangeTeamMembershipsResult>;
   /** Add users to a workspace. */
   add_users_to_workspace?: Maybe<Array<Maybe<User>>>;
+  /** Splits an agent's general instructions into an Identity and named jobs in one atomic write. Every trigger on a job awaiting migration must be moved to a job in the plan or removed, and every such job reused or removed. Returns the agent jobs after the write. */
+  apply_jobs_migration?: Maybe<Array<AgentJob>>;
+  /** Approve multiple submission requests. Each approved agent gets subscribed to everyone-at-account. Admin-only. */
+  approve_agent_directory_submission_requests?: Maybe<Array<BatchSubmissionRequestResult>>;
+  /** Accepts the invitation an invite link refers to and links the invited account to the inviting organization. Mints a member token and has the organization's region record the acceptance and link the account. Only an admin of the invited account may call it, signed in to that account. Fails as decline_organization_invite does. */
+  approve_organization_invite: OrganizationInvite;
   /** Archive a board. */
   archive_board?: Maybe<Board>;
   /** Archives a group in a specific board. */
@@ -8245,6 +15949,10 @@ export type Mutation = {
   assign_department_owner?: Maybe<AssignDepartmentOwnerResult>;
   /** Assigns the specified users as owners of the specified team. */
   assign_team_owners?: Maybe<AssignTeamOwnersResult>;
+  /** Assign a time off schedule to multiple users and/or teams. Returns per-resource outcomes split by resource kind, allowing partial success. Pass the account default time off ID to revert resources to the account default. Maximum 100 user IDs and 100 team IDs per call. */
+  assign_time_off?: Maybe<AssignTimeOffResult>;
+  /** Assign a work schedule to multiple users and/or teams. Returns per-resource outcomes split by resource kind, allowing partial success. Pass the account default schedule ID to revert resources to the account default. Maximum 100 user IDs and 100 team IDs per call. */
+  assign_work_schedule?: Maybe<AssignWorkScheduleResult>;
   /** Creates a new dropdown column in a board that is linked to a managed column. The column data and settings are controlled by the managed column. Title, description, and dropdown-specific settings (limit_select, label_limit_count) can be overridden locally. */
   attach_dropdown_managed_column?: Maybe<Column>;
   /** Creates a new status column in a board that is linked to a managed column. The column data and settings are controlled by the managed column. Only title and description can be overridden locally. */
@@ -8265,6 +15973,12 @@ export type Mutation = {
   bulk_import_items?: Maybe<BulkImportInit>;
   /** Execute multiple object schema column actions in a single request. Actions are executed sequentially in the order provided. If any action fails, execution stops and an error is returned. */
   bulk_object_schema_column_actions?: Maybe<Array<ObjectSchemaActionResult>>;
+  /** Run a tool call an MCP App (MCP UI) widget requested, on the same MCP server that produced the widget. Returns the raw MCP tool result as JSON text. The tool must be advertised by that server and allowed by the agent's tool filter, unless it is a widget-only tool. */
+  call_mcp_ui_tool?: Maybe<McpUiToolCallResult>;
+  /** Cancel a bulk import. A queued import is removed from its board queue and ends CANCELLED. A running import stops after the item waves it has started, and ends CANCELLED with the counts so far. The status can still read QUEUED or PROCESSING for a moment after this returns, so poll bulk_import_items_status and do not retry the cancel. A second call for a queued import in that window returns IMPORT_NOT_CANCELLABLE (409). */
+  cancel_bulk_import: BulkImportStatus;
+  /** Change the privacy kind (public / private / shareable) of a board */
+  change_board_kind?: Maybe<ChangeBoardKindResult>;
   /** Change a column's properties */
   change_column_metadata?: Maybe<Column>;
   /** Change a column's title */
@@ -8287,30 +16001,68 @@ export type Mutation = {
   complete_upload?: Maybe<AssetResult>;
   /** Get the complexity data of your mutations. */
   complexity?: Maybe<Complexity>;
+  /** Configures a column to categorize items based on content analysis. */
+  configure_categorize_ai_column?: Maybe<AiColumnResult>;
+  /** Configures a column to extract structured information from text. */
+  configure_extract_ai_column?: Maybe<AiColumnResult>;
+  /** Configures a column to rewrite or improve text quality. */
+  configure_improve_text_ai_column?: Maybe<AiColumnResult>;
+  /** Configures a column with a custom AI prompt for complex or flexible operations. */
+  configure_open_block_ai_column?: Maybe<AiColumnResult>;
+  /** Configures a column to assign a person to items based on context. */
+  configure_person_assignment_ai_column?: Maybe<AiColumnResult>;
+  /** Configures a column to generate concise summaries of input text. */
+  configure_summarize_ai_column?: Maybe<AiColumnResult>;
+  /** Configures a column to translate text to a target language. */
+  configure_translate_ai_column?: Maybe<AiColumnResult>;
+  /** Configures a column to generate new text content from a prompt. */
+  configure_write_me_ai_column?: Maybe<AiColumnResult>;
+  /** Records the invited account's answer to one of this organization's pending invitations, sent by the invited account's Organization Hub through the org token. Only the Organization Hub service user may call it. Records who answered and when alongside the answer. Accepting also links the invited account with its member token and starts its account sync. Repeating the recorded answer succeeds without changing anything, including who answered. Fails with BAD_USER_INPUT and reason invalid_link for an unknown invite, superseded_invite for a superseded one and cancelled_invite for a cancelled one, or with CONFLICT and reason already_answered when the invite holds a different answer. */
+  confirm_organization_invite: OrganizationInvite;
+  /** Records that an organization unlinked the calling account, by marking the account's own membership of that organization unlinked so another organization can invite it. Sent by the organization's Organization Hub through the member token when it unlinks the account. Only the Organization Hub service user may call it. Succeeds without changing anything when the account holds no membership of that organization or it is already unlinked. Always returns true. */
+  confirm_organization_unlink: Scalars['Boolean']['output'];
   /** Connect a board to an object schema. */
   connect_board_to_object_schema?: Maybe<BoardConnection>;
+  /** Synchronously connect an external agent. Blocks until the connect flow completes and returns the full result inline (including secrets for custom agents). Provide exactly one provider input. */
+  connect_external_agent_sync?: Maybe<ConnectExternalAgentResult>;
   /** Connect a migration job from a source account to the target account */
   connect_migration_job?: Maybe<ConnectMigrationJobResult>;
-  /** Connect project to portfolio */
+  /** Connect an existing project to a portfolio. When a callback_url is provided the mutation returns immediately with a process_id, and the result is POSTed to that URL once the operation completes. The callback payload is: { is_success: boolean, process_id: string, portfolio_item_id?: string }. */
   connect_project_to_portfolio?: Maybe<ConnectProjectResult>;
+  /** Connect a brain to a Sphera team (idempotent). The brain must be visible to the on-behalf-of user. Callable only by the Sphera service user. */
+  connect_sphera_team_brain?: Maybe<SpheraBrainConnectOutcome>;
   /** Convert an existing monday.com board into a project with enhanced project management capabilities. This mutation transforms a regular board by applying project-specific features and configurations through column mappings that define how existing board columns should be interpreted in the project context. The conversion process is asynchronous and returns a process_id for tracking completion. Optionally accepts a callback URL for notification when the conversion completes. Use this when you have an existing board with data that needs to be upgraded to a full project with advanced project management features like Resource Planner integration. */
   convert_board_to_project?: Maybe<ConvertBoardToProjectResult>;
-  /** Create an agent from a prompt. AI generates the profile, goal, and plan — expect ~20s for completion. created_at and updated_at are null in the response; use the agent query to fetch them. */
-  create_agent?: Maybe<Agent>;
+  /** Create an agent from a prompt. AI generates the profile, goal, and agent-level identity — expect ~20s for completion. When jobs with instructions are enabled, call upsert_job_on_agent after creation to configure each job, then agent_jobs to read back stable ids. created_at and updated_at are null in the response; use custom_agents to fetch them. */
+  create_agent?: Maybe<CustomAgent>;
+  /** Submit multiple agents for directory approval. Returns per-item results. */
+  create_agent_directory_submission_requests?: Maybe<Array<BatchSubmissionRequestResult>>;
+  /** Create an agent from a template. The template describes the agent identity, its tool and board access, and the jobs it starts with — each job carrying its own name, instructions and triggers. Templates that still declare a flat triggers list are folded into a single job named after the template. The response is read back after creation; state and the default MCP tools settle asynchronously. */
+  create_agent_from_template?: Maybe<CustomAgent>;
+  /** Create a new skill for the account. The skill will appear in agent_skills_catalog and can be attached to any agent via add_skill_to_agent. */
+  create_agent_skill?: Maybe<AgentSkillCatalogEntry>;
   /** Creates a new app with the specified configuration. */
   create_app?: Maybe<CreateAppResponse>;
   /** Create a new app feature. */
   create_app_feature?: Maybe<AppFeatureType>;
   /** Creates a new article in the specified workspace. Optionally accepts a name and folder ID. Returns the created article metadata. */
   create_article?: Maybe<ArticleMetadata>;
-  /** Create a blank AI agent without AI generation. Profile fields default to generated values when omitted. created_at and updated_at are null in the response; use the agent query to fetch them. */
-  create_blank_agent?: Maybe<Agent>;
+  /** Create a blank AI agent without AI generation. Profile fields default to generated values when omitted. The response is read back after creation; state and the default MCP tools settle asynchronously. */
+  create_blank_agent?: Maybe<CustomAgent>;
   /** Create a new board. */
   create_board?: Maybe<Board>;
+  /** Create a board automation. Provide template_reference_id to create from a template, or workflow_blocks and workflow_variables for a direct creation. */
+  create_board_automation: BoardAutomationCreateResult;
+  /** Export a board. Returns ExportFile (sync) or ExportAsyncJob (async) based on board size and server conditions. The server chooses which branch to return; the choice is not part of the contract and may be retuned without notice. Callers MUST handle both branches. Sync: use download_url directly. Async: poll export_job_status until COMPLETED, FAILED, or CANCELLED. The exported file is always CSV. Available to enterprise accounts only; other accounts receive FORBIDDEN_EXCEPTION. */
+  create_board_export?: Maybe<ExportResult>;
+  /** Open a conversation with an agent on what it found on its boards: saves a welcome message listing the findings, with a next-step suggestion for each, as the first messages of the given conversation, so chat opens on it and the agent remembers it. Saves nothing and returns no conversation_id when the agent has no findings. Rejected with CONVERSATION_HAS_MESSAGES when the conversation is already in use. */
+  create_board_learnings_opener?: Maybe<BoardLearningsOpenerPayload>;
   /** Creates a board relation column. */
   create_board_relation_column?: Maybe<Column>;
   /** Generic mutation for creating any column type with validation. Supports creating column with properties like title, description, and type-specific defaults/settings. The mutation validates input against the column type's schema before applying changes. Use get_column_type_schema query to understand available properties for each column type. */
   create_column?: Maybe<Column>;
+  /** UI-only: called by the agent chat for the Continue-with-agent credit bonus; not for API callers. Opens a returning user's conversation with an agent after they claimed the credit bonus: saves a welcome-back message with three next-step suggestions as the first messages of the given conversation, so chat opens on it and the agent remembers it. Rejected with CONVERSATION_HAS_MESSAGES when the conversation is already in use. */
+  create_credit_bonus_opener?: Maybe<CreditBonusOpenerPayload>;
   create_custom_activity?: Maybe<CustomActivity>;
   /** Create a new dashboard. */
   create_dashboard?: Maybe<Dashboard>;
@@ -8366,10 +16118,14 @@ export type Mutation = {
   create_object_schema_columns?: Maybe<ObjectSchema>;
   /** Create a new tag or get it if it already exists. */
   create_or_get_tag?: Maybe<Tag>;
-  /** Create a new portfolio */
+  /** Create a new portfolio. When a callback_url is provided the mutation returns immediately with a process_id, and the portfolio_id is POSTed to that URL once the portfolio is actually created. The callback payload is: { is_success: boolean, process_id: string, portfolio_id?: number }. */
   create_portfolio?: Maybe<CreatePortfolioResult>;
   /** Create a new project in monday.com from scratch. This mutation initiates asynchronous project creation with comprehensive customization options including: privacy settings (private/public - share is currently not supported), optional companions like Resource Planner for enhanced project management capabilities, workspace assignment for organizational structure, folder placement for better organization, and template selection for predefined project structures. Since project creation is asynchronous, you can optionally provide a callback_url where the project ID will be sent via POST request once creation completes. The callback will receive: { is_success: boolean, process_id: string, project_id?: number }. Returns a process_id for tracking the creation request. */
   create_project?: Maybe<CreateProjectResult>;
+  /** Create one or more PTO entries for users; maximum 100 inputs per call */
+  create_pto_entry?: Maybe<Array<TimeOffEntryResult>>;
+  /** Creates a new service user. */
+  create_service_user?: Maybe<CreateServiceUserResult>;
   /** Creates a new status column with strongly typed settings. Status columns allow users to track item progress through customizable labels (e.g., "Working on it", "Done", "Stuck"). This mutation is specifically for status/color columns and provides type-safe creation with label configuration. */
   create_status_column?: Maybe<Column>;
   /** Create managed column of type status mutation. */
@@ -8380,6 +16136,10 @@ export type Mutation = {
   create_task?: Maybe<Task>;
   /** Creates a new team. */
   create_team?: Maybe<Team>;
+  /** Create one or more named time off schedules for the account; maximum 100 inputs per call */
+  create_time_off?: Maybe<Array<TimeOffResult>>;
+  /** Add one or more non-working date entries to a time off schedule; maximum 100 inputs per call */
+  create_time_off_entry?: Maybe<Array<TimeOffEntryResult>>;
   create_timeline_item?: Maybe<TimelineItem>;
   create_update?: Maybe<Update>;
   /** Initiate a file upload. Returns presigned upload URLs and an upload_id. */
@@ -8394,8 +16154,14 @@ export type Mutation = {
   create_webhook?: Maybe<Webhook>;
   /** Create a new widget. */
   create_widget?: Maybe<Widget>;
+  /** Create one or more named work schedules for the account; maximum 100 inputs per call */
+  create_work_schedule?: Maybe<Array<WorkScheduleResult>>;
+  /** Create a new empty workflow in the given workspace and return its identifiers. */
+  create_workflow: WorkflowBuilderCreateResult;
   /** Create a new workspace. */
   create_workspace?: Maybe<Workspace>;
+  /** Deactivate an existing agent. Naming inactive_reason ACCOUNT_LEVEL_BLOCKING, or deactivating an agent already blocked at account level, is allowed only for an account admin. */
+  deactivate_agent?: Maybe<AgentStateResult>;
   /** Deactivate a form to hide it from users and stop accepting submissions. Form data is preserved. */
   deactivate_form?: Maybe<Scalars['Boolean']['output']>;
   /** Deactivate a live workflow */
@@ -8404,8 +16170,12 @@ export type Mutation = {
   deactivate_managed_column?: Maybe<ManagedColumn>;
   /** Deactivates the specified users. */
   deactivate_users?: Maybe<DeactivateUsersResult>;
+  /** Turns down the invitation an invite link refers to and records it as declined in the inviting organization's region, with the calling admin and the time. Nothing is granted or written in the invited account. Only an admin of the invited account may call it, signed in to that account. Fails as organization_invite does, and also with BAD_USER_INPUT and reason cancelled_invite when the organization cancelled the invite, or with CONFLICT and reason already_answered when it was already accepted. Declining an invite that is already declined succeeds without changing it. */
+  decline_organization_invite: OrganizationInvite;
   /** Delete an AI agent by its ID */
-  delete_agent?: Maybe<Agent>;
+  delete_agent?: Maybe<CustomAgent>;
+  /** Delete an artifact an agent created. Board and doc artifacts also delete the underlying monday.com entity. */
+  delete_agent_artifact?: Maybe<MutationResult>;
   /** Delete an allocation by its ID */
   delete_allocation?: Maybe<DeleteAllocationResponse>;
   /** Delete all lifecycle subscriptions for an entity. Returns true if deleted successfully or if no subscriptions exist. */
@@ -8414,6 +16184,8 @@ export type Mutation = {
   delete_article?: Maybe<ArticleMetadata>;
   /** Delete a board. */
   delete_board?: Maybe<Board>;
+  /** Delete a board automation by ID. */
+  delete_board_automation: BoardAutomationDeleteResult;
   /** Deletes a column from a board. Cannot delete mandatory columns (e.g., name column). */
   delete_column?: Maybe<Column>;
   delete_custom_activity?: Maybe<CustomActivity>;
@@ -8425,6 +16197,8 @@ export type Mutation = {
   delete_doc?: Maybe<Scalars['JSON']['output']>;
   /** Delete a document block */
   delete_doc_block?: Maybe<DocumentBlockIdOnly>;
+  /** Deletes multiple document blocks in a single operation. Maximum 100 blocks per request. */
+  delete_doc_blocks?: Maybe<Array<DeletedDocBlock>>;
   /** Delete entity ID mappings by old IDs for a migration job. */
   delete_entity_id_mappings?: Maybe<DeleteEntityIdMappingsResult>;
   /** Remove an object from favorites */
@@ -8452,6 +16226,8 @@ export type Mutation = {
   delete_object_schema_columns?: Maybe<ObjectSchema>;
   /** Delete a resource and all its allocations from the planner */
   delete_planner_resource?: Maybe<DeletePlannerResourceResponse>;
+  /** Soft-delete one or more PTO entries; maximum 100 IDs per call */
+  delete_pto_entry?: Maybe<Array<TimeOffEntryDeleteResult>>;
   /** Permanently remove a question from a form. This action cannot be undone. */
   delete_question?: Maybe<Scalars['Boolean']['output']>;
   /** Remove subscribers from the board. */
@@ -8462,6 +16238,10 @@ export type Mutation = {
   delete_teams_from_board?: Maybe<Array<Maybe<Team>>>;
   /** Delete teams from a workspace. */
   delete_teams_from_workspace?: Maybe<Array<Maybe<Team>>>;
+  /** Soft-delete one or more time off schedules; maximum 100 IDs per call */
+  delete_time_off?: Maybe<Array<TimeOffDeleteResult>>;
+  /** Soft-delete one or more time off entries; maximum 100 IDs per call */
+  delete_time_off_entry?: Maybe<Array<TimeOffEntryDeleteResult>>;
   delete_timeline_item?: Maybe<TimelineItem>;
   delete_update?: Maybe<Update>;
   /** Delete users from a workspace. */
@@ -8474,10 +16254,20 @@ export type Mutation = {
   delete_webhook?: Maybe<Webhook>;
   /** Delete an existing widget. */
   delete_widget?: Maybe<Scalars['Boolean']['output']>;
+  /** Soft-delete one or more work schedules; maximum 100 IDs per call */
+  delete_work_schedule?: Maybe<Array<WorkScheduleDeleteResult>>;
   /** Delete workspace. */
   delete_workspace?: Maybe<Workspace>;
   /** Detach boards from their object schemas. */
   detach_boards_from_object_schema?: Maybe<Array<BulkDetachBoardResult>>;
+  /** Detach managed workflows from a template for a given host instance */
+  detach_workflows_from_template?: Maybe<DetachWorkflowsFromTemplateResult>;
+  /** Disconnect an external agent by its ID. Requires manage permission on the agent. */
+  disconnect_external_agent?: Maybe<DisconnectExternalAgentPayload>;
+  /** Disconnect a brain from a Sphera team (idempotent — also true when the brain or the link does not exist). Fails with BRAIN_IS_PRIMARY for the team's own library. Callable only by the Sphera service user. */
+  disconnect_sphera_team_brain?: Maybe<Scalars['Boolean']['output']>;
+  /** UI-only: backs the recommendation surfaces of the agent editor; API and MCP callers should not use it. Hides the recommendation card in the agent's right panel. Only the user the recommendation belongs to can change it. */
+  dismiss_agent_recommendation?: Maybe<AgentRecommendation>;
   /** Duplicate a board. */
   duplicate_board?: Maybe<BoardDuplication>;
   /** Creates an exact copy of an existing document, including all content, structure, and formatting. Use this to create templates, backup documents before major changes, or create variations of existing documents. The duplicated document will have a new unique ID and can be modified independently. Returns the new document's ID on success. */
@@ -8486,56 +16276,131 @@ export type Mutation = {
   duplicate_group?: Maybe<Group>;
   /** Duplicate an item. */
   duplicate_item?: Maybe<Item>;
+  /** Duplicate an existing board subset/view */
+  duplicate_view?: Maybe<BoardView>;
   edit_update: Update;
   /** Enroll multiple items to a single sequence. Maximum 50 items per request. */
   enroll_items_to_sequence?: Maybe<EnrollToSequenceResult>;
   /** Execute an integration block with the provided field values */
   execute_integration_block?: Maybe<IntegrationExecutionResult>;
+  /** Execute an integration block resolved by app id and instance key */
+  execute_integration_block_v2?: Maybe<IntegrationExecutionResult>;
   /** Export a board to an Excel file. Returns a download URL. */
   export_board?: Maybe<ExportBoardResult>;
+  /** Start an async board export. Returns a job_id immediately; poll export_job_status to get the download URL when the job is COMPLETED. */
+  export_board_async?: Maybe<ExportAsyncJob>;
   grant_marketplace_app_discount: GrantMarketplaceAppDiscountResult;
+  /** UI-only: backs the recommendation surfaces of the agent editor; API and MCP callers should not use it. Stops showing the recommendation tab for good. The right-panel card is unaffected. Only the user the recommendation belongs to can change it. */
+  hide_agent_recommendation?: Maybe<AgentRecommendation>;
   /** Imports HTML content as a new document by converting it into document blocks. The HTML will be parsed and converted into the appropriate document block types (text, headers, lists, etc.). Returns the ID of the newly created document on success. */
   import_doc_from_html?: Maybe<ImportDocFromHtmlResult>;
   /** Increase operations counter */
   increase_app_subscription_operations?: Maybe<AppSubscriptionOperationsCounter>;
   /** Initialize an ingest job for a board and group. Designed for ongoing integrations with full side effects and a 10k row limit. Returns job ID and upload URL to begin the process. */
   ingest_items?: Maybe<UploadJobInit>;
-  /** Installs an app on the current account. Requires account admin permission. */
-  install_app?: Maybe<InstallAppResponse>;
+  /** Invites an account to join the organization by emailing the invitation link to one of its administrators. Inviting an account again resends the invitation and supersedes the pending one. An account can be invited at most once every 24 hours by default; inside that window the call fails with TOO_MANY_REQUESTS and the time of the last invitation. If the email cannot be handed to the mail service, the call fails with SERVICE_UNAVAILABLE and nothing changes, so it can be retried. An unknown account, or one already in another organization, gets the same result as a created invitation and no email is sent. */
+  invite_organization_account: CreatedOrganizationInvite;
   /** Invite users to the account. */
   invite_users?: Maybe<InviteUsersResult>;
   like_update?: Maybe<Update>;
+  /** Makes a user of the main account an administrator of the organization, recording the calling admin as the one who added them. The user must hold an active admin or member seat in at least one account of the organization, matched by email; anyone else fails with BAD_USER_INPUT and reason not_eligible. Making an existing administrator an admin again succeeds and returns their existing record. */
+  make_organization_admin: OrganizationAdmin;
+  /** Record that the authenticated user has their own conversation with an agent open and in view. The read position is stamped with the server's clock and only moves forward. Meant to be called fire-and-forget; a conversation that has no saved messages yet is a no-op. */
+  mark_agent_conversation_read?: Maybe<MarkAgentConversationReadResult>;
   /** Move an item to a different board. */
   move_item_to_board?: Maybe<Item>;
   /** Move an item to a different group. */
   move_item_to_group?: Maybe<Item>;
   pin_to_top: Update;
+  /** Check a custom MCP server URL and discover how to connect to it (none, API token, or OAuth). Does not create or change an agent. Rate limited per user. */
+  prepare_custom_mcp?: Maybe<PrepareCustomMcpResult>;
   /** Process an event through the task engine AI. Returns true when accepted. */
   process_events?: Maybe<Scalars['Boolean']['output']>;
+  /** Promotes the latest draft app version of an app to live. Promotion is asynchronous — poll the returned version's status field (via the app query) until it transitions to LIVE. Only app collaborators can perform this action. */
+  promote_app?: Maybe<DeveloperAppVersion>;
   /** Publishes an article with the specified object ID. Allows setting privacy level, target folder, and managing subscribers (users and teams). Returns the updated article metadata. */
   publish_article?: Maybe<ArticleMetadata>;
   /** Publishes object out of draft state. Returns {success: true} on success, {success: false} on failure. */
   publish_object?: Maybe<ObjectOperationResponse>;
+  /** Promote a workflow draft to live and optionally activate it. */
+  publish_workflow: WorkflowBuilderPublishResult;
   /** Reconcile the current user tasks board with latest source item changes. */
   reconcile_with_items?: Maybe<ReconciliationResult>;
+  /** Revokes all existing tokens and generates a new API token for a service user. */
+  regenerate_service_user_token?: Maybe<Scalars['String']['output']>;
+  /** Reject multiple submission requests. Deletes them without subscribing. Admin-only. */
+  reject_agent_directory_submission_requests?: Maybe<Array<BatchSubmissionRequestResult>>;
+  /** Remove a board or doc from an agent. Creates a draft, removes the access, and promotes to live. */
+  remove_agent_resource_access?: Maybe<MutationResult>;
+  /** Removes AI configuration from a column, deleting all associated automation recipes. */
+  remove_ai_from_column?: Maybe<AiColumnRemoveResult>;
   /** Removes connected boards from a board relation column. */
   remove_board_relation_connected_boards?: Maybe<Array<BoardRelationConnectedBoardsResult>>;
+  /** Removes a user-managed job and all its triggers. Call agent_jobs first and pass the returned stable job_id. */
+  remove_job_from_agent?: Maybe<MutationResult>;
   /** Remove mock app subscription for the current account */
   remove_mock_app_subscription?: Maybe<AppSubscription>;
+  /** Removes an administrator of the organization, revoking their access to the Organization Hub, and returns the removed record. An organization always keeps at least one administrator, so removing the last one fails with CONFLICT and reason last_admin. An administrator cannot remove themselves, which fails with CONFLICT and reason self_removal. An id that is not an administrator of the organization, including one already removed, fails with NOT_FOUND and reason no_admin. If the access cannot be revoked, nothing changes and the call can be retried. */
+  remove_organization_admin: OrganizationAdmin;
   /** Remove a required column from a board */
   remove_required_column?: Maybe<RequiredColumns>;
+  /** Detach a skill from an agent by its catalog id. */
+  remove_skill_from_agent?: Maybe<MutationResult>;
   /** Removes the specified users as owners of the specified team. */
   remove_team_owners?: Maybe<RemoveTeamOwnersResult>;
+  /**
+   * Removes a trigger from an agent by its node_id. The change is saved to the draft and promoted to live asynchronously, so agent_active_triggers can still list the trigger for a few seconds. Removing the last trigger deletes an unnamed job without instructions; a named job or one with instructions fails with JOB_REQUIRES_TRIGGER, and default jobs fail with DEFAULT_JOB_NOT_MODIFIABLE. Returns { success: true } on success. Get node_id values from the agent_active_triggers query.
+   * @deprecated Use the jobs API: read agent_jobs, then upsert_job_on_agent to create or change a job, then upsert_trigger_on_job and remove_trigger_from_job for its triggers.
+   */
+  remove_trigger_from_agent?: Maybe<MutationResult>;
+  /** Removes a single trigger from a job. Call agent_jobs first and pass its stable job_id and trigger_id. The change is saved immediately and takes effect shortly after. */
+  remove_trigger_from_job?: Maybe<MutationResult>;
   /** Remove users from team. */
   remove_users_from_team?: Maybe<ChangeTeamMembershipsResult>;
+  /** Developer tool: starts a background reset that permanently deletes everything proactiveness recorded for every agent of the account, including their Proactiveness conversations, and stops their digest and plan workflows. Returns right away. Requires the caller's proactive-account-debug flag. */
+  reset_proactive_account?: Maybe<ProactiveAccountReset>;
+  /** Developer tool: permanently deletes everything proactiveness recorded for one agent of the account, including its Proactiveness conversation, and stops its digest and plan workflows. Requires the caller's proactive-account-debug flag. */
+  reset_proactive_agent?: Maybe<ProactiveAgentReset>;
+  /** Developer tool: sets a proactive agent's preference for a kind of situation back to the default (ask). Requires the caller's proactive-debug flag. */
+  reset_proactive_preference?: Maybe<MutationResult>;
+  /** Records the owner's answer to something a proactive agent proposed, once: HANDLE_MYSELF, REMIND_LATER with remind_in_days, or NONE to take HANDLE_MYSELF back. [Do it] is sent as a chat message so the agent's turn runs, and cannot be taken back. */
+  respond_to_proactive_proposal?: Maybe<ProactiveProposalResponseResult>;
   /** Restore an entity from a migration job */
   restore_entity?: Maybe<RestoreEntityResult>;
+  /** Restore a deleted board subset/view */
+  restore_view?: Maybe<BoardView>;
+  /** Lifts one of the owner’s stops: one source is watched again at once, a board the agent may pick again. Only the agent owner can do it. */
+  resume_proactive_watching?: Maybe<ProactiveWatchChange>;
+  /** Re-create the trigger subscriptions of a managed live workflow only when they differ from its current triggers. Safe to call repeatedly. */
+  resync_live_workflow_triggers?: Maybe<ResyncLiveWorkflowTriggersResult>;
+  /** Asks a proactive agent to rethink what it watches now, a few times a day at most. Only the agent owner can do it. */
+  rethink_proactive_watching?: Maybe<ProactiveWatchChange>;
+  /** Revokes all API tokens for a service user. */
+  revoke_service_user_tokens?: Maybe<Scalars['Boolean']['output']>;
   /** Rollback a restore to undo the workspace creation in the target account */
   rollback_restore?: Maybe<RollbackRestoreMutationResult>;
   /** Rollback a snapshot to allow creating a new one for the same entity */
   rollback_snapshot?: Maybe<RollbackSnapshotMutationResult>;
+  /** Trigger a manual run for an existing agent. This is an async fire-and-forget operation — a successful response means the run was accepted and enqueued, not that it has completed or succeeded. Pass trigger_uuid to agent_runs(run_ids:) to read the run status. Fails with AGENT_INACTIVE when the agent is not active. */
+  run_agent?: Maybe<RunAgentResult>;
+  /** Trigger a manual run for a user-managed job returned by agent_jobs. Async fire-and-forget — a successful response means the run was accepted and enqueued. Returns RunJobResult; read the run with agent_runs(run_ids: [trigger_uuid]). Fails with AGENT_INACTIVE when the agent is not active. */
+  run_job?: Maybe<RunJobResult>;
+  /** Developer tool: runs a proactive agent's digest in-process now (does not wake the daily Temporal schedule). Requires the caller's proactive-debug flag and access to the agent, or the proactive-account-debug flag. */
+  run_proactive_digest_now?: Maybe<MutationResult>;
+  /** Run a prompt against an AI model and return the completion response. For more advanced capabilities, use Models REST API. */
+  run_prompt?: Maybe<RunPromptResult>;
+  /** Execute a workflow exactly once. This performs a real execution of the workflow's trigger and action blocks — it is not a simulation. Only one run-once execution can be active per workflow per user at a time; starting a new execution automatically invalidates any previous one. */
+  run_workflow_once?: Maybe<RunWorkflowOnceResult>;
+  /** Save an agent to the authenticated user's "My Agents" list. Idempotent. */
+  save_agent?: Maybe<CustomAgent>;
+  /** Keeps the owner's content for a plan step's draft on an open proposal, so it shows after a reload and [Do it] publishes it. A null or blank body puts the agent's draft back. */
+  save_proactive_proposal_draft?: Maybe<ProactiveProposalDraftsResult>;
   /** Create a workflow template for an account */
   save_workflow_as_template?: Maybe<SaveWorkflowAsTemplateResult>;
+  /** Send a message from a custom (bring-your-own) agent to the conversation that triggered it. Authenticate as the agent (api_token) and pass the conversation_id from the webhook payload. The message is trimmed; a blank one is rejected with INVALID_MESSAGE, and one over 1 MiB with MESSAGE_TOO_LARGE. */
+  send_custom_agent_message?: Maybe<SendCustomAgentMessagePayload>;
+  /** Send a message to a channel. Caller must be a channel member. */
+  send_message?: Maybe<Message>;
   /**
    * Set or update the board's permission to specified role. This concept is also
    * known as default board role, general access or board permission set.
@@ -8549,18 +16414,44 @@ export type Mutation = {
   set_mock_app_subscription?: Maybe<AppSubscription>;
   /** Deactivate or reactivate a column on an account object schema. */
   set_object_schema_column_active_state?: Maybe<ObjectSchema>;
+  /** Records how a proactive agent should treat a kind of situation it raised from now on. Only the agent owner can set it. */
+  set_proactive_preference?: Maybe<ProactivePreferenceResult>;
   /** Shorten a URL for a form and store it in the form settings. Returns the shortened link object. */
   shorten_form_url?: Maybe<FormShortenedLink>;
+  /** UI-only: backs the recommendation surfaces of the agent editor; API and MCP callers should not use it. Re-pins the recommendation tab for another two weeks. Only the user the recommendation belongs to can change it. */
+  snooze_agent_recommendation?: Maybe<AgentRecommendation>;
+  /** Starts a SQL query on a layer of the caller's own exported data, and answers at once. Read it with data_hub_query_results. It runs as the caller, and can only reach their data. SQL Athena refuses outright, such as a syntax error, is INVALID_ARGUMENT with Athena's message. */
+  start_data_hub_query?: Maybe<DataHubQueryStart>;
+  /** Stops a proactive agent from watching one source, or everything it picks on a board, until the owner resumes it; no rethink brings it back. Only the agent owner can do it. */
+  stop_proactive_watching?: Maybe<ProactiveWatchChange>;
+  /** Stop an in-progress run-once execution for a workflow. This is idempotent — calling it when no execution is active returns stopped: false with a reason. */
+  stop_workflow_run_once?: Maybe<StopWorkflowRunOnceResult>;
+  /** Report a bug, a missing capability, a documentation problem or general feedback about the monday API. Do NOT include any personally identifiable information (PII) such as names, email addresses, phone numbers, or any other personal data. */
+  submit_api_feedback?: Maybe<SubmitApiFeedbackResult>;
+  /** Subscribe users and/or teams to an agent with the given role. Sends an invite notification to newly added users. */
+  subscribe_to_agent?: Maybe<MutationResult>;
+  /** Toggle a reaction on a message. Adds the emoji if the caller has not reacted with it yet; removes it if they have. Caller must be a channel member. */
+  toggle_reaction?: Maybe<ToggleReactionResult>;
   /** Unassigns owners from a department. */
   unassign_department_owners?: Maybe<UnassignDepartmentOwnerResult>;
+  /** Remove explicit time off assignments from multiple users and/or teams. Returns per-resource outcomes split by resource kind, allowing partial success. Maximum 100 user IDs and 100 team IDs per call. */
+  unassign_time_off: AssignTimeOffResult;
+  /** Remove explicit work schedule assignments from multiple users and/or teams. Returns per-resource outcomes split by resource kind, allowing partial success. Maximum 100 user IDs and 100 team IDs per call. */
+  unassign_work_schedule?: Maybe<AssignWorkScheduleResult>;
   /** Undo a previously completed action, or cancel one still in flight */
   undo_action?: Maybe<UndoResult>;
-  /** Uninstalls an app from the current account. Requires account admin permission. */
-  uninstall_app?: Maybe<AppDeletionResponse>;
   unlike_update: Update;
   unpin_from_top: Update;
   /** Unpublishes object from public state back to draft state. Returns {success: true} on success, {success: false} on failure. */
   unpublish_object?: Maybe<ObjectOperationResponse>;
+  /** Remove an agent from the authenticated user's "My Agents" list. Idempotent. */
+  unsave_agent?: Maybe<UnsaveAgentResult>;
+  /** Unsubscribe users and/or teams from an agent. Succeeds even if the memberships did not exist. Agent editors may remove anyone; a non-editor may only remove themselves (user_ids = [self], no team_ids). */
+  unsubscribe_from_agent?: Maybe<MutationResult>;
+  /** Update agent-level fields and Identity, then publish them to live in one call. Jobs and their instructions are edited separately with upsert_job_on_agent; call agent_jobs first to obtain stable job and trigger ids. */
+  update_agent?: Maybe<CustomAgent>;
+  /** Change the permission level an agent has on an existing board, doc or workspace. Creates a draft, updates the permission, and promotes to live. Returns the access the agent actually got: downgraded is true when the caller could only grant read access. Fails with RESOURCE_GRANT_FAILED when the platform refused the change; the previous level is then kept. */
+  update_agent_resource_access?: Maybe<AgentResourceAccessResult>;
   /** Update multiple allocations in a single batch operation. Returns per-item results. */
   update_allocations?: Maybe<Array<UpdateAllocationResult>>;
   /** Updates an existing app. If the app latest version is live, a new draft version is automatically created and updated. */
@@ -8583,6 +16474,8 @@ export type Mutation = {
   update_board_relation_source_mappings?: Maybe<Array<BoardRelationConnectedBoardsResult>>;
   /** Generic mutation for updating any column type with validation. Supports updating column properties like title, description, and type-specific defaults/settings. The mutation validates input against the column type's schema before applying changes. Use get_column_type_schema query to understand available properties for each column type. */
   update_column?: Maybe<Column>;
+  /** Update mutable fields of an existing custom agent. Callable by the owner (with agent_id) or by the agent itself (agent_id omitted — inferred from the calling identity). callback_url is only valid for CUSTOM_AGENT type. */
+  update_custom_agent?: Maybe<UpdateCustomAgentPayload>;
   /** Update an existing dashboard. */
   update_dashboard?: Maybe<Dashboard>;
   /** Updates a department. */
@@ -8637,14 +16530,24 @@ export type Mutation = {
   update_overview_hierarchy?: Maybe<UpdateOverviewHierarchy>;
   /** Update the current user's priority prompt for task prioritization. */
   update_priority_prompt?: Maybe<UpdatePriorityPromptResponse>;
+  /** Update the name or date range of existing PTO entries; maximum 100 inputs per call */
+  update_pto_entry?: Maybe<Array<TimeOffEntryResult>>;
   /** Updates a status column's properties including title, description, and status label settings. Status columns allow users to track item progress through customizable labels (e.g., "Working on it", "Done", "Stuck"). This mutation is specifically for status/color columns and provides type-safe updates. */
   update_status_column?: Maybe<Column>;
   /** Update managed column of type status mutation. */
   update_status_managed_column?: Maybe<StatusManagedColumn>;
   /** Update an existing task by ID. */
   update_task?: Maybe<Task>;
+  /** Update board roles for multiple teams. */
+  update_teams_board_role?: Maybe<UpdateTeamsBoardRoleResponse>;
+  /** Update the name of a time off schedule */
+  update_time_off?: Maybe<TimeOffResult>;
+  /** Update the name or date range of one or more existing time off entries; maximum 100 inputs per call */
+  update_time_off_entry?: Maybe<Array<TimeOffEntryResult>>;
   /** Update board roles for multiple users. */
   update_users_board_role?: Maybe<UpdateUsersBoardRoleResponse>;
+  /** Updates the profile picture of multiple users. */
+  update_users_profile_picture?: Maybe<UpdateUsersProfilePictureResult>;
   /** Updates the role of the specified users. */
   update_users_role?: Maybe<UpdateUsersRoleResult>;
   /** Update a validation rule */
@@ -8653,14 +16556,32 @@ export type Mutation = {
   update_view?: Maybe<BoardView>;
   /** Update an existing board table view */
   update_view_table?: Maybe<BoardView>;
+  /** Update an existing widgets surface by regenerating its A2UI structure via LLM. The LLM receives the previous layout as context and makes minimal targeted changes based on the prompt, preserving existing bindings and layout where possible. */
+  update_widgets_surface?: Maybe<WidgetsSurface>;
+  /** Update the name and/or working hours of an existing work schedule */
+  update_work_schedule: WorkScheduleResult;
   /** Update an existing workspace. */
   update_workspace?: Maybe<Workspace>;
   /** Upsert entity ID mappings for a migration job. */
   upsert_entity_id_mappings?: Maybe<UpsertEntityIdMappingsResult>;
+  /** Creates or updates a job on an agent. A job carries its own name, instructions, and enabled state, and owns a set of triggers. Omit job_id to create a new job; call agent_jobs and pass an existing job_id or trigger_id to update exact records. Updates are patches: fields you omit keep their values, and triggers you leave out of job_triggers stay as they are, so changing only name or instructions never touches existing triggers. The result lists only the triggers this call created or updated: select job_id and triggers { trigger_id } to get their ids, and call agent_jobs for the full set of triggers on the job. A failed call does not roll back prior agent creation. */
+  upsert_job_on_agent?: Maybe<UpsertJobOnAgentResult>;
+  /** Creates or updates a single trigger under a job. Omit trigger_id to create a new trigger; pass an existing trigger_id from agent_jobs to update it. Changes are saved immediately and take effect shortly after. */
+  upsert_trigger_on_job?: Maybe<UpsertTriggerOnJobResult>;
   /** Use a template */
   use_template?: Maybe<Template>;
   /** Namespace for all vibe-related mutations */
   vibe?: Maybe<VibeMutations>;
+  /** Has a proactive agent also watch a source the owner names, on top of what it picks; no rethink removes it. Only the agent owner can do it, on a board both they and the agent can read. */
+  watch_proactive_source?: Maybe<ProactiveWatchChange>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationActivate_AgentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -8689,6 +16610,17 @@ export type MutationActivate_UsersArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationAdd_Agent_Resource_AccessArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  permission_type: KnowledgePermission;
+  resource_id: Scalars['ID']['input'];
+  scope_type: KnowledgeScope;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationAdd_Allocated_ResourcesArgs = {
   planner_id: Scalars['ID']['input'];
   resources: Array<AllocatedResourceInput>;
@@ -8699,6 +16631,18 @@ export type MutationAdd_Allocated_ResourcesArgs = {
 export type MutationAdd_Allocations_To_ResourcesArgs = {
   allocations: Array<AllocationToResourceInput>;
   planner_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationAdd_Asset_To_Left_PaneArgs = {
+  agent_user_id: Scalars['ID']['input'];
+  asset_id: Scalars['ID']['input'];
+  conversation_id?: InputMaybe<Scalars['ID']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  row_id: Scalars['ID']['input'];
+  run_id?: InputMaybe<Scalars['ID']['input']>;
+  workspace_id: Scalars['ID']['input'];
 };
 
 
@@ -8742,6 +16686,13 @@ export type MutationAdd_Required_ColumnArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationAdd_Skill_To_AgentArgs = {
+  agent_id: Scalars['ID']['input'];
+  skill_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationAdd_Subscribers_To_BoardArgs = {
   board_id: Scalars['ID']['input'];
   kind?: InputMaybe<BoardSubscriberKind>;
@@ -8774,6 +16725,14 @@ export type MutationAdd_Teams_To_WorkspaceArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationAdd_Trigger_To_AgentArgs = {
+  agent_id: Scalars['ID']['input'];
+  block_reference_id: Scalars['ID']['input'];
+  field_values?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationAdd_Users_To_BoardArgs = {
   board_id: Scalars['ID']['input'];
   kind?: InputMaybe<BoardSubscriberKind>;
@@ -8793,6 +16752,25 @@ export type MutationAdd_Users_To_WorkspaceArgs = {
   kind?: InputMaybe<WorkspaceSubscriberKind>;
   user_ids: Array<Scalars['ID']['input']>;
   workspace_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationApply_Jobs_MigrationArgs = {
+  agent_id: Scalars['ID']['input'];
+  plan: JobsMigrationPlanInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationApprove_Agent_Directory_Submission_RequestsArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationApprove_Organization_InviteArgs = {
+  token: Scalars['String']['input'];
 };
 
 
@@ -8839,6 +16817,18 @@ export type MutationAssign_Department_OwnerArgs = {
 export type MutationAssign_Team_OwnersArgs = {
   team_id: Scalars['ID']['input'];
   user_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationAssign_Time_OffArgs = {
+  input: AssignTimeOffInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationAssign_Work_ScheduleArgs = {
+  input: AssignWorkScheduleInput;
 };
 
 
@@ -8926,6 +16916,28 @@ export type MutationBulk_Object_Schema_Column_ActionsArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationCall_Mcp_Ui_ToolArgs = {
+  agent_id: Scalars['ID']['input'];
+  arguments_json?: InputMaybe<Scalars['String']['input']>;
+  server_ref: Scalars['String']['input'];
+  tool_name: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCancel_Bulk_ImportArgs = {
+  import_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationChange_Board_KindArgs = {
+  board_id: Scalars['ID']['input'];
+  kind: BoardKindInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationChange_Column_MetadataArgs = {
   board_id: Scalars['ID']['input'];
   column_id: Scalars['String']['input'];
@@ -9008,10 +17020,122 @@ export type MutationComplete_UploadArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationConfigure_Categorize_Ai_ColumnArgs = {
+  additional_instructions?: InputMaybe<Scalars['String']['input']>;
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+  extra_settings?: InputMaybe<AiColumnExtraSettingsInput>;
+  source_column_id?: InputMaybe<Scalars['ID']['input']>;
+  source_type: AiColumnSource;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfigure_Extract_Ai_ColumnArgs = {
+  additional_instructions?: InputMaybe<Scalars['String']['input']>;
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+  custom_instructions?: InputMaybe<Scalars['String']['input']>;
+  entity_type: AiColumnEntity;
+  extra_settings?: InputMaybe<AiColumnExtraSettingsInput>;
+  source_column_id?: InputMaybe<Scalars['ID']['input']>;
+  source_type: AiColumnSource;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfigure_Improve_Text_Ai_ColumnArgs = {
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+  extra_settings?: InputMaybe<AiColumnExtraSettingsInput>;
+  length?: InputMaybe<AiColumnImproverLength>;
+  refinement_type?: InputMaybe<AiColumnRefinementLevel>;
+  source_column_id?: InputMaybe<Scalars['ID']['input']>;
+  source_type: AiColumnSource;
+  tone?: InputMaybe<AiColumnTone>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfigure_Open_Block_Ai_ColumnArgs = {
+  ai_query: Scalars['String']['input'];
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+  extra_settings?: InputMaybe<AiColumnExtraSettingsInput>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfigure_Person_Assignment_Ai_ColumnArgs = {
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+  extra_settings?: InputMaybe<AiColumnExtraSettingsInput>;
+  groups: Array<AiColumnPersonGroupInput>;
+  source_column_id?: InputMaybe<Scalars['ID']['input']>;
+  source_type: AiColumnSource;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfigure_Summarize_Ai_ColumnArgs = {
+  additional_instructions?: InputMaybe<Scalars['String']['input']>;
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+  extra_settings?: InputMaybe<AiColumnExtraSettingsInput>;
+  source_column_id?: InputMaybe<Scalars['ID']['input']>;
+  source_type: AiColumnSource;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfigure_Translate_Ai_ColumnArgs = {
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+  extra_settings?: InputMaybe<AiColumnExtraSettingsInput>;
+  source_column_id?: InputMaybe<Scalars['ID']['input']>;
+  source_type: AiColumnSource;
+  target_language: AiColumnLanguage;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfigure_Write_Me_Ai_ColumnArgs = {
+  ai_query: Scalars['String']['input'];
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+  extra_settings?: InputMaybe<AiColumnExtraSettingsInput>;
+  length: AiColumnOutputLength;
+  tone: AiColumnTone;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfirm_Organization_InviteArgs = {
+  answered_at: Scalars['ISO8601DateTime']['input'];
+  answered_by: Scalars['ID']['input'];
+  invite_id: Scalars['ID']['input'];
+  member_token_id?: InputMaybe<Scalars['ID']['input']>;
+  outcome: OrganizationInviteOutcome;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConfirm_Organization_UnlinkArgs = {
+  org_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationConnect_Board_To_Object_SchemaArgs = {
   board_id: Scalars['ID']['input'];
   object_schema_id?: InputMaybe<Scalars['ID']['input']>;
   object_schema_name?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConnect_External_Agent_SyncArgs = {
+  input: ConnectExternalAgentSyncInput;
 };
 
 
@@ -9026,8 +17150,17 @@ export type MutationConnect_Migration_JobArgs = {
 
 /** Root mutation type for the Dependencies service */
 export type MutationConnect_Project_To_PortfolioArgs = {
+  callback_url?: InputMaybe<Scalars['String']['input']>;
   portfolioBoardId: Scalars['ID']['input'];
   projectBoardId: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationConnect_Sphera_Team_BrainArgs = {
+  brain_id: Scalars['ID']['input'];
+  on_behalf_of_user_id: Scalars['ID']['input'];
+  team_id: Scalars['ID']['input'];
 };
 
 
@@ -9044,8 +17177,33 @@ export type MutationCreate_AgentArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationCreate_Agent_Directory_Submission_RequestsArgs = {
+  items: Array<BatchSubmissionRequestInput>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Agent_From_TemplateArgs = {
+  agent_thinking_level?: InputMaybe<AgentThinkingLevel>;
+  behavior_mode_key?: InputMaybe<Scalars['String']['input']>;
+  creation_source?: InputMaybe<Scalars['String']['input']>;
+  entry_point?: InputMaybe<Scalars['String']['input']>;
+  template: AgentTemplateInput;
+  template_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Agent_SkillArgs = {
+  content: Scalars['String']['input'];
+  description?: InputMaybe<Scalars['String']['input']>;
+  name: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationCreate_AppArgs = {
-  input: CreateAppInput;
+  input: CreateAppInputV2;
 };
 
 
@@ -9090,7 +17248,29 @@ export type MutationCreate_BoardArgs = {
   item_nickname?: InputMaybe<ItemNicknameInput>;
   prompt?: InputMaybe<Scalars['String']['input']>;
   template_id?: InputMaybe<Scalars['ID']['input']>;
+  use_dataset_template?: InputMaybe<Scalars['Boolean']['input']>;
+  use_mls_template?: InputMaybe<Scalars['Boolean']['input']>;
   workspace_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Board_AutomationArgs = {
+  input: BoardAutomationCreateInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Board_ExportArgs = {
+  board_id: Scalars['ID']['input'];
+  export_options?: InputMaybe<CreateBoardExportOptionsInput>;
+  time_zone?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Board_Learnings_OpenerArgs = {
+  input: CreateBoardLearningsOpenerInput;
 };
 
 
@@ -9115,6 +17295,12 @@ export type MutationCreate_ColumnArgs = {
   description?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['String']['input']>;
   title: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Credit_Bonus_OpenerArgs = {
+  input: CreateCreditBonusOpenerInput;
 };
 
 
@@ -9146,6 +17332,7 @@ export type MutationCreate_DepartmentArgs = {
 
 /** Root mutation type for the Dependencies service */
 export type MutationCreate_DocArgs = {
+  doc_owner_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   location: CreateDocInput;
 };
 
@@ -9373,6 +17560,7 @@ export type MutationCreate_Or_Get_TagArgs = {
 export type MutationCreate_PortfolioArgs = {
   boardName: Scalars['String']['input'];
   boardPrivacy: Scalars['String']['input'];
+  callback_url?: InputMaybe<Scalars['String']['input']>;
   destinationWorkspaceId?: InputMaybe<Scalars['Int']['input']>;
 };
 
@@ -9380,6 +17568,19 @@ export type MutationCreate_PortfolioArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationCreate_ProjectArgs = {
   input: CreateProjectInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Pto_EntryArgs = {
+  inputs: Array<CreatePtoEntryInput>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Service_UserArgs = {
+  name: Scalars['String']['input'];
+  title?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -9422,6 +17623,18 @@ export type MutationCreate_TaskArgs = {
 export type MutationCreate_TeamArgs = {
   input: CreateTeamAttributesInput;
   options?: InputMaybe<CreateTeamOptionsInput>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Time_OffArgs = {
+  inputs: Array<CreateTimeOffInput>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_Time_Off_EntryArgs = {
+  inputs: Array<CreateTimeOffEntryInput>;
 };
 
 
@@ -9469,6 +17682,7 @@ export type MutationCreate_Validation_RuleArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationCreate_ViewArgs = {
   board_id: Scalars['ID']['input'];
+  conditional_formatting_settings?: InputMaybe<Array<ConditionalFormattingConditionInput>>;
   context?: InputMaybe<ViewContext>;
   filter?: InputMaybe<ItemsQueryGroup>;
   filter_team_id?: InputMaybe<Scalars['ID']['input']>;
@@ -9484,6 +17698,7 @@ export type MutationCreate_ViewArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationCreate_View_TableArgs = {
   board_id: Scalars['ID']['input'];
+  conditional_formatting_settings?: InputMaybe<Array<ConditionalFormattingConditionInput>>;
   context?: InputMaybe<ViewContext>;
   filter?: InputMaybe<ItemsQueryGroup>;
   filter_team_id?: InputMaybe<Scalars['ID']['input']>;
@@ -9515,11 +17730,37 @@ export type MutationCreate_WidgetArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationCreate_Work_ScheduleArgs = {
+  inputs: Array<CreateWorkScheduleInput>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationCreate_WorkflowArgs = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  folder_id?: InputMaybe<Scalars['ID']['input']>;
+  owner_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  privacy_kind?: InputMaybe<WorkflowBuilderPrivacyKind>;
+  title?: InputMaybe<Scalars['String']['input']>;
+  workspace_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationCreate_WorkspaceArgs = {
   account_product_id?: InputMaybe<Scalars['ID']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   kind: WorkspaceKind;
   name: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDeactivate_AgentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  inactive_reason?: InputMaybe<InactiveReason>;
 };
 
 
@@ -9548,8 +17789,23 @@ export type MutationDeactivate_UsersArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationDecline_Organization_InviteArgs = {
+  token: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationDelete_AgentArgs = {
-  id: Scalars['ID']['input'];
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDelete_Agent_ArtifactArgs = {
+  agent_id: Scalars['ID']['input'];
+  artifact_id: Scalars['ID']['input'];
 };
 
 
@@ -9575,6 +17831,13 @@ export type MutationDelete_ArticleArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationDelete_BoardArgs = {
   board_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDelete_Board_AutomationArgs = {
+  board_id: Scalars['ID']['input'];
+  id: Scalars['ID']['input'];
 };
 
 
@@ -9612,6 +17875,12 @@ export type MutationDelete_DocArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationDelete_Doc_BlockArgs = {
   block_id: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDelete_Doc_BlocksArgs = {
+  block_ids: Array<Scalars['ID']['input']>;
 };
 
 
@@ -9711,6 +17980,12 @@ export type MutationDelete_Planner_ResourceArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationDelete_Pto_EntryArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationDelete_QuestionArgs = {
   formToken: Scalars['String']['input'];
   questionId: Scalars['String']['input'];
@@ -9741,6 +18016,18 @@ export type MutationDelete_Teams_From_BoardArgs = {
 export type MutationDelete_Teams_From_WorkspaceArgs = {
   team_ids: Array<Scalars['ID']['input']>;
   workspace_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDelete_Time_OffArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDelete_Time_Off_EntryArgs = {
+  ids: Array<Scalars['ID']['input']>;
 };
 
 
@@ -9791,6 +18078,12 @@ export type MutationDelete_WidgetArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationDelete_Work_ScheduleArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationDelete_WorkspaceArgs = {
   workspace_id: Scalars['ID']['input'];
 };
@@ -9799,6 +18092,33 @@ export type MutationDelete_WorkspaceArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationDetach_Boards_From_Object_SchemaArgs = {
   board_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDetach_Workflows_From_TemplateArgs = {
+  host_instance_id: Scalars['ID']['input'];
+  host_type: HostType;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDisconnect_External_AgentArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDisconnect_Sphera_Team_BrainArgs = {
+  brain_id: Scalars['ID']['input'];
+  on_behalf_of_user_id: Scalars['ID']['input'];
+  team_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDismiss_Agent_RecommendationArgs = {
+  recommendation_id: Scalars['ID']['input'];
 };
 
 
@@ -9832,8 +18152,17 @@ export type MutationDuplicate_GroupArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationDuplicate_ItemArgs = {
   board_id: Scalars['ID']['input'];
+  group_id?: InputMaybe<Scalars['ID']['input']>;
   item_id?: InputMaybe<Scalars['ID']['input']>;
+  item_name?: InputMaybe<Scalars['String']['input']>;
   with_updates?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationDuplicate_ViewArgs = {
+  board_id: Scalars['ID']['input'];
+  view_id: Scalars['ID']['input'];
 };
 
 
@@ -9858,7 +18187,25 @@ export type MutationExecute_Integration_BlockArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationExecute_Integration_Block_V2Args = {
+  app_id: Scalars['ID']['input'];
+  inbound_field_values: Scalars['JSON']['input'];
+  instance_key: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationExport_BoardArgs = {
+  board_id: Scalars['ID']['input'];
+  columns_order?: InputMaybe<Array<Scalars['String']['input']>>;
+  export_format?: InputMaybe<ExportFormat>;
+  export_options?: InputMaybe<ExportOptionsInput>;
+  time_zone?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationExport_Board_AsyncArgs = {
   board_id: Scalars['ID']['input'];
   columns_order?: InputMaybe<Array<Scalars['String']['input']>>;
   export_format?: InputMaybe<ExportFormat>;
@@ -9872,6 +18219,12 @@ export type MutationGrant_Marketplace_App_DiscountArgs = {
   account_slug: Scalars['String']['input'];
   app_id: Scalars['ID']['input'];
   data: GrantMarketplaceAppDiscountData;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationHide_Agent_RecommendationArgs = {
+  recommendation_id: Scalars['ID']['input'];
 };
 
 
@@ -9901,8 +18254,9 @@ export type MutationIngest_ItemsArgs = {
 
 
 /** Root mutation type for the Dependencies service */
-export type MutationInstall_AppArgs = {
-  input: InstallAppInput;
+export type MutationInvite_Organization_AccountArgs = {
+  account_slug: Scalars['String']['input'];
+  recipient_email: Scalars['String']['input'];
 };
 
 
@@ -9922,11 +18276,25 @@ export type MutationLike_UpdateArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationMake_Organization_AdminArgs = {
+  user_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationMark_Agent_Conversation_ReadArgs = {
+  agent_id: Scalars['ID']['input'];
+  conversation_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationMove_Item_To_BoardArgs = {
   board_id: Scalars['ID']['input'];
   columns_mapping?: InputMaybe<Array<ColumnMappingInput>>;
   group_id: Scalars['ID']['input'];
   item_id: Scalars['ID']['input'];
+  parent_item_id?: InputMaybe<Scalars['ID']['input']>;
   subitems_columns_mapping?: InputMaybe<Array<ColumnMappingInput>>;
 };
 
@@ -9946,8 +18314,21 @@ export type MutationPin_To_TopArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationPrepare_Custom_McpArgs = {
+  url: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationProcess_EventsArgs = {
   input: ProcessEventsInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationPromote_AppArgs = {
+  app_id: Scalars['ID']['input'];
+  app_version_id?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -9970,6 +18351,43 @@ export type MutationPublish_ObjectArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationPublish_WorkflowArgs = {
+  should_activate?: InputMaybe<Scalars['Boolean']['input']>;
+  workflow_draft_id: Scalars['ID']['input'];
+  workflow_object_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRegenerate_Service_User_TokenArgs = {
+  service_user_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationReject_Agent_Directory_Submission_RequestsArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRemove_Agent_Resource_AccessArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  resource_id: Scalars['ID']['input'];
+  scope_type: KnowledgeScope;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRemove_Ai_From_ColumnArgs = {
+  board_id: Scalars['ID']['input'];
+  column_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationRemove_Board_Relation_Connected_BoardsArgs = {
   board_id: Scalars['ID']['input'];
   column_id: Scalars['ID']['input'];
@@ -9978,9 +18396,22 @@ export type MutationRemove_Board_Relation_Connected_BoardsArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationRemove_Job_From_AgentArgs = {
+  agent_id: Scalars['ID']['input'];
+  job_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationRemove_Mock_App_SubscriptionArgs = {
   app_id: Scalars['ID']['input'];
   partial_signing_secret: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRemove_Organization_AdminArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -9993,6 +18424,13 @@ export type MutationRemove_Required_ColumnArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationRemove_Skill_From_AgentArgs = {
+  agent_id: Scalars['ID']['input'];
+  skill_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationRemove_Team_OwnersArgs = {
   team_id: Scalars['ID']['input'];
   user_ids: Array<Scalars['ID']['input']>;
@@ -10000,9 +18438,46 @@ export type MutationRemove_Team_OwnersArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationRemove_Trigger_From_AgentArgs = {
+  agent_id: Scalars['ID']['input'];
+  node_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRemove_Trigger_From_JobArgs = {
+  agent_id: Scalars['ID']['input'];
+  job_id: Scalars['ID']['input'];
+  trigger_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationRemove_Users_From_TeamArgs = {
   team_id: Scalars['ID']['input'];
   user_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationReset_Proactive_AgentArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationReset_Proactive_PreferenceArgs = {
+  agent_id: Scalars['ID']['input'];
+  signature: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRespond_To_Proactive_ProposalArgs = {
+  agent_id: Scalars['ID']['input'];
+  remind_in_days?: InputMaybe<Scalars['Int']['input']>;
+  response: ProactiveProposalResponse;
+  situation_id: Scalars['ID']['input'];
 };
 
 
@@ -10015,10 +18490,43 @@ export type MutationRestore_EntityArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationRestore_ViewArgs = {
+  board_id: Scalars['ID']['input'];
+  view_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationResume_Proactive_WatchingArgs = {
+  agent_id: Scalars['ID']['input'];
+  board_id?: InputMaybe<Scalars['ID']['input']>;
+  watch_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationResync_Live_Workflow_TriggersArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRethink_Proactive_WatchingArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRevoke_Service_User_TokensArgs = {
+  service_user_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationRollback_RestoreArgs = {
+  force?: InputMaybe<Scalars['Boolean']['input']>;
   migration_job_id: Scalars['ID']['input'];
   restore_id: Scalars['ID']['input'];
-  target_account_api_token: Scalars['String']['input'];
 };
 
 
@@ -10030,8 +18538,75 @@ export type MutationRollback_SnapshotArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationRun_AgentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRun_JobArgs = {
+  agent_id: Scalars['ID']['input'];
+  conversation_id?: InputMaybe<Scalars['ID']['input']>;
+  job_id: Scalars['ID']['input'];
+  trigger_uuid?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRun_Proactive_Digest_NowArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRun_PromptArgs = {
+  config?: InputMaybe<RunPromptConfigInput>;
+  prompt: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationRun_Workflow_OnceArgs = {
+  source?: InputMaybe<RunOnceSource>;
+  trigger_payload?: InputMaybe<Scalars['JSON']['input']>;
+  workflow_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationSave_AgentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationSave_Proactive_Proposal_DraftArgs = {
+  agent_id: Scalars['ID']['input'];
+  body?: InputMaybe<Scalars['String']['input']>;
+  fields?: InputMaybe<Array<ProactiveProposalDraftFieldInput>>;
+  situation_id: Scalars['ID']['input'];
+  step: Scalars['Int']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationSave_Workflow_As_TemplateArgs = {
   workflow_template_data: WorkflowTemplateInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationSend_Custom_Agent_MessageArgs = {
+  input: SendCustomAgentMessageInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationSend_MessageArgs = {
+  input: SendMessageInput;
 };
 
 
@@ -10080,8 +18655,67 @@ export type MutationSet_Object_Schema_Column_Active_StateArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationSet_Proactive_PreferenceArgs = {
+  agent_id: Scalars['ID']['input'];
+  preference: ProactivePreference;
+  signature: Scalars['String']['input'];
+  source_situation_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationShorten_Form_UrlArgs = {
   formToken: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationSnooze_Agent_RecommendationArgs = {
+  recommendation_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationStart_Data_Hub_QueryArgs = {
+  layer: DataHubLayer;
+  name?: InputMaybe<Scalars['String']['input']>;
+  sql: Scalars['String']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationStop_Proactive_WatchingArgs = {
+  agent_id: Scalars['ID']['input'];
+  board_id?: InputMaybe<Scalars['ID']['input']>;
+  watch_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationStop_Workflow_Run_OnceArgs = {
+  workflow_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationSubmit_Api_FeedbackArgs = {
+  input: SubmitApiFeedbackInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationSubscribe_To_AgentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  role: AgentMembershipRole;
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationToggle_ReactionArgs = {
+  input: ToggleReactionInput;
 };
 
 
@@ -10093,14 +18727,22 @@ export type MutationUnassign_Department_OwnersArgs = {
 
 
 /** Root mutation type for the Dependencies service */
-export type MutationUndo_ActionArgs = {
-  job_id: Scalars['ID']['input'];
+export type MutationUnassign_Time_OffArgs = {
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 
 /** Root mutation type for the Dependencies service */
-export type MutationUninstall_AppArgs = {
-  app_identifier: Scalars['ID']['input'];
+export type MutationUnassign_Work_ScheduleArgs = {
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUndo_ActionArgs = {
+  job_id: Scalars['ID']['input'];
 };
 
 
@@ -10124,6 +18766,42 @@ export type MutationUnpublish_ObjectArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationUnsave_AgentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUnsubscribe_From_AgentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpdate_AgentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  input: UpdateAgentInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpdate_Agent_Resource_AccessArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  permission_type: KnowledgePermission;
+  resource_id: Scalars['ID']['input'];
+  scope_type: KnowledgeScope;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationUpdate_AllocationsArgs = {
   planner_id: Scalars['ID']['input'];
   updates: Array<AllocationUpdateInput>;
@@ -10133,7 +18811,7 @@ export type MutationUpdate_AllocationsArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationUpdate_AppArgs = {
   id: Scalars['ID']['input'];
-  input: UpdateAppInput;
+  input: UpdateAppInputV2;
 };
 
 
@@ -10214,6 +18892,12 @@ export type MutationUpdate_ColumnArgs = {
   settings?: InputMaybe<Scalars['JSON']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
   width?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpdate_Custom_AgentArgs = {
+  input: UpdateCustomAgentInput;
 };
 
 
@@ -10439,6 +19123,12 @@ export type MutationUpdate_Priority_PromptArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationUpdate_Pto_EntryArgs = {
+  inputs: Array<UpdatePtoEntryInput>;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationUpdate_Status_ColumnArgs = {
   board_id: Scalars['ID']['input'];
   capabilities?: InputMaybe<StatusColumnCapabilitiesInput>;
@@ -10469,10 +19159,37 @@ export type MutationUpdate_TaskArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationUpdate_Teams_Board_RoleArgs = {
+  board_id: Scalars['ID']['input'];
+  role_name: BoardBasicRoleName;
+  team_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpdate_Time_OffArgs = {
+  id: Scalars['ID']['input'];
+  input: UpdateTimeOffInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpdate_Time_Off_EntryArgs = {
+  inputs: Array<UpdateTimeOffEntryInput>;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationUpdate_Users_Board_RoleArgs = {
   board_id: Scalars['ID']['input'];
   role_name: BoardBasicRoleName;
   user_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpdate_Users_Profile_PictureArgs = {
+  users: Array<UpdateUserProfilePictureInput>;
 };
 
 
@@ -10496,10 +19213,12 @@ export type MutationUpdate_Validation_RuleArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationUpdate_ViewArgs = {
   board_id: Scalars['ID']['input'];
+  conditional_formatting_settings?: InputMaybe<Array<ConditionalFormattingConditionInput>>;
   context?: InputMaybe<ViewContext>;
   filter?: InputMaybe<ItemsQueryGroup>;
   filter_team_id?: InputMaybe<Scalars['ID']['input']>;
   filter_user_id?: InputMaybe<Scalars['ID']['input']>;
+  is_pinned?: InputMaybe<Scalars['Boolean']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   settings?: InputMaybe<Scalars['JSON']['input']>;
   sort?: InputMaybe<Array<ItemsQueryOrderBy>>;
@@ -10512,15 +19231,31 @@ export type MutationUpdate_ViewArgs = {
 /** Root mutation type for the Dependencies service */
 export type MutationUpdate_View_TableArgs = {
   board_id: Scalars['ID']['input'];
+  conditional_formatting_settings?: InputMaybe<Array<ConditionalFormattingConditionInput>>;
   context?: InputMaybe<ViewContext>;
   filter?: InputMaybe<ItemsQueryGroup>;
   filter_team_id?: InputMaybe<Scalars['ID']['input']>;
   filter_user_id?: InputMaybe<Scalars['ID']['input']>;
+  is_pinned?: InputMaybe<Scalars['Boolean']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   settings?: InputMaybe<TableViewSettingsInput>;
   sort?: InputMaybe<Array<ItemsQueryOrderBy>>;
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
   view_id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpdate_Widgets_SurfaceArgs = {
+  id: Scalars['ID']['input'];
+  input: UpdateWidgetsSurfaceInput;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpdate_Work_ScheduleArgs = {
+  id: Scalars['ID']['input'];
+  input: UpdateWorkScheduleInput;
 };
 
 
@@ -10540,6 +19275,33 @@ export type MutationUpsert_Entity_Id_MappingsArgs = {
 
 
 /** Root mutation type for the Dependencies service */
+export type MutationUpsert_Job_On_AgentArgs = {
+  agent_id: Scalars['ID']['input'];
+  enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  instructions?: InputMaybe<Scalars['String']['input']>;
+  job_id?: InputMaybe<Scalars['ID']['input']>;
+  job_triggers?: InputMaybe<Array<AgentJobTriggerInput>>;
+  model_override?: InputMaybe<AgentJobModelOverrideInput>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  triggers?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationUpsert_Trigger_On_JobArgs = {
+  agent_id: Scalars['ID']['input'];
+  block_reference_id: Scalars['ID']['input'];
+  credentials_id?: InputMaybe<Scalars['ID']['input']>;
+  enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  field_values?: InputMaybe<Scalars['JSON']['input']>;
+  identity_type?: InputMaybe<Scalars['String']['input']>;
+  job_id: Scalars['ID']['input'];
+  node_id?: InputMaybe<Scalars['ID']['input']>;
+  trigger_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root mutation type for the Dependencies service */
 export type MutationUse_TemplateArgs = {
   board_kind?: InputMaybe<BoardKind>;
   board_owner_ids?: InputMaybe<Array<InputMaybe<Scalars['Int']['input']>>>;
@@ -10554,6 +19316,24 @@ export type MutationUse_TemplateArgs = {
   skip_target_folder_creation?: InputMaybe<Scalars['Boolean']['input']>;
   solution_extra_options?: InputMaybe<Scalars['JSON']['input']>;
   template_id: Scalars['Int']['input'];
+};
+
+
+/** Root mutation type for the Dependencies service */
+export type MutationWatch_Proactive_SourceArgs = {
+  agent_id: Scalars['ID']['input'];
+  board_id: Scalars['ID']['input'];
+  column_id?: InputMaybe<Scalars['ID']['input']>;
+  condition?: InputMaybe<ProactiveConditionInput>;
+  source_type: ProactiveSourceType;
+  why?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Result of a write operation that does not need to return entity data. */
+export type MutationResult = {
+  __typename?: 'MutationResult';
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
 };
 
 /** Response containing the current user's task board id */
@@ -10592,6 +19372,56 @@ export enum NonImportableColumns {
   /** Omit non-importable columns from the CSV entirely. */
   Skip = 'SKIP'
 }
+
+/** Serialized note timeline item. */
+export type Note = {
+  __typename?: 'Note';
+  /** The board the note is associated with. */
+  board?: Maybe<Board>;
+  /** The timeline item creation timestamp. */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** The note resource payload. */
+  data?: Maybe<NoteData>;
+  /** The note due date. */
+  due_date?: Maybe<Scalars['Date']['output']>;
+  /** The timeline item id of the note. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Whether this note is a sample timeline item. */
+  is_sample?: Maybe<Scalars['Boolean']['output']>;
+  /** The item the note is associated with. */
+  item?: Maybe<Item>;
+  /** The origin item id when relevant. */
+  origin_item_id?: Maybe<Scalars['ID']['output']>;
+  /** The timeline item type. */
+  type?: Maybe<Scalars['String']['output']>;
+  /** The timeline item last update timestamp. */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** The user who created the note timeline item. */
+  user?: Maybe<User>;
+};
+
+/** Serialized note resource payload. */
+export type NoteData = {
+  __typename?: 'NoteData';
+  /** The account id where the note exists. */
+  account_id: Scalars['ID']['output'];
+  /** The note content. */
+  content?: Maybe<Scalars['String']['output']>;
+  /** A shortened preview of the note content. */
+  content_preview?: Maybe<Scalars['String']['output']>;
+  /** The note creation timestamp. */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** The note id. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The note name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Whether the note is public. */
+  public?: Maybe<Scalars['Boolean']['output']>;
+  /** The note last update timestamp. */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** The user who created the note. */
+  user?: Maybe<User>;
+};
 
 /** Namespace for all notetaker-related queries. */
 export type NotetakerQueries = {
@@ -10690,6 +19520,10 @@ export type NotificationV2 = {
   id: Scalars['ID']['output'];
   /** The item that is associated with the notification. */
   item?: Maybe<Item>;
+  /** The legacy numeric kind of the notification. New-flow notifications without a migrated legacy kind use a sentinel value; prefer kind_name to classify them. */
+  kind?: Maybe<Scalars['Int']['output']>;
+  /** The kind name (app-feature slug) of the notification, e.g. "new_post_im_member". */
+  kind_name?: Maybe<Scalars['String']['output']>;
   /** Whether the notification has been read. */
   read: Scalars['Boolean']['output'];
   /** The text content of the notification. */
@@ -10811,6 +19645,8 @@ export type ObjectSchema = {
   account_id: Scalars['ID']['output'];
   /** The columns defined in this object schema. */
   columns: Array<ObjectSchemaColumn>;
+  /** The boards that follow this object schema, paginated and ordered by board ID. Pass exclude_board_ids to leave out a template's own editor boards, which are attached like any instance but are not instances. */
+  connected_boards: ObjectSchemaConnectedBoards;
   /** The number of boards connected to this object schema. */
   connected_boards_count: Scalars['Int']['output'];
   /** The date and time of creation. */
@@ -10829,6 +19665,14 @@ export type ObjectSchema = {
   revision: Scalars['Int']['output'];
   /** The date and time of the last update. */
   updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+
+/** Represents an account-level object schema that can be customized per account. */
+export type ObjectSchemaConnected_BoardsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  exclude_board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** The type of column action to perform in a bulk object schema mutation. */
@@ -10862,6 +19706,16 @@ export type ObjectSchemaActionResult = {
   object_schema?: Maybe<ObjectSchema>;
 };
 
+/** A board's pending column changes against the object schema it follows, per surface. */
+export type ObjectSchemaBoardChangesPreview = {
+  __typename?: 'ObjectSchemaBoardChangesPreview';
+  /** Whether any surface has a publishable change. */
+  has_changes: Scalars['Boolean']['output'];
+  /** True when the board has a classic subitems board that follows no schema. Publish covers the root only; create_object_schema_companion completes the setup. */
+  subitems_surface_unavailable: Scalars['Boolean']['output'];
+  surfaces: Array<ObjectSchemaSurfacePreview>;
+};
+
 /** A column definition within an object schema. */
 export type ObjectSchemaColumn = {
   __typename?: 'ObjectSchemaColumn';
@@ -10873,6 +19727,8 @@ export type ObjectSchemaColumn = {
   policy?: Maybe<ObjectSchemaColumnPolicy>;
   /** The column's settings in a JSON form. */
   settings?: Maybe<Scalars['JSON']['output']>;
+  /** For mirror/lookup columns: the column type this mirror displays. Null when not set. */
+  sub_type?: Maybe<ColumnType>;
   /** Tags indicating column status (deprecated, inherited, etc.). */
   tags?: Maybe<ObjectSchemaColumnTags>;
   /** The column's title. */
@@ -10880,6 +19736,28 @@ export type ObjectSchemaColumn = {
   /** The column's type. */
   type?: Maybe<ColumnType>;
 };
+
+/** A column-level difference between the board and the schema. */
+export type ObjectSchemaColumnChange = {
+  __typename?: 'ObjectSchemaColumnChange';
+  /** The operation Publish will apply, or MISSING_FROM_BOARD for a schema column the board lacks. */
+  change_type: ObjectSchemaColumnChangeType;
+  /** The affected column ID. */
+  column_id: Scalars['ID']['output'];
+  /** The affected column type, when available. */
+  column_type?: Maybe<Scalars['String']['output']>;
+  /** Whether Publish applies this change. Schema columns missing from the board are never removed by Publish. */
+  publishable: Scalars['Boolean']['output'];
+  /** The affected column title, when available. */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** A publishable operation or informational difference between a board and the object schema it follows. */
+export enum ObjectSchemaColumnChangeType {
+  Create = 'CREATE',
+  MissingFromBoard = 'MISSING_FROM_BOARD',
+  Update = 'UPDATE'
+}
 
 /** Policy rules governing how an object schema column can be modified. */
 export type ObjectSchemaColumnPolicy = {
@@ -10903,6 +19781,64 @@ export type ObjectSchemaColumnTags = {
   inherited?: Maybe<Scalars['Boolean']['output']>;
   /** Opt-in by default info with an optional end timestamp. */
   opt_in_by_default?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** A board that follows an object schema. */
+export type ObjectSchemaConnectedBoard = {
+  __typename?: 'ObjectSchemaConnectedBoard';
+  /** The board ID. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** True for the template's own board (and its subitems board), which clients exclude from instance lists and may link to as "the template". */
+  is_template_editor?: Maybe<Scalars['Boolean']['output']>;
+  /** The object schema the board follows. */
+  object_schema_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A page of the boards that follow an object schema, ordered by board ID. */
+export type ObjectSchemaConnectedBoards = {
+  __typename?: 'ObjectSchemaConnectedBoards';
+  items: Array<ObjectSchemaConnectedBoard>;
+  pagination: ObjectSchemaConnectedBoardsPagination;
+};
+
+export type ObjectSchemaConnectedBoardsPagination = {
+  __typename?: 'ObjectSchemaConnectedBoardsPagination';
+  /** Whether another page exists. */
+  has_more?: Maybe<Scalars['Boolean']['output']>;
+  /** The page size that was applied. */
+  limit?: Maybe<Scalars['Int']['output']>;
+  /** Opaque cursor for the next page, or null on the last page. */
+  next_cursor?: Maybe<Scalars['String']['output']>;
+  /** How many boards follow the schema in total, after exclusions. */
+  total_count?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Which board ↔ schema pair a surface describes: the root board or its classic subitems board. */
+export enum ObjectSchemaSurfaceKind {
+  ClassicSubitems = 'CLASSIC_SUBITEMS',
+  Root = 'ROOT'
+}
+
+/** Changes and current schema revision for one board ↔ object-schema pair. */
+export type ObjectSchemaSurfacePreview = {
+  __typename?: 'ObjectSchemaSurfacePreview';
+  /** The board for this surface. */
+  board_id: Scalars['ID']['output'];
+  changes: Array<ObjectSchemaColumnChange>;
+  kind: ObjectSchemaSurfaceKind;
+  /** The object schema this board follows. */
+  object_schema_id: Scalars['ID']['output'];
+  /** The schema revision the changes were computed against. Pass it back as the expected revision on publish. */
+  object_schema_revision: Scalars['Int']['output'];
+};
+
+/** The object schemas created from a board: the root schema and, for classic subitems, its companion. */
+export type ObjectSchemasFromBoard = {
+  __typename?: 'ObjectSchemasFromBoard';
+  /** The object schema created from the root board, which is now attached to it. */
+  root_object_schema: ObjectSchema;
+  /** The companion object schema created from the classic subitems board, attached to it. Null when the board has no subitems board. */
+  subitems_object_schema?: Maybe<ObjectSchema>;
 };
 
 /** The state of the object. */
@@ -10988,9 +19924,25 @@ export type OperationInput = {
   insert: InsertOpsInput;
 };
 
+/** The current status of an asynchronous Magic solution operation. */
+export enum OperationStatus {
+  /** The operation has completed successfully. */
+  Completed = 'COMPLETED',
+  /** The operation has failed. */
+  Failed = 'FAILED',
+  /** The operation is currently being processed. */
+  Processing = 'PROCESSING',
+  /** The operation is queued and waiting to be processed. */
+  Queued = 'QUEUED',
+  /** Waiting for the session to be created. */
+  SessionPending = 'SESSION_PENDING'
+}
+
 /** A single option in a remote options list */
 export type Option = {
   __typename?: 'Option';
+  /** Optional icon to display alongside the option (e.g. { vibe, tooltip }) */
+  icon?: Maybe<Scalars['JSON']['output']>;
   /** The display title of the option */
   title?: Maybe<Scalars['String']['output']>;
   /** The value of the option */
@@ -11004,6 +19956,171 @@ export enum OrderBy {
   /** Sort objects by when they were last used, from most recent to least recent. */
   UsedAt = 'USED_AT'
 }
+
+/** The organisation the hub belongs to. */
+export type Organization = {
+  __typename?: 'Organization';
+  /** The unique identifier of the organisation. */
+  id: Scalars['ID']['output'];
+};
+
+/** An account within the organisation. */
+export type OrganizationAccount = {
+  __typename?: 'OrganizationAccount';
+  /** The administrators of the account. */
+  admins: Array<AccountAdmin>;
+  /** The date the account joined the organisation, or null if it has not yet joined. */
+  date_joined?: Maybe<Scalars['Date']['output']>;
+  /** The number of active users in the account holding a guest seat, or null if not known. */
+  guests?: Maybe<Scalars['Int']['output']>;
+  /** The unique identifier of the account. */
+  id: Scalars['ID']['output'];
+  /** Whether this is the organisation's main account, the one the organisation was created from. */
+  is_main: Scalars['Boolean']['output'];
+  /** The number of active users in the account holding a member seat, or null if not known. */
+  members?: Maybe<Scalars['Int']['output']>;
+  /** The name of the account, or null if the linking flow has not recorded it. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The subscription plan tier the account is on, e.g. "Enterprise", or null if the linking flow has not recorded it. */
+  plan?: Maybe<Scalars['String']['output']>;
+  /** The products enabled for the account, or null if the linking flow has not recorded them. */
+  products?: Maybe<Array<Scalars['String']['output']>>;
+  /** The data residency region the account is hosted in, or null if the linking flow has not recorded it. */
+  region?: Maybe<AccountRegion>;
+  /** The URL slug of the account, or null if the linking flow has not recorded it. */
+  slug?: Maybe<Scalars['String']['output']>;
+  /** The status of the account within the organisation. */
+  status: AccountStatus;
+  /** The total number of active users in the account across all seat types, or null if not known. */
+  total_users?: Maybe<Scalars['Int']['output']>;
+  /** The number of active users in the account holding a viewer seat, or null if not known. */
+  viewers?: Maybe<Scalars['Int']['output']>;
+};
+
+/** An administrator of the organisation. */
+export type OrganizationAdmin = {
+  __typename?: 'OrganizationAdmin';
+  /** The date the user was made an administrator of the organisation. */
+  date_added: Scalars['Date']['output'];
+  /** The email address of the administrator, or null if they aren't a current user of the main account, such as before its users are first synced or after they've been removed from it. */
+  email?: Maybe<Scalars['String']['output']>;
+  /** The unique identifier of the organisation admin record. */
+  id: Scalars['ID']['output'];
+  /** The full name of the administrator, or null if they aren't a current user of the main account, such as before its users are first synced or after they've been removed from it. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The administrator's user id in the main account. */
+  user_id: Scalars['ID']['output'];
+};
+
+/** An administrator of the organisation that a user without access to Organization Hub can ask for it. */
+export type OrganizationAdminContact = {
+  __typename?: 'OrganizationAdminContact';
+  /** The full name of the administrator. */
+  name: Scalars['String']['output'];
+  /** The administrator's user id in the main account. */
+  user_id: Scalars['ID']['output'];
+};
+
+/** The Organization Hub permissions the user making the request holds in their organisation. */
+export type OrganizationHubPermissions = {
+  __typename?: 'OrganizationHubPermissions';
+  /** Whether the user may invite accounts to the organisation and unlink them. */
+  manage_org_accounts: Scalars['Boolean']['output'];
+  /** Whether the user may add and remove the administrators of the organisation. */
+  manage_org_users: Scalars['Boolean']['output'];
+  /** Whether the user may open Organization Hub and read its data. */
+  view_org_hub: Scalars['Boolean']['output'];
+};
+
+/** An invitation for an account to join an organization, as the organization recorded it. */
+export type OrganizationInvite = {
+  __typename?: 'OrganizationInvite';
+  /** When the invitation stops working. */
+  expires_at: Scalars['ISO8601DateTime']['output'];
+  /** True when the organization accepted but the invited account's own side is still pending; calling approve_organization_invite again finishes it with the same member token. Only organization_invite sets it. */
+  invited_account_link_pending?: Maybe<Scalars['Boolean']['output']>;
+  /** The email address of the organization admin who sent the invitation, when known. */
+  inviter_email?: Maybe<Scalars['String']['output']>;
+  /** The unique identifier of the inviting organization's main account. */
+  org_account_id: Scalars['ID']['output'];
+  /** The unique identifier of the inviting organization. */
+  org_id: Scalars['ID']['output'];
+  /** The name of the inviting organization's main account. Null until the account has been synced. */
+  org_name?: Maybe<Scalars['String']['output']>;
+  /** The Platform API scopes the organization asks the invited account to grant. */
+  requested_scopes: Array<Scalars['String']['output']>;
+  /** Where the invitation stands with the organization. */
+  status: OrganizationInviteStatus;
+};
+
+/** The invited account's answer to an invitation. */
+export enum OrganizationInviteOutcome {
+  /** The invited account accepted the invitation and granted the requested scopes. */
+  Accepted = 'ACCEPTED',
+  /** The invited account turned the invitation down. */
+  Declined = 'DECLINED'
+}
+
+/** Where an invitation stands with the organization that sent it. */
+export enum OrganizationInviteStatus {
+  /** The invited account accepted the invitation. */
+  Accepted = 'ACCEPTED',
+  /** The organization cancelled the invitation. */
+  Cancelled = 'CANCELLED',
+  /** The invited account declined the invitation. */
+  Declined = 'DECLINED',
+  /** The invitation has not been answered yet. */
+  Pending = 'PENDING',
+  /** A newer invitation was sent to the same account. */
+  Superseded = 'SUPERSEDED'
+}
+
+/** A user within the organisation and their account memberships. */
+export type OrganizationUser = {
+  __typename?: 'OrganizationUser';
+  /** The email address of the user. */
+  email: Scalars['String']['output'];
+  /** The user's email address, which is what identifies them across accounts. */
+  id: Scalars['ID']['output'];
+  /** The accounts the user is a member of. */
+  memberships: Array<UserMembership>;
+  /** The full name of the user. */
+  name: Scalars['String']['output'];
+  /** One of the user's per-account identifiers. */
+  user_id: Scalars['ID']['output'];
+};
+
+/** Criteria for narrowing the memberships returned for the users of an organisation. Only memberships satisfying every criterion are returned, and a user left with none is omitted; criteria combine with AND, and the values within a list with OR. An omitted or empty list places no constraint. */
+export type OrganizationUserFilterInput = {
+  /** Only memberships of one of these accounts. */
+  account_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only memberships with access to one of these products, e.g. "core" or "crm". */
+  products?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Only memberships holding one of these roles. */
+  roles?: InputMaybe<Array<MembershipRole>>;
+  /** Only memberships with one of these statuses. */
+  statuses?: InputMaybe<Array<MembershipStatus>>;
+};
+
+/** One page of the users within the organisation. */
+export type OrganizationUsersPage = {
+  __typename?: 'OrganizationUsersPage';
+  /** The users on this page, ordered by email. A user appears on one page only, with every membership of theirs that matched. */
+  data: Array<OrganizationUser>;
+  /** Where this page sits within the whole result. */
+  page_info: OrganizationUsersPageInfo;
+  /** The exact number of users in the whole organisation that match the search and filter, not just on this page. */
+  total_count: Scalars['Int']['output'];
+};
+
+/** Where a page of users sits within the whole result. */
+export type OrganizationUsersPageInfo = {
+  __typename?: 'OrganizationUsersPageInfo';
+  /** The cursor to pass to fetch the next page, or null when this is the last page. */
+  end_cursor?: Maybe<Scalars['String']['output']>;
+  /** Whether another page follows this one. */
+  has_next_page: Scalars['Boolean']['output'];
+};
 
 /** The working status of a user. */
 export type OutOfOffice = {
@@ -11115,8 +20232,8 @@ export type PaginatedConnectedBoards = {
 
 /**
  * Pagination metadata: indicates the current page and page size, whether there
- *   are more pages, and the next page number if one exists. Note that the page size reflects
- *   the number of items requested, not the number of items returned.
+ * are more pages, and the next page number if one exists. Note that the page size reflects
+ * the number of items requested, not the number of items returned.
  */
 export type Pagination = {
   __typename?: 'Pagination';
@@ -11152,6 +20269,31 @@ export type PayloadInput = {
   /** Number of days offset between the dependent items (can be negative) */
   lag?: InputMaybe<Scalars['Int']['input']>;
 };
+
+/** Details of the input an agent conversation is waiting on. Present only while pending. */
+export type PendingUserInput = {
+  __typename?: 'PendingUserInput';
+  /** When the pause was created. */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Whether the agent is awaiting a confirmation or a clarification. */
+  kind?: Maybe<PendingUserInputKind>;
+  /** The run awaiting input. Use it to deep-link to the pending confirmation/clarification card. */
+  run_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Which kind of input the agent is waiting on. */
+export enum PendingUserInputKind {
+  /** The agent asked the user a clarifying question. */
+  Clarification = 'CLARIFICATION',
+  /** The agent is waiting for the user to confirm a destructive action. */
+  Confirmation = 'CONFIRMATION'
+}
+
+/** Output format for people column values in CSV exports. */
+export enum PeopleColumnFormat {
+  /** Use display names (e.g. "Jordan Lee, Marketing Team") instead of IDs. */
+  Name = 'NAME'
+}
 
 export type PeopleEntity = {
   __typename?: 'PeopleEntity';
@@ -11197,6 +20339,16 @@ export type PersonValue = ColumnValue & {
   updated_at?: Maybe<Scalars['Date']['output']>;
   /** The column's raw value in JSON format. */
   value?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** Persons filter for search queries */
+export type PersonsInput = {
+  /** List of person IDs to filter by */
+  person_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** List of person names to filter by (searches in multiple-person columns) */
+  person_names?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** List of team IDs to filter by */
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 /** Answer for a phone question. */
@@ -11332,10 +20484,27 @@ export type PortfolioNoConnectedProjects = {
   has_no_connected_projects?: Maybe<Scalars['Boolean']['output']>;
 };
 
+/** A resource belonging to a portfolio, with name resolved from the resource directory. */
+export type PortfolioResource = {
+  __typename?: 'PortfolioResource';
+  /** The resource ID. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The resource name. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
 /** Input for fetching the list of resource IDs belonging to a portfolio. */
 export type PortfolioResourcesInput = {
   /** The portfolio ID to fetch resources for. */
   portfolio_id: Scalars['ID']['input'];
+};
+
+/** Input for searching resources within a portfolio by name. */
+export type PortfolioResourcesSearchInput = {
+  /** The portfolio ID to scope the search to. */
+  portfolio_id: Scalars['ID']['input'];
+  /** Resource name search term. Length: 1-100 chars. */
+  search_term: Scalars['String']['input'];
 };
 
 /** Portfolio utilization report result: utilization data (grouped or ungrouped) or a signal that no projects are connected. */
@@ -11390,6 +20559,39 @@ export type PrefillSettingsInput = {
   lookup?: InputMaybe<Scalars['String']['input']>;
   /** The data source to use for prefilling the question value. Check the PrefillSources for available options. */
   source?: InputMaybe<FormQuestionPrefillSources>;
+};
+
+/** Result of checking a custom MCP server URL. auth_method tells how to connect; the OAuth fields are set only when auth_method is "oauth". */
+export type PrepareCustomMcpResult = {
+  __typename?: 'PrepareCustomMcpResult';
+  /** App feature id of the API-token template. Set when that template is configured. */
+  api_token_feature_id?: Maybe<Scalars['ID']['output']>;
+  /** How the server expects to be connected: "none", "api_token", or "oauth". */
+  auth_method?: Maybe<Scalars['String']['output']>;
+  /** OAuth authorization endpoint. */
+  authorization_endpoint?: Maybe<Scalars['String']['output']>;
+  /** The safe, canonical form of the server URL. */
+  canonical_url?: Maybe<Scalars['String']['output']>;
+  /** True when the server supports client ID metadata documents. */
+  cimd_supported?: Maybe<Scalars['Boolean']['output']>;
+  /** True when the user must provide OAuth client credentials. */
+  client_required?: Maybe<Scalars['Boolean']['output']>;
+  /** How sure the detection is: "high" or "low". */
+  confidence?: Maybe<Scalars['String']['output']>;
+  /** App feature id of the OAuth template to sign in with. Set only when feature_kind is "oauth_dcr". */
+  feature_id?: Maybe<Scalars['ID']['output']>;
+  /** Which connect experience to show: "oauth_dcr" (dynamic client registration), "oauth_manual" (the user supplies a client), "api_token", or "none". */
+  feature_kind?: Maybe<Scalars['String']['output']>;
+  /** OAuth authorization server issuer. */
+  issuer?: Maybe<Scalars['String']['output']>;
+  /** True when the server supports dynamic client registration. */
+  registration_supported?: Maybe<Scalars['Boolean']['output']>;
+  /** OAuth protected resource identifier. */
+  resource?: Maybe<Scalars['String']['output']>;
+  /** OAuth scopes to request. */
+  scopes?: Maybe<Array<Scalars['String']['output']>>;
+  /** OAuth token endpoint. */
+  token_endpoint?: Maybe<Scalars['String']['output']>;
 };
 
 /** Primitive field type implementation */
@@ -11494,13 +20696,814 @@ export type PriorityPromptResponse = {
   priority_prompt?: Maybe<Scalars['String']['output']>;
 };
 
-/** The kind/visibility setting of the article (private, public). Determines who can access it. */
+/** Defines the visibility and access control settings for objects in the Monday.com Objects Platform. */
 export enum PrivacyKind {
   /** Private objects are only visible to specific users who are members of the object. */
   Private = 'PRIVATE',
   /** Public objects are visible to all users within the account, unless their access is blocked on a higher level in the hierarchy, or by specific object permission. */
   Public = 'PUBLIC'
 }
+
+/** One agent proactiveness planned for, with what it watches and what it brought up. */
+export type ProactiveAccountDebugAgent = {
+  __typename?: 'ProactiveAccountDebugAgent';
+  /** Unique identifier of the agent. */
+  agent_id: Scalars['ID']['output'];
+  /** Situations it acted on without asking. */
+  auto_runs: Scalars['Int']['output'];
+  /** Events collected for it, within their retention. */
+  events_collected: Scalars['Int']['output'];
+  /** When its last digest ran. */
+  last_digest_at?: Maybe<Scalars['Date']['output']>;
+  /** When it was last planned. */
+  last_plan_at?: Maybe<Scalars['Date']['output']>;
+  /** How its last plan ended. */
+  last_plan_outcome?: Maybe<Scalars['String']['output']>;
+  /** The agent's name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The user who owns the agent and gets its proposals. */
+  owner_user_id: Scalars['ID']['output'];
+  /** Situations it brought up as a proposal. */
+  proposals: Scalars['Int']['output'];
+  /** Triggers it watches now. */
+  triggers: Scalars['Int']['output'];
+};
+
+/** One job of the agent. */
+export type ProactiveAccountDebugAgentJob = {
+  __typename?: 'ProactiveAccountDebugAgentJob';
+  /** Whether the job is on. */
+  enabled: Scalars['Boolean']['output'];
+  /** The job's instructions. */
+  instructions?: Maybe<Scalars['String']['output']>;
+  /** Identifier of the job. */
+  job_id: Scalars['ID']['output'];
+  /** The job's name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** persistent or one_time. */
+  run_kind: Scalars['String']['output'];
+};
+
+/** Who an agent is: its profile, instructions, jobs, and what it may reach. */
+export type ProactiveAccountDebugAgentProfile = {
+  __typename?: 'ProactiveAccountDebugAgentProfile';
+  /** The agent's goal. */
+  goal?: Maybe<Scalars['String']['output']>;
+  /** Unique identifier of the agent. */
+  id: Scalars['ID']['output'];
+  /** The agent's instructions. */
+  instructions?: Maybe<Scalars['String']['output']>;
+  /** The agent's jobs. */
+  jobs: Array<ProactiveAccountDebugAgentJob>;
+  /** personal, account_level or external. */
+  kind: Scalars['String']['output'];
+  /** The model the agent runs on; null for the default. */
+  model?: Maybe<Scalars['String']['output']>;
+  /** The agent's name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The owner's user id. */
+  owner_user_id: Scalars['ID']['output'];
+  /** The agent's role. */
+  role?: Maybe<Scalars['String']['output']>;
+  /** The agent's role description. */
+  role_description?: Maybe<Scalars['String']['output']>;
+  /** The boards, docs and workspaces it may reach. Null when they could not be read. */
+  scopes?: Maybe<Array<ProactiveAccountDebugAgentScope>>;
+};
+
+/** A board, doc or workspace the agent may reach. */
+export type ProactiveAccountDebugAgentScope = {
+  __typename?: 'ProactiveAccountDebugAgentScope';
+  /** read or read_write. */
+  permission_type: Scalars['String']['output'];
+  /** Identifier of the board, doc or workspace. */
+  scope_id: Scalars['ID']['output'];
+  /** board, document or workspace. */
+  scope_type: Scalars['String']['output'];
+};
+
+/** Developer view of every agent in the account that proactiveness planned for. */
+export type ProactiveAccountDebugAgents = {
+  __typename?: 'ProactiveAccountDebugAgents';
+  /** The agents. */
+  agents: Array<ProactiveAccountDebugAgent>;
+  /** Proactiveness runs dry for the owner of at least one of these agents: their proposals are kept, not posted, and nothing acts. */
+  dry_run: Scalars['Boolean']['output'];
+};
+
+/** Developer view of an agent's Proactiveness conversation exactly as its owner's chat client gets it. */
+export type ProactiveAccountDebugChat = {
+  __typename?: 'ProactiveAccountDebugChat';
+  /** The agent. */
+  agent: ProactiveAccountDebugChatAgent;
+  /** The conversation's newest page, the body the owner's chat client gets for it. Null before anything was posted. */
+  conversation?: Maybe<ProactiveAccountDebugConversation>;
+  /** The owner's Proactiveness conversation id. */
+  conversation_id: Scalars['ID']['output'];
+  /** What a dry run kept instead of posting, shaped like the conversation messages. */
+  dry_run_messages: Array<ProactiveAccountDebugChatMessage>;
+};
+
+/** Who the conversation is with, for rendering it as its owner sees it. */
+export type ProactiveAccountDebugChatAgent = {
+  __typename?: 'ProactiveAccountDebugChatAgent';
+  /** The agent's avatar. */
+  avatar_url?: Maybe<Scalars['String']['output']>;
+  /** The agent's background color. */
+  background_color?: Maybe<Scalars['String']['output']>;
+  /** Unique identifier of the agent. */
+  id: Scalars['ID']['output'];
+  /** personal, account_level or external. */
+  kind: Scalars['String']['output'];
+  /** The agent's name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The agent's role. */
+  role?: Maybe<Scalars['String']['output']>;
+};
+
+/** One message of the owner's Proactiveness conversation, or one a dry run kept instead of posting. */
+export type ProactiveAccountDebugChatMessage = {
+  __typename?: 'ProactiveAccountDebugChatMessage';
+  /** Run id the execution card points at, when present. */
+  activity_run_id?: Maybe<Scalars['ID']['output']>;
+  /** Progress messages on the turn, serialized. */
+  agent_messages?: Maybe<Scalars['String']['output']>;
+  /** Its text, in markdown. */
+  content: Scalars['String']['output'];
+  /** When it was posted, or kept. */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Execution plan on the message, serialized. */
+  execution_plan?: Maybe<Scalars['String']['output']>;
+  /** Execution steps on the message, serialized. */
+  execution_steps?: Maybe<Scalars['String']['output']>;
+  /** File attachments on the message, serialized. */
+  file_attachments?: Maybe<Scalars['String']['output']>;
+  /** Identifier of the message. */
+  id: Scalars['ID']['output'];
+  /** Whether thinking_content is streamed reasoning rather than reply text. */
+  is_streamed_reasoning?: Maybe<Scalars['Boolean']['output']>;
+  /** LangSmith run id for the turn, when present. */
+  langsmith_run_id?: Maybe<Scalars['ID']['output']>;
+  /** Client or delivery message id. */
+  message_id?: Maybe<Scalars['ID']['output']>;
+  /** Classification behind outcome_status. */
+  outcome_reason?: Maybe<Scalars['String']['output']>;
+  /** Terminal outcome of the turn this message ended. */
+  outcome_status?: Maybe<Scalars['String']['output']>;
+  /** Source references on the message, serialized. */
+  references?: Maybe<Scalars['String']['output']>;
+  /** Whether this message was reverted. */
+  reverted?: Maybe<Scalars['Boolean']['output']>;
+  /** agent or user. */
+  role: Scalars['String']['output'];
+  /** Ordered content segments, serialized. */
+  segments?: Maybe<Scalars['String']['output']>;
+  /** The model's streamed reasoning, when present. */
+  thinking_content?: Maybe<Scalars['String']['output']>;
+  /** UI components on the message, serialized. */
+  ui_components?: Maybe<Scalars['String']['output']>;
+  /** Actions counted in the work summary. */
+  work_summary_actions_count?: Maybe<Scalars['Int']['output']>;
+  /** Model named in the work summary. */
+  work_summary_model?: Maybe<Scalars['String']['output']>;
+  /** Credits in the work summary. */
+  work_summary_total_credits?: Maybe<Scalars['Int']['output']>;
+};
+
+/** The conversation's newest page, shaped like the body the owner's chat client gets for it. */
+export type ProactiveAccountDebugConversation = {
+  __typename?: 'ProactiveAccountDebugConversation';
+  /** Actions counted for the thread. */
+  actions_count?: Maybe<Scalars['Int']['output']>;
+  /** In-flight turn snapshot on the first page, serialized. */
+  active_turn?: Maybe<Scalars['String']['output']>;
+  /** Whether an older page exists. */
+  has_more?: Maybe<Scalars['Boolean']['output']>;
+  /** LangSmith thread url, when present. */
+  langsmith_thread_url?: Maybe<Scalars['String']['output']>;
+  /** Messages on this page. */
+  messages: Array<ProactiveAccountDebugChatMessage>;
+  /** Conversation metadata, serialized. */
+  metadata?: Maybe<Scalars['String']['output']>;
+  /** Opaque cursor for the next older page. */
+  next_before_cursor?: Maybe<Scalars['String']['output']>;
+  /** Credits used for the thread. */
+  total_credits?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A reset of the proactiveness of every agent in the account, started in the background; it may take a few minutes. */
+export type ProactiveAccountReset = {
+  __typename?: 'ProactiveAccountReset';
+  /** Agents with proactive data when the reset was asked for; none means nothing was started. */
+  agents: Scalars['Int']['output'];
+  /** A reset of this account was already running; this request joined it. */
+  already_running: Scalars['Boolean']['output'];
+};
+
+/** What resetting one agent's proactiveness deleted. */
+export type ProactiveAgentReset = {
+  __typename?: 'ProactiveAgentReset';
+  /** Unique identifier of the agent. */
+  agent_id: Scalars['ID']['output'];
+  /** What was deleted. */
+  deleted: ProactiveResetCounts;
+};
+
+/** The parameters of something expected that a proactive agent checks each morning. */
+export type ProactiveCondition = {
+  __typename?: 'ProactiveCondition';
+  /** Days it waits. */
+  days?: Maybe<Scalars['Int']['output']>;
+  /** Ids of its labels that mean done. */
+  done_label_ids: Array<Scalars['ID']['output']>;
+  /** What a recurring expectation counts. */
+  measure?: Maybe<ProactiveConditionMeasure>;
+  /** How many are expected each period. */
+  min_count?: Maybe<Scalars['Int']['output']>;
+  /** The period it counts over. */
+  period?: Maybe<ProactiveConditionPeriod>;
+  /** The status column that says an item is done. */
+  status_column_id?: Maybe<Scalars['ID']['output']>;
+  /** Ids of the labels an item must not stay at. */
+  stuck_label_ids: Array<Scalars['ID']['output']>;
+};
+
+/** The parameters of something expected that a proactive agent checks each morning. */
+export type ProactiveConditionInput = {
+  /** Days past the date, untouched, or with no reply; the type’s default when omitted. */
+  days?: InputMaybe<Scalars['Int']['input']>;
+  /** Ids of its labels that mean done. */
+  done_label_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** For recurring_missed. */
+  measure?: InputMaybe<ProactiveConditionMeasure>;
+  /** For recurring_missed: how many are expected; default 1. */
+  min_count?: InputMaybe<Scalars['Int']['input']>;
+  /** For recurring_missed. */
+  period?: InputMaybe<ProactiveConditionPeriod>;
+  /** The status column that says an item is done. */
+  status_column_id?: InputMaybe<Scalars['ID']['input']>;
+  /** For item_stale: ids of the labels an item must not stay at. */
+  stuck_label_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+/** What a recurring expectation counts. */
+export enum ProactiveConditionMeasure {
+  /** New items on the board. */
+  ItemsCreated = 'ITEMS_CREATED',
+  /** Updates posted on items of the board. */
+  UpdatesPosted = 'UPDATES_POSTED'
+}
+
+/** The period a recurring expectation counts over, in the owner’s time zone. */
+export enum ProactiveConditionPeriod {
+  /** A working day. */
+  Day = 'DAY',
+  /** A calendar month. */
+  Month = 'MONTH',
+  /** A week. */
+  Week = 'WEEK'
+}
+
+/** What a digest would have cost: the noticing is not billed. */
+export type ProactiveDebugCost = {
+  __typename?: 'ProactiveDebugCost';
+  /** The scoring mechanism. */
+  scorer?: Maybe<Scalars['String']['output']>;
+  /** Scoring calls made. */
+  scoring_calls: Scalars['Int']['output'];
+  /** Input tokens of the closer looks. */
+  triage_input_tokens: Scalars['Int']['output'];
+  /** The model of the closer looks. */
+  triage_model?: Maybe<Scalars['String']['output']>;
+  /** Output tokens of the closer looks. */
+  triage_output_tokens: Scalars['Int']['output'];
+  /** Input tokens of the proposal writer. */
+  writer_input_tokens?: Maybe<Scalars['Int']['output']>;
+  /** Output tokens of the proposal writer. */
+  writer_output_tokens?: Maybe<Scalars['Int']['output']>;
+};
+
+/** One daily look at what happened on the agent's boards. */
+export type ProactiveDebugDigest = {
+  __typename?: 'ProactiveDebugDigest';
+  /** How often digests run, such as daily. */
+  cadence: Scalars['String']['output'];
+  /** When it ran. */
+  created_at: Scalars['Date']['output'];
+  /** Run on request, outside the schedule. */
+  forced: Scalars['Boolean']['output'];
+  /** Identifier of the digest. */
+  id: Scalars['ID']['output'];
+  /** The owner's local day it covers. */
+  local_date: Scalars['String']['output'];
+  /** How many situations ended with each outcome. */
+  outcome_counts: Array<ProactiveDebugOutcomeCount>;
+  /** What it decided about each item, and what the owner answered. */
+  situations: Array<ProactiveSituationSummary>;
+  /** How it ended. */
+  status: Scalars['String']['output'];
+  /** What it would have cost. */
+  theoretical_cost?: Maybe<ProactiveDebugCost>;
+};
+
+/** Developer view of a proactive agent. */
+export type ProactiveDebugInfo = {
+  __typename?: 'ProactiveDebugInfo';
+  /** The kinds of situation it brought up, newest first. */
+  kinds: Array<ProactiveDebugKind>;
+  /** Its last plan, if it planned yet. */
+  last_plan?: Maybe<ProactiveDebugPlan>;
+  /** Proposals the owner asked to bring back later, soonest first. */
+  pending_reminders: Array<ProactiveDebugReminder>;
+  /** Its last digests, newest first. */
+  recent_digests: Array<ProactiveDebugDigest>;
+  /** The limits and thresholds its digests decide by. */
+  rules: ProactiveDebugRules;
+  /** What the agent watches. */
+  triggers: Array<ProactiveDebugTrigger>;
+};
+
+/** A kind of situation a proactive agent brings up, under which the owner's choice is kept. */
+export type ProactiveDebugKind = {
+  __typename?: 'ProactiveDebugKind';
+  /** When it was named. */
+  created_at: Scalars['Date']['output'];
+  /** Which situations belong to it. */
+  description: Scalars['String']['output'];
+  /** Unique identifier of the kind. */
+  id: Scalars['ID']['output'];
+  /** Its name. */
+  label: Scalars['String']['output'];
+  /** Who named it: the agent or the owner. */
+  origin: Scalars['String']['output'];
+  /** The owner's preference for it. */
+  preference: ProactivePreference;
+  /** The key its preference is set and reset under. */
+  preference_key: Scalars['String']['output'];
+};
+
+/** How many situations a digest closed with one outcome. */
+export type ProactiveDebugOutcomeCount = {
+  __typename?: 'ProactiveDebugOutcomeCount';
+  /** How many situations ended with it. */
+  count: Scalars['Int']['output'];
+  /** The outcome. */
+  outcome: Scalars['String']['output'];
+};
+
+/** The agent's last plan of what to watch. */
+export type ProactiveDebugPlan = {
+  __typename?: 'ProactiveDebugPlan';
+  /** Kinds of event the plan started watching. */
+  added: Array<Scalars['String']['output']>;
+  /** When it planned. */
+  created_at: Scalars['Date']['output'];
+  /** Why it failed, when it did. */
+  error_code?: Maybe<Scalars['String']['output']>;
+  /** Kinds of event the plan kept watching. */
+  kept: Array<Scalars['String']['output']>;
+  /** How the plan ended. */
+  outcome: Scalars['String']['output'];
+  /** The planner's overall reasoning. */
+  rationale?: Maybe<Scalars['String']['output']>;
+  /** What started it. */
+  reason?: Maybe<Scalars['String']['output']>;
+  /** Kinds of event the plan stopped watching. */
+  removed: Array<Scalars['String']['output']>;
+  /** The context sources it read, one entry each; null when the plan recorded none. */
+  sources?: Maybe<Array<ProactiveDebugPlanSource>>;
+};
+
+/** What one context source gave the last plan. */
+export type ProactiveDebugPlanSource = {
+  __typename?: 'ProactiveDebugPlanSource';
+  /** Characters of it sent to the planner. */
+  chars: Scalars['Int']['output'];
+  /** How many items it gave, where it counts them. */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** How many items it left out, where it counts them. */
+  skipped?: Maybe<Scalars['Int']['output']>;
+  /** Which source: memory, brain, docs, files or chats. */
+  source: Scalars['String']['output'];
+  /** How the source ended: used, empty, off, missing or not_read. */
+  status: Scalars['String']['output'];
+  /** Whether its text was cut to a limit. */
+  truncated: Scalars['Boolean']['output'];
+};
+
+/** A proposal the owner asked to bring back later, still to come. */
+export type ProactiveDebugReminder = {
+  __typename?: 'ProactiveDebugReminder';
+  /** The kind of situation it was. */
+  kind_id?: Maybe<Scalars['ID']['output']>;
+  /** How many lapses it re-checks then. */
+  lapses: Scalars['Int']['output'];
+  /** When the digest checks again whether it still holds. */
+  remind_at: Scalars['Date']['output'];
+  /** The situation it brings back. */
+  situation_id: Scalars['ID']['output'];
+};
+
+/** The limits and thresholds a proactive agent's digests decide by. */
+export type ProactiveDebugRules = {
+  __typename?: 'ProactiveDebugRules';
+  /** Auto-runs per day. */
+  auto_runs_per_day: Scalars['Int']['output'];
+  /** Days an item raised once is not raised again. */
+  cooldown_days: Scalars['Int']['output'];
+  /** The hour (0-23) of the owner's day the daily digest runs, on the owner's working days. */
+  digest_local_hour: Scalars['Int']['output'];
+  /** The final score a situation needs to be raised. */
+  final_threshold: Scalars['Float']['output'];
+  /** How sure it must be for an auto-run preference to apply. */
+  kind_auto_run_threshold: Scalars['Float']['output'];
+  /** How sure the kind matcher must be for a situation to count as a known kind. */
+  kind_match_threshold: Scalars['Float']['output'];
+  /** Proposals raised per day. */
+  proposals_per_day: Scalars['Int']['output'];
+  /** Situations given a closer look per day. */
+  triage_per_day: Scalars['Int']['output'];
+  /** The worth score a situation needs to go on. */
+  worth_threshold: Scalars['Float']['output'];
+};
+
+/** A kind of event a proactive agent watches, and why it chose to. */
+export type ProactiveDebugTrigger = {
+  __typename?: 'ProactiveDebugTrigger';
+  /** The board it watches. */
+  board_id: Scalars['ID']['output'];
+  /** The columns it watches, if any. */
+  column_ids: Array<Scalars['ID']['output']>;
+  /** What a condition expects, as JSON (days, status column, labels, measure, period). Null on an event. */
+  condition?: Maybe<Scalars['String']['output']>;
+  /** Events up to this time were collected. */
+  cursor_at: Scalars['Date']['output'];
+  /** When its events are acted on. */
+  delivery: Scalars['String']['output'];
+  /** When a one-off watch ends, if it does. */
+  expires_at?: Maybe<Scalars['Date']['output']>;
+  /** How it is triggered: event (something happened) or condition (something expected did not). */
+  kind: Scalars['String']['output'];
+  /** Who created it: the agent or the owner. */
+  origin: Scalars['String']['output'];
+  /**
+   * The owner's preference for this kind of event.
+   * @deprecated Preferences are kept per kind of situation, not per trigger; use `kinds`.
+   */
+  preference: ProactivePreference;
+  /** Why the agent chose to watch it. */
+  rationale?: Maybe<Scalars['String']['output']>;
+  /** Identifier of the kind of event. */
+  signature: Scalars['String']['output'];
+  /** Where the events come from. */
+  source_type: Scalars['String']['output'];
+  /** Whether users see it. */
+  visibility: Scalars['String']['output'];
+};
+
+/** Something the owner asked a proactive agent not to watch: one source, or a whole board. */
+export type ProactiveNotWatchedSource = {
+  __typename?: 'ProactiveNotWatchedSource';
+  /** The board. */
+  board_id: Scalars['ID']['output'];
+  /** The columns, for column changes; empty otherwise. */
+  column_ids: Array<Scalars['ID']['output']>;
+  /** When the owner stopped it. */
+  since: Scalars['Date']['output'];
+  /** What is not watched on the board; null for the whole board. */
+  source_type?: Maybe<ProactiveSourceType>;
+  /** Identifier of what is stopped ('board:<id>' for a whole board); resume_proactive_watching takes it. */
+  watch_id: Scalars['ID']['output'];
+};
+
+/** The owner's choice for how a proactive agent treats a kind of event it watches. */
+export enum ProactivePreference {
+  /** Bring it to the owner and wait for a decision. The default. */
+  Ask = 'ASK',
+  /** Act on it without asking, then report what was done. */
+  AutoRun = 'AUTO_RUN',
+  /** Worth noticing, but the owner handles it; do not bring it up. */
+  HandleMyself = 'HANDLE_MYSELF',
+  /** Not useful; do not bring it up again. */
+  Stop = 'STOP'
+}
+
+/** The preference stored for a kind of event a proactive agent watches. */
+export type ProactivePreferenceResult = {
+  __typename?: 'ProactivePreferenceResult';
+  /** The stored preference. */
+  preference: ProactivePreference;
+  /** Identifier of the kind of event. */
+  signature: Scalars['String']['output'];
+};
+
+/** One extra part of a draft besides its body, such as an email's subject. */
+export type ProactiveProposalDraftField = {
+  __typename?: 'ProactiveProposalDraftField';
+  /** The label of the field. */
+  name: Scalars['String']['output'];
+  /** The value of the field. */
+  value: Scalars['String']['output'];
+};
+
+/** The owner's value for one extra field of a draft. */
+export type ProactiveProposalDraftFieldInput = {
+  /** The label of the field, as the draft shows it. */
+  name: Scalars['String']['input'];
+  /** The owner's value. */
+  value: Scalars['String']['input'];
+};
+
+/** The drafts the owner changed on a proactive agent's open proposal. */
+export type ProactiveProposalDraftsResult = {
+  __typename?: 'ProactiveProposalDraftsResult';
+  /** Every draft the owner changed, by plan step; the others publish as the agent wrote them. */
+  edited_drafts: Array<ProactiveProposalEditedDraft>;
+  /** Identifier of the proposal. */
+  situation_id: Scalars['ID']['output'];
+};
+
+/** The owner's own content for a plan step's draft, in place of the agent's. */
+export type ProactiveProposalEditedDraft = {
+  __typename?: 'ProactiveProposalEditedDraft';
+  /** The owner's text. */
+  body: Scalars['String']['output'];
+  /** The owner's values for the draft's other fields. */
+  fields: Array<ProactiveProposalDraftField>;
+  /** Position of the plan step. */
+  step: Scalars['Int']['output'];
+};
+
+/** The owner's answer to something a proactive agent proposed. */
+export enum ProactiveProposalResponse {
+  /** The agent goes ahead. Sent as a chat message, which runs the turn. */
+  DoIt = 'DO_IT',
+  /** The owner takes it from here; the agent does nothing. */
+  HandleMyself = 'HANDLE_MYSELF',
+  /** No answer. Sent, it takes back HANDLE_MYSELF, so the proposal is open again. */
+  None = 'NONE',
+  /** Bring it back in remind_in_days days if it still holds. Only for a proposal about things that did not happen (lapses). */
+  RemindLater = 'REMIND_LATER'
+}
+
+/** The answer recorded on a proactive agent's proposal. */
+export type ProactiveProposalResponseResult = {
+  __typename?: 'ProactiveProposalResponseResult';
+  /** For REMIND_LATER: when the proposal comes back if it still holds, as an ISO 8601 instant. */
+  remind_at?: Maybe<Scalars['String']['output']>;
+  /** For REMIND_LATER: the date the proposal comes back on if it still holds, as YYYY-MM-DD on the owner's calendar. */
+  remind_on?: Maybe<Scalars['String']['output']>;
+  /** The answer the proposal now holds: the first one given, when it was already answered; NONE once HANDLE_MYSELF is taken back. */
+  response: ProactiveProposalResponse;
+  /** Identifier of the proposal. */
+  situation_id: Scalars['ID']['output'];
+};
+
+/** What a proactiveness reset deleted. */
+export type ProactiveResetCounts = {
+  __typename?: 'ProactiveResetCounts';
+  /** Proactiveness conversations. */
+  conversations: Scalars['Int']['output'];
+  /** Digests it ran. */
+  digests: Scalars['Int']['output'];
+  /** Events it collected. */
+  events: Scalars['Int']['output'];
+  /** Messages of those conversations. */
+  messages: Scalars['Int']['output'];
+  /** Plans it made. */
+  plans: Scalars['Int']['output'];
+  /** Its users' stored choices. */
+  preferences: Scalars['Int']['output'];
+  /** Kinds of situation it named. */
+  situation_kinds: Scalars['Int']['output'];
+  /** Situations its digests weighed. */
+  situations: Scalars['Int']['output'];
+  /** Triggers it watched. */
+  triggers: Scalars['Int']['output'];
+  /** Its users' proactive settings. */
+  user_settings: Scalars['Int']['output'];
+  /** Digest and plan workflows that were running and were terminated. */
+  workflows_terminated: Scalars['Int']['output'];
+};
+
+/** The answer card under a proposal or report. */
+export type ProactiveSessionCard = {
+  __typename?: 'ProactiveSessionCard';
+  /** proposal or auto_run_report. */
+  kind: Scalars['String']['output'];
+  /** The kind of situation it is. */
+  kind_label?: Maybe<Scalars['String']['output']>;
+  /** The owner's choice for the kind when it was posted. */
+  preference?: Maybe<Scalars['String']['output']>;
+  /** The owner's answer, once given. */
+  response?: Maybe<Scalars['String']['output']>;
+  /** The situation it is about. */
+  situation_id: Scalars['ID']['output'];
+};
+
+/** A message of an agent's Proactiveness conversation, or one a dry run kept instead of posting. */
+export type ProactiveSessionMessage = {
+  __typename?: 'ProactiveSessionMessage';
+  /** Its answer card, when it is a proposal or report. */
+  card?: Maybe<ProactiveSessionCard>;
+  /** Its text, in markdown. */
+  content: Scalars['String']['output'];
+  /** When it was posted, or kept. */
+  created_at: Scalars['Date']['output'];
+  /** Kept by a dry run: the owner never saw it. */
+  dry_run: Scalars['Boolean']['output'];
+  /** Identifier of the message. */
+  id: Scalars['ID']['output'];
+  /** agent or user. */
+  role: Scalars['String']['output'];
+};
+
+/** One event behind a situation. */
+export type ProactiveSituationEvent = {
+  __typename?: 'ProactiveSituationEvent';
+  /** What the event carried, for reading (serialized, shortened). */
+  details: Scalars['String']['output'];
+  /** When it happened. */
+  occurred_at: Scalars['Date']['output'];
+  /** What happened. */
+  type: Scalars['String']['output'];
+};
+
+/** What a digest decided about one subject, such as an item. */
+export type ProactiveSituationSummary = {
+  __typename?: 'ProactiveSituationSummary';
+  /** The agent run that acted on it. */
+  action_run_id?: Maybe<Scalars['ID']['output']>;
+  /** Where it was brought. */
+  channel?: Maybe<Scalars['String']['output']>;
+  /** What contains it, such as its board. */
+  container_id?: Maybe<Scalars['ID']['output']>;
+  /** What contains it, if anything. */
+  container_type?: Maybe<Scalars['String']['output']>;
+  /** How it reached the owner. */
+  delivery?: Maybe<Scalars['String']['output']>;
+  /** Why delivery failed or skipped. */
+  delivery_reason?: Maybe<Scalars['String']['output']>;
+  /** Final score among the finalists (0 to 1). */
+  final?: Maybe<Scalars['Float']['output']>;
+  /** What produced the final score. */
+  final_scorer?: Maybe<Scalars['String']['output']>;
+  /** Identifier of the situation. */
+  id: Scalars['ID']['output'];
+  /** The kind of situation it counted as, or was named as when none fit. */
+  kind_id?: Maybe<Scalars['ID']['output']>;
+  /** That kind, by name. */
+  kind_label?: Maybe<Scalars['String']['output']>;
+  /** The probability behind it: of the kind when matched or nearest, otherwise of no good fit. */
+  kind_probability?: Maybe<Scalars['Float']['output']>;
+  /** How it got its kind: matched (the matcher picked it), nearest (the matcher leaned to no good fit), named (named when it was raised), or none. Null when the matcher was not asked. */
+  kind_source?: Maybe<Scalars['String']['output']>;
+  /** Ask or auto, for the picked ones. */
+  lane?: Maybe<Scalars['String']['output']>;
+  /** Whether deciding needed a closer look. */
+  needs_context?: Maybe<Scalars['Boolean']['output']>;
+  /** How the digest closed it. */
+  outcome: Scalars['String']['output'];
+  /** Who it was brought to. */
+  recipient_user_id?: Maybe<Scalars['ID']['output']>;
+  /** When the owner answered. */
+  responded_at?: Maybe<Scalars['Date']['output']>;
+  /** Who answered. */
+  responded_by_user_id?: Maybe<Scalars['ID']['output']>;
+  /** The owner's answer, when there is one. */
+  response?: Maybe<ProactiveProposalResponse>;
+  /** The kinds of event behind it. */
+  signatures: Array<Scalars['String']['output']>;
+  /** The thing it is about. */
+  subject_id: Scalars['ID']['output'];
+  /** Its name, as its events gave it. */
+  subject_name?: Maybe<Scalars['String']['output']>;
+  /** What kind of thing it is about. */
+  subject_type: Scalars['String']['output'];
+  /** What the closer look found, or why it ruled the situation out. */
+  triage_summary?: Maybe<Scalars['String']['output']>;
+  /** First score: worth raising at all (0 to 1). */
+  worth?: Maybe<Scalars['Float']['output']>;
+  /** What produced the first score. */
+  worth_scorer?: Maybe<Scalars['String']['output']>;
+};
+
+/** Developer view of why one proactive situation was raised. */
+export type ProactiveSituationTrace = {
+  __typename?: 'ProactiveSituationTrace';
+  /** How it reached the owner. */
+  delivery?: Maybe<Scalars['String']['output']>;
+  /** Why delivery failed or skipped. */
+  delivery_reason?: Maybe<Scalars['String']['output']>;
+  /** The events behind it. */
+  events: Array<ProactiveSituationEvent>;
+  /** The owner's answer, when there is one. */
+  response?: Maybe<ProactiveProposalResponse>;
+  /** The situations it competed with in its digest. */
+  siblings: Array<ProactiveSituationSummary>;
+  /** The situation. */
+  situation: ProactiveSituationSummary;
+  /** The closer look, when there was one. */
+  triage?: Maybe<ProactiveSituationTriage>;
+};
+
+/** What the closer look at a situation found. */
+export type ProactiveSituationTriage = {
+  __typename?: 'ProactiveSituationTriage';
+  /** What it found. */
+  context_summary: Scalars['String']['output'];
+  /** Lookups it made. */
+  tool_calls: Scalars['Int']['output'];
+  /** Whether it ruled the situation out. */
+  veto: Scalars['Boolean']['output'];
+  /** Why, when it did. */
+  veto_reason?: Maybe<Scalars['String']['output']>;
+};
+
+/** What a proactive agent watches on a board: something that happens, or something expected that does not. */
+export enum ProactiveSourceType {
+  /** Changes to one column of the board. */
+  ColumnChanged = 'COLUMN_CHANGED',
+  /** An item still not done some days past the date in one date column. */
+  DeadlineLapsed = 'DEADLINE_LAPSED',
+  /** New items on the board. */
+  ItemCreated = 'ITEM_CREATED',
+  /** An item not done and untouched, or stuck at some labels of one status column, for some days. */
+  ItemStale = 'ITEM_STALE',
+  /** Fewer new items or updates on the board than expected in a day, week or month. */
+  RecurringMissed = 'RECURRING_MISSED',
+  /** Updates posted on the board. */
+  UpdatePosted = 'UPDATE_POSTED',
+  /** An update on an item nobody replied to for some days. */
+  UpdateUnanswered = 'UPDATE_UNANSWERED'
+}
+
+/** Who chose to watch a source. */
+export enum ProactiveWatchAddedBy {
+  /** The agent picked it from its setup; a rethink may drop it. */
+  Agent = 'AGENT',
+  /** The owner added it; it stays until they stop it. */
+  Owner = 'OWNER'
+}
+
+/** The result of changing what a proactive agent watches. */
+export type ProactiveWatchChange = {
+  __typename?: 'ProactiveWatchChange';
+  /** What the change did. */
+  outcome: ProactiveWatchChangeOutcome;
+  /** Identifier of what the change was about, when it names one. */
+  watch_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** What a change to what a proactive agent watches did. */
+export enum ProactiveWatchChangeOutcome {
+  /** The agent already watched it; now it is the owner’s. */
+  Adopted = 'ADOPTED',
+  /** The owner had already stopped it. */
+  AlreadyStopped = 'ALREADY_STOPPED',
+  /** The owner had already added it. */
+  AlreadyWatching = 'ALREADY_WATCHING',
+  /** It was not stopped. */
+  NotStopped = 'NOT_STOPPED',
+  /** The stop is lifted; one source is watched again at once, a board the agent may pick again. */
+  Resumed = 'RESUMED',
+  /** The agent is rethinking what it watches. */
+  Rethinking = 'RETHINKING',
+  /** The agent stopped watching it, and no rethink brings it back. */
+  Stopped = 'STOPPED',
+  /** The owner had already added this condition; it now has the new settings. */
+  Updated = 'UPDATED',
+  /** The agent now watches the source too. */
+  Watching = 'WATCHING'
+}
+
+/** A source a proactive agent watches. */
+export type ProactiveWatchedSource = {
+  __typename?: 'ProactiveWatchedSource';
+  /** Who chose to watch it. */
+  added_by: ProactiveWatchAddedBy;
+  /** The board. */
+  board_id: Scalars['ID']['output'];
+  /** The columns watched, for column changes; empty otherwise. */
+  column_ids: Array<Scalars['ID']['output']>;
+  /** For something expected: its parameters; null for something that happens. */
+  condition?: Maybe<ProactiveCondition>;
+  /** What is watched on the board. */
+  source_type: ProactiveSourceType;
+  /** Identifier of what is watched; stop_proactive_watching takes it. */
+  watch_id: Scalars['ID']['output'];
+  /** Why it is watched. */
+  why?: Maybe<Scalars['String']['output']>;
+};
+
+/** What a proactive agent watches, and what its owner asked it not to. */
+export type ProactiveWatching = {
+  __typename?: 'ProactiveWatching';
+  /** What the owner asked the agent not to watch; a stopped board covers what the agent picks there. */
+  not_watching: Array<ProactiveNotWatchedSource>;
+  /** What the agent watches now. */
+  watching: Array<ProactiveWatchedSource>;
+};
 
 /** Payload for processing an event through the task engine */
 export type ProcessEventsInput = {
@@ -11570,11 +21573,122 @@ export type ProgressValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** All schedule conflicts detected on a project. */
+export type ProjectScheduleConflicts = {
+  __typename?: 'ProjectScheduleConflicts';
+  /** Conflicts found. Empty array when no conflicts exist. */
+  conflicts: Array<ScheduleConflict>;
+};
+
+/** A prompt suggestion for a vibe */
+export type PromptSuggestion = {
+  __typename?: 'PromptSuggestion';
+  /** The name of the prompt suggestion */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The prompt suggestion */
+  prompt?: Maybe<Scalars['String']['output']>;
+};
+
+/** The type of context for generating prompt suggestions */
+export enum PromptSuggestionFor {
+  /** Generate suggestions based on board context */
+  Board = 'BOARD',
+  /** Generate suggestions based on a context source (e.g. a monday Doc), given in context_source */
+  ContextSource = 'CONTEXT_SOURCE',
+  /** Generate suggestions based on item context */
+  Item = 'ITEM',
+  /** Generate suggestions based on several boards context */
+  Object = 'OBJECT',
+  /** Generate suggestions based on search query */
+  SearchQuery = 'SEARCH_QUERY',
+  /** Generate suggestions based on user context */
+  User = 'USER',
+  /** Generate suggestions based on widget context */
+  Widget = 'WIDGET'
+}
+
+/** The platform requesting prompt suggestions */
+export enum PromptSuggestionPlatform {
+  /** Suggestions optimized for mobile experience */
+  Mobile = 'MOBILE',
+  /** Suggestions optimized for web/desktop experience */
+  Web = 'WEB'
+}
+
+/** A personal time off entry for a user */
+export type PtoEntry = {
+  __typename?: 'PtoEntry';
+  /** ISO 8601 timestamp when this record was created */
+  created_at: Scalars['Date']['output'];
+  /** ID of the user who created this entry */
+  created_by: Scalars['ID']['output'];
+  /** End date of the non-working period in YYYY-MM-DD format */
+  end: Scalars['String']['output'];
+  /** Unique identifier of the time off entry */
+  id: Scalars['ID']['output'];
+  /** Start date of the non-working period in YYYY-MM-DD format */
+  start: Scalars['String']['output'];
+  /** ISO 8601 timestamp when this record was last updated */
+  updated_at: Scalars['Date']['output'];
+};
+
+/** Display metadata for a public-template-link, used on the install preview card */
+export type PublicTemplateLinkPreviewResult = {
+  __typename?: 'PublicTemplateLinkPreviewResult';
+  /** Names of the boards the template was exported with, for display on the install form. Null for links generated before board names were recorded. */
+  board_names?: Maybe<Array<Scalars['String']['output']>>;
+  /** Number of boards the source app was connected to, for display on the install form. */
+  boards_count?: Maybe<Scalars['Int']['output']>;
+  /** True when the template was published without board data. The install form must ask the user to pick replacement boards, and install_from_public_template_link requires board_ids. */
+  code_only?: Maybe<Scalars['Boolean']['output']>;
+  /** A short description of the source app. Currently always null until tagline backfill ships. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Image URLs for the install card. Null until SharedTemplates.images is populated. */
+  images?: Maybe<Array<Scalars['String']['output']>>;
+  /** The name of the source app */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The id of the source AI app the template was created from */
+  source_ai_app_id?: Maybe<Scalars['ID']['output']>;
+  /** The vibe variant of the source app */
+  variant?: Maybe<Scalars['String']['output']>;
+};
+
+/** Input for publishing a board's column changes to the object schema it follows. */
+export type PublishObjectSchemaFromBoardInput = {
+  /** The template's board. */
+  editor_board_id: Scalars['ID']['input'];
+  /** The root schema revision from object_schema_board_changes. Publish is refused if the schema moved. */
+  expected_revision: Scalars['Int']['input'];
+  /** The companion schema revision from the preview. Required when the preview had a CLASSIC_SUBITEMS surface. */
+  expected_subitems_revision?: InputMaybe<Scalars['Int']['input']>;
+  /** The object schema the board follows. */
+  object_schema_id: Scalars['ID']['input'];
+};
+
+/** Paginated result for published community apps */
+export type PublishedCommunityAppsResult = {
+  __typename?: 'PublishedCommunityAppsResult';
+  /** Whether there are more apps beyond this page */
+  has_next_page?: Maybe<Scalars['Boolean']['output']>;
+  /** The apps on the current page */
+  items?: Maybe<Array<SharedTemplate>>;
+};
+
+/** Fields available for sorting published_community_apps results */
+export enum PublishedCommunityAppsSortBy {
+  /** Sort by total download count */
+  Downloads = 'DOWNLOADS',
+  /** Sort by last updated date */
+  UpdatedAt = 'UPDATED_AT'
+}
+
 /** Root query type for the Dependencies service */
 export type Query = {
   __typename?: 'Query';
   /** Get the connected account's information. */
   account?: Maybe<Account>;
+  /** Returns the account-level default work schedule and time off schedule */
+  account_availability_defaults?: Maybe<AccountAvailabilityDefaults>;
   /** Returns all connections for the account. Requires admin privileges. */
   account_connections?: Maybe<Array<Connection>>;
   /** Get all roles for the account */
@@ -11583,18 +21697,61 @@ export type Query = {
   account_trigger_statistics?: Maybe<AccountTriggerStatistics>;
   /** Get aggregated automation runs statistics grouped by entity Ids */
   account_triggers_statistics_by_entity_id?: Maybe<AccountTriggersByEntityId>;
-  /** Get an agent by its ID. Returns null if the agent does not exist or the user does not have access. */
-  agent?: Maybe<Agent>;
-  /** List personal agents for the authenticated user. At least one filter (ids or limit) is required. */
+  /**
+   * Returns the live triggers attached to an agent, including paused ones. Use node_id from each result to remove a trigger.
+   * @deprecated Use the jobs API: read agent_jobs, then upsert_job_on_agent to create or change a job, then upsert_trigger_on_job and remove_trigger_from_job for its triggers.
+   */
+  agent_active_triggers?: Maybe<Array<AgentActiveTrigger>>;
+  /** List artifacts an agent created during runs. Board and doc names are not included; use the board/doc subgraph queries to resolve them. */
+  agent_artifacts?: Maybe<Array<AgentArtifact>>;
+  /** What the agent could have done on its board while the user was away. Show it only when status is ready. */
+  agent_board_learnings?: Maybe<AgentBoardLearnings>;
+  /** Extracted text of one cloud file listed in the agent's `agent_knowledge.cloud_files`, read live from the provider. Expected outcomes (no access, unextractable, not pinned) are returned as `status`, not as errors. */
+  agent_cloud_file_content?: Maybe<AgentCloudFileContent>;
+  /** The caller's own conversations with one agent, most-recent-first by last activity. A conversation with nothing to surface reports a null status. To page back, pass each page's `cursor` as the `cursor` argument until it is null. */
+  agent_conversations?: Maybe<AgentConversationsPage>;
+  /** List all pending agent directory submission requests for the account. Admin-only. */
+  agent_directory_submission_requests?: Maybe<Array<AgentDirectorySubmissionRequest>>;
+  /** Returns user-managed jobs on an agent, including each job's instructions and nested draft trigger configuration. */
+  agent_jobs?: Maybe<Array<AgentJob>>;
+  /** Returns the knowledge configuration of an agent — boards/docs it has access to and uploaded files. Board and doc names are not included; use the board/doc subgraph queries to resolve them. */
+  agent_knowledge?: Maybe<AgentKnowledge>;
+  /** UI-only: backs the recommendation surfaces of the agent editor; API and MCP callers should not use it. Returns the recommendations open to the authenticated user on an agent. Empty when none applies. The first call that shows a recommendation returns it with is_first_visit set. */
+  agent_recommendations?: Maybe<Array<AgentRecommendation>>;
+  /** Fetch a single agent run event by ID. Returns null if not found or not accessible. */
+  agent_run_event?: Maybe<AgentRunEvent>;
+  /** List runs for an agent. Provide run_ids or a positive limit (or both). */
+  agent_runs?: Maybe<Array<AgentRun>>;
+  /** The session state of every agent the authenticated user is a member of, for Agent City: what each is doing for them, whether it waits on them, whether it works for a teammate, and when anyone last used it. With Agent City off for the user, no agents and `disabled: true`. */
+  agent_session_summaries?: Maybe<AgentSessionSummaries>;
+  /** Names of the skills attached to an agent, including skills the caller can't read themselves. Returns an empty list unless editor-attached skills are enabled for the account. */
+  agent_skill_names?: Maybe<Array<AgentSkillCatalogEntry>>;
+  /** List all skills available to attach to an agent. Use the returned id to call add_skill_to_agent. */
+  agent_skills_catalog?: Maybe<Array<AgentSkillCatalogEntry>>;
+  /** List all curated agent template sections, each grouping related templates by use case. */
+  agent_template_sections?: Maybe<Array<AgentTemplateSection>>;
+  /** List all available agent templates. */
+  agent_templates?: Maybe<Array<AgentTemplate>>;
+  /** Fetch a specific set of agent templates by their IDs. Maximum 50 IDs per request. */
+  agent_templates_by_ids?: Maybe<Array<AgentTemplate>>;
+  /** Returns trigger types that can be attached to an agent via add_trigger_to_agent or upsert_job_on_agent. Pass block_reference_ids to fetch only specific entries (much faster), or search to find a trigger by name. Only includes auto-addable triggers — 3rd-party triggers requiring OAuth or credentials are excluded. */
+  agent_triggers_catalog?: Maybe<Array<AgentTriggerCatalogEntry>>;
+  /** The authenticated user's Agent Wrapped story: their agents' runs from January 1 of the current year in `time_zone` until now. With the agent-wrapped flag off, or too few runs for a story, `eligible: false` and no story. */
+  agent_wrapped?: Maybe<AgentWrappedResult>;
+  /** Retrieves agent users and their subscriber memberships. */
   agents?: Maybe<Array<Agent>>;
   /** Performs aggregation operations on board data */
   aggregate?: Maybe<AggregateQueryResult>;
-  /** Retrieve aggregated board data at specific historical dates for point-in-time analysis. */
+  /** Retrieve aggregated board data at specific historical dates for point-in-time analysis. When the query references a date column, results are only available from when date column history began for that board; earlier timestamps are rejected. */
   aggregate_history?: Maybe<AggregateHistoryResultSet>;
+  /** The account's AI vendor policy: which vendors' models agents in this account may not use. */
+  ai_vendor_policy: AiVendorPolicy;
   /** Returns all available widget schemas for documentation and validation purposes */
   all_widgets_schema?: Maybe<Array<WidgetSchemaInfo>>;
   /** Get sequences that the current user is allowed to enroll items to, that are connected to the provided board. Returns sequences owned by the user or sequences where the user has access to the sender connection. */
   allowed_sequences_to_enroll?: Maybe<Array<Sequence>>;
+  /** Search analytics events by identifier */
+  analytics_events?: Maybe<CampaignsAnalyticsEventsResponse>;
   /** Get an app by ID or slug. */
   app?: Maybe<AppType>;
   /** Get a collection of installs of an app. */
@@ -11612,6 +21769,10 @@ export type Query = {
   article_blocks: Array<Maybe<ArticleBlock>>;
   /** Retrieves a list of published articles with their metadata and content blocks that the requesting user has permission to access. Articles without proper permissions will be filtered out. By default, returns the first 25 blocks per article. To retrieve more blocks, use the article_blocks query. */
   articles: Array<Maybe<Article>>;
+  /** Get a single artifact by ID */
+  artifact?: Maybe<Artifact>;
+  /** Get artifacts filtered by object or run. Pass exactly one of object_id or run_id. */
+  artifacts: Array<Artifact>;
   /** Query the monday.com apps documentation using AI. Returns an AI-generated answer based on the documentation. */
   ask_developer_docs?: Maybe<AppDocumentationAiResponse>;
   /** Get a collection of assets by ids. */
@@ -11688,25 +21849,45 @@ export type Query = {
    * • The `kind` field tells you whether the block is a TRIGGER, ACTION or CONDITION, which helps decide its placement in the workflow.
    */
   blocks?: Maybe<BlocksResult>;
+  /** Get board automations. Filter by ids (specific automation IDs) or board_ids (up to 1 board). Omit all filters to get all account automations. */
+  board_automations: AutomationsPage;
   /** Get board candidates based on workspace and usage type */
   board_candidates?: Maybe<Array<Board>>;
   /** Get all dependency predecessors for every item on a board, paginated. Each item includes its predecessor edges with dependency type and lag. */
   board_dependencies?: Maybe<BoardDependencies>;
+  /** Fetch the dependency cycles on a board */
+  board_dependency_cycles?: Maybe<BoardDependencyCyclesResult>;
+  /** Get the docs that are rendered as views of a board. */
+  board_view_docs?: Maybe<Array<Maybe<Document>>>;
   /** Get a collection of boards. */
   boards?: Maybe<Array<Maybe<Board>>>;
+  /** Get the brand kit for the current account */
+  brand_kit?: Maybe<CampaignsBrandKit>;
   /** Get the status of a bulk import items process */
   bulk_import_items_status: BulkImportStatus;
+  /** Get a single email campaign by ID */
+  campaign?: Maybe<CampaignsEmailCampaign>;
+  /** List email campaigns for the current account with optional filtering and sorting */
+  campaigns?: Maybe<Array<CampaignsEmailCampaign>>;
   /** Get the complexity data of your queries. */
   complexity?: Maybe<Complexity>;
   /** Fetch a single connection by its unique ID. */
   connection?: Maybe<Connection>;
   /** Get board IDs that are linked to a specific connection. */
-  connection_board_ids?: Maybe<Array<Scalars['Int']['output']>>;
+  connection_board_ids: Array<Scalars['ID']['output']>;
   /** Returns connections for the authenticated user. Supports filtering, pagination, ordering, and partial-scope options. */
   connections?: Maybe<Array<Connection>>;
   /** Count active workflows for a given host instance */
   count_active_workflows: Scalars['Int']['output'];
   custom_activity?: Maybe<Array<CustomActivity>>;
+  /** List the agents the authenticated user is a member of (personal and external), or with include_all_account_agents the agents of the whole account, including flag-aware Identity, newest first unless ids or agent_user_ids is given. With ids or agent_user_ids, returns the requested agents the user can access, of any kind. Use agent_jobs with an agent id to read its jobs, instructions, and nested triggers. At least one of ids, agent_user_ids or limit is required. To page, pass the cursor of the last agent of the previous page as cursor. */
+  custom_agents?: Maybe<Array<CustomAgent>>;
+  /** List the user saved connections that sign in to one custom MCP server URL. */
+  custom_mcp_connections?: Maybe<Array<CustomMcpConnection>>;
+  /** Where a query started with start_data_hub_query is and, once it has SUCCEEDED, a page of its rows. Another user's query is NOT_FOUND. */
+  data_hub_query_results?: Maybe<DataHubQueryResults>;
+  /** The tables in a layer of the caller's own exported data, to write SQL against. */
+  data_hub_tables?: Maybe<Array<DataHubTable>>;
   /** Get account departments */
   departments?: Maybe<Array<Department>>;
   /** Fetch dependency column configuration for a board */
@@ -11722,16 +21903,25 @@ export type Query = {
    * This can be replaced with actual queries as the service evolves.
    */
   empty?: Maybe<Scalars['String']['output']>;
+  /** An entity's generated knowledge document (structure, flows, business context, ...). Returns null when no knowledge document has been generated yet, or when the document has been soft-deleted. A cold miss (never generated before) enqueues generation in the background and returns null immediately — this field never blocks the request on an LLM generation; poll again later. The conditional-GET and debug force-regenerate escape hatches available on the equivalent REST endpoint are intentionally not exposed here. */
+  entity_knowledge?: Maybe<EntityKnowledge>;
   /** Export a board's platform activity log via monday's Board.activity_logs field. The caller-supplied startDate is capped at the previous validation timestamp; columnIds defaults to the graph dependency + time columns; item-lifecycle events (create/delete/archive/restore pulse) are always merged in. Pagination is cursor-based: pass the `next_cursor` from a previous response back as `cursor` to fetch the next page. Both upstream feeds (lifecycle and column-filtered) advance independently via the cursor; events are never lost or duplicated across pages. */
   export_dependencies_board_activity_log?: Maybe<DependenciesBoardActivityLogExport>;
   /** Export events for a board within a date range. Requires a valid X-Tool-Execution-Secret header. */
   export_events?: Maybe<EventsExport>;
   /** Export the dependency graph for a specific board */
   export_graph?: Maybe<BoardGraphExport>;
+  /** Fetch the status of an async board export job. Returns null for unknown or cross-account job IDs (a foreign-account job is indistinguishable from a missing one). Poll until status is COMPLETED (use download_url), FAILED (read failure_reason), or CANCELLED. Available to enterprise accounts only; other accounts receive FORBIDDEN_EXCEPTION. */
+  export_job_status?: Maybe<ExportJobStatusInfo>;
   /** Converts document content into standard markdown format for external use, backup, or processing. Exports the entire document by default, or specific blocks if block IDs are provided. Use this to extract content for integration with other systems, create backups, generate reports, or process document content with external tools. The output is clean, portable markdown that preserves formatting and structure. */
   export_markdown_from_doc?: Maybe<ExportMarkdownResult>;
   /** Get all personal list items by list ID */
   favorites?: Maybe<Array<GraphqlHierarchyObjectItem>>;
+  /**
+   * Fetch the status of an async board export job. Poll until status is COMPLETED (use download_url) or FAILED (read failure_reason).
+   * @deprecated Use export_job_status instead.
+   */
+  fetch_export_job_status?: Maybe<ExportJobStatusInfo>;
   /** Get the status of a backfill or ingest job */
   fetch_job_status: JobStatus;
   /** Get a collection of folders. Note: This query won't return folders from closed workspaces to which you are not subscribed */
@@ -11761,16 +21951,25 @@ export type Query = {
   get_entity_snapshots?: Maybe<Array<GetSnapshotsQueryResults>>;
   /** Get workflow by ID */
   get_live_workflow?: Maybe<Workflow>;
-  /** Get list of live workflows with pagination */
+  /**
+   * Get list of live workflows with pagination
+   * @deprecated Use `get_live_workflows_page` for cursor-based pagination metadata (`has_next_page`, `end_cursor`).
+   */
   get_live_workflows: Array<Workflow>;
+  /** Get a page of live workflows with cursor-based pagination metadata */
+  get_live_workflows_page: LiveWorkflowsPage;
   /** Retrieve active account object schemas by their IDs or names. Only returns account-level object schemas (not global). Object schemas define the structure and columns of boards. If no parameters are provided, all account object schemas are returned. Pass exclude_created_by_monday: true to omit the schemas seeded by monday.com and return only schemas created by users in this account. Results are paginated using page and limit parameters. */
   get_object_schemas?: Maybe<Array<ObjectSchema>>;
   /** Retrieve available resource attribute types with descriptions */
   get_resource_attribute_types?: Maybe<Array<ResourceAttributeTypeInfo>>;
   /** Fetch available attribute options for a resource attribute type */
   get_resource_attributes?: Maybe<GetAttributesResponse>;
+  /** Get the status history timeline for a restore entity */
+  get_restore_history?: Maybe<Array<RestoreHistoryEntry>>;
   /** Get the entity restores */
   get_restores?: Maybe<Array<GetRestoresQueryResults>>;
+  /** Get the status history timeline for a snapshot entity */
+  get_snapshot_history?: Maybe<Array<SnapshotHistoryEntry>>;
   /** Get the changelog of decisions that were made for a task by the My Tasks agent. */
   get_task_changelog?: Maybe<Array<TaskDecisionChangelogEvent>>;
   /**
@@ -11785,38 +21984,48 @@ export type Query = {
   get_workflow_data?: Maybe<Scalars['JSON']['output']>;
   /** List of all supported workflow variable kinds with their json schemas */
   get_workflow_variable_schemas: Array<WorkflowVariableSchema>;
+  /** Get a single market insight by ID */
+  insight?: Maybe<CampaignsInsight>;
+  /** List market insights for the current account */
+  insights?: Maybe<Array<CampaignsInsight>>;
   /** Intelligence data. */
   intelligence?: Maybe<Intelligence>;
   /** Get all dependency predecessors for a specific item, including dependency type and lag per edge */
   item_dependency?: Maybe<ItemDependency>;
   /** Get a collection of items. */
   items?: Maybe<Array<Maybe<Item>>>;
-  /** Retrieve historical item data from a board at a specific point in time. */
+  /** Retrieve historical item data from a board at a specific point in time. When the query references a date column, results are only available from when date column history began for that board; earlier timestamps are rejected. */
   items_history?: Maybe<ItemsHistoryResultSet>;
   /** Retrieves a paginated page of items from a board. Provide input for the first page, or cursor for subsequent pages. */
   items_page?: Maybe<ItemsPageResult>;
   /** Search items by multiple columns and values. */
   items_page_by_column_values: ItemsResponse;
+  /** Get the status of an async job by its external ID */
+  job_status: AsyncJobStatus;
+  /** Returns a generated, non-binding preview of the jobs the agent's setup would split into. Null when the user is not offered the jobs migration on this agent, or when the preview could not be generated. */
+  jobs_migration_preview?: Maybe<JobsMigrationPreview>;
   /** Search knowledge base snippets. */
   knowledge_base_search?: Maybe<KnowledgeBaseAnswer>;
+  /** Fetch a page of live workflows for the requesting account, with cursor-based pagination */
+  live_workflows_page: LiveWorkflowAutomationsPage;
+  /** Synchronously runs the full dashboard data-fetching flow and returns the results in a single blocking call. POC: reporting (aggregated_data) widgets only. Gated by the LoadDashboardDataSync flow feature. */
+  load_dashboard_data?: Maybe<DashboardDataResult>;
   /** Lookup API. Each field looks up a single entity type by name (lexical, name-only). */
   lookup: LookupNamespace;
   /** Get managed column data. */
   managed_column?: Maybe<Array<ManagedColumn>>;
-  /** Search for marketplace apps using AI */
-  marketplace_ai_search: MarketplaceAiSearchResults;
   marketplace_app_discounts: Array<MarketplaceAppDiscount>;
-  /** Search for marketplace apps using full-text search */
-  marketplace_fulltext_search: MarketplaceSearchResults;
-  /** Search for marketplace apps using a combination of vector and full-text search */
-  marketplace_hybrid_search: MarketplaceSearchResults;
-  /** Search for marketplace apps using vector similarity */
-  marketplace_vector_search: MarketplaceSearchResults;
+  /** Read the MCP App (MCP UI) widget a tool result pointed at, from the agent's saved MCP server. Use the server_ref from the mcp_ui_widget chat component. */
+  mcp_ui_resource?: Maybe<McpUiResource>;
   /** Get the connected user's information. */
   me?: Maybe<User>;
+  /** List messages in a channel, ordered newest-first. Caller must be a channel member. */
+  messages?: Maybe<MessagesPage>;
   migrated_entity_id_mappings?: Maybe<Array<MigratedEntityIdMappingsResult>>;
   /** Get mute board notification settings for the current user */
   mute_board_settings?: Maybe<Array<BoardMuteSettings>>;
+  /** List the agents the authenticated user has saved to their "My Agents" list, in the order they were saved. Agents that were deleted or are no longer accessible to the user are filtered out. */
+  my_saved_agents?: Maybe<Array<CustomAgent>>;
   /** Get or create the current user's task board. */
   my_task_board?: Maybe<MyTaskBoardResponse>;
   /** Fetch all tasks for the current user. */
@@ -11834,14 +22043,50 @@ export type Query = {
   object_types_unique_keys?: Maybe<Array<ObjectTypeUniqueKey>>;
   /** Retrieves a list of objects from the Monday.com Objects Platform based on specified filters. This query can return any type of object (board, doc, dashboard, workflow, etc.) depending on the filter criteria. Use object_type_unique_keys to filter for specific object types. */
   objects?: Maybe<Array<Object>>;
+  /** The organisation owned by the account making the request. Fails with NOT_FOUND, reason no_organization, when the account isn't an organisation, whatever the user's permissions, and otherwise needs view_org_hub. */
+  organization: Organization;
+  /** The accounts within the organisation, followed by the accounts it has invited, newest invitation first, each shown by its latest invitation's state. */
+  organization_accounts: Array<OrganizationAccount>;
+  /** The administrators of the organisation, so a user without access to Organization Hub knows whom to ask. Needs no Organization Hub permission, and leaves out administrators who aren't an active user of the main account. Fails with NOT_FOUND when the user's account isn't an organisation. */
+  organization_admin_contacts: Array<OrganizationAdminContact>;
+  /** The administrators of the organisation. */
+  organization_admins: Array<OrganizationAdmin>;
+  /** The Organization Hub permissions the user making the request holds, so a client can tell whether to open it. Fails with NOT_FOUND when the user's account isn't an organisation. */
+  organization_hub_permissions: OrganizationHubPermissions;
+  /** The invitation an invite link refers to, read from the inviting organization's region. Only an admin of the invited account may call it, signed in to that account. Fails with BAD_USER_INPUT and reason invalid_link for a tampered link, expired_link for an expired one and superseded_invite when a newer invite was sent, with FORBIDDEN and reason wrong_account when signed in to another account or not_account_admin for a user who is not its admin, or with SERVICE_UNAVAILABLE and reason org_unreachable when the organization could not be reached, which reopening the link retries. */
+  organization_invite: OrganizationInvite;
+  /** One of this organization's invitations, read by the invited account's Organization Hub through the org token. Only the Organization Hub service user may call it. Null when the invite is unknown. */
+  organization_invite_details?: Maybe<OrganizationInvite>;
+  /** The users within the organisation, one page at a time. */
+  organization_users: OrganizationUsersPage;
+  /** Get a collection of overviews (dashboards). */
+  overviews?: Maybe<Array<Maybe<Overview>>>;
   /** Platform API data. */
   platform_api?: Maybe<PlatformApi>;
   /** Returns the list of resource IDs belonging to a portfolio. Lightweight alternative to portfolio_utilization_report when only resource identity is needed — no effort computation. */
   portfolio_resources?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Portfolio resources filtered by name. Returns up to 25 matches. */
+  portfolio_resources_by_name: Array<PortfolioResource>;
   /** Returns utilization report scoped to a portfolio. Resolves portfolio to board IDs, then returns the same report shape as utilization_report. */
   portfolio_utilization_report?: Maybe<PortfolioUtilizationReport>;
   /** Get the current user's priority prompt. */
   priority_prompt?: Maybe<PriorityPromptResponse>;
+  /** Developer view of who an agent is: its profile, instructions, jobs, and the boards, docs and workspaces it may reach. Requires the caller's proactive-account-debug flag. Null when the agent is not in the account. */
+  proactive_account_debug_agent_profile?: Maybe<ProactiveAccountDebugAgentProfile>;
+  /** Developer view of every agent in the account that proactiveness planned for. Requires the caller's proactive-account-debug flag. */
+  proactive_account_debug_agents?: Maybe<ProactiveAccountDebugAgents>;
+  /** Developer view of an agent's Proactiveness conversation exactly as its owner's chat client gets it, read-only, with what a dry run kept instead of posting. Requires the caller's proactive-account-debug flag. Null when the agent is not in the account. */
+  proactive_account_debug_chat?: Maybe<ProactiveAccountDebugChat>;
+  /** Developer view of an agent's Proactiveness conversation, read-only, with what a dry run kept instead of posting. Requires the caller's proactive-account-debug flag. */
+  proactive_account_debug_session?: Maybe<Array<ProactiveSessionMessage>>;
+  /** Developer view of a proactive agent: the triggers it watches and why, its last plan, and its recent digests. Requires the caller's proactive-debug flag. */
+  proactive_debug_info?: Maybe<ProactiveDebugInfo>;
+  /** Developer view of how one proactive situation went through its digest, with its events and the situations it competed with. Requires the caller's proactive-debug flag. Null when the situation is not this agent's. */
+  proactive_situation_trace?: Maybe<ProactiveSituationTrace>;
+  /** What a proactive agent watches on its boards, and what its owner asked it not to. */
+  proactive_watching?: Maybe<ProactiveWatching>;
+  /** Returns tasks whose resource has fewer working days within the task timeline than the duration from the board's duration column combo requires, or none at all (even for duration 0). Tasks without a valid duration, timeline, or resource are omitted. */
+  project_schedule_conflicts?: Maybe<ProjectScheduleConflicts>;
   /**
    * Fetch remote options for a field type.
    *
@@ -11852,20 +22097,47 @@ export type Query = {
    * • This ensures the workflow always references an up-to-date, valid option.
    */
   remote_options?: Maybe<RemoteOptionsResponse>;
-  /** Get a collection of replies filtered by board IDs and date range. */
+  /** Get a collection of replies by their IDs, or filtered by board IDs and date range. */
   replies?: Maybe<Array<Reply>>;
   /** A test query for resource allocation functionality. */
   resource_allocation_test?: Maybe<Scalars['String']['output']>;
+  /** Returns the recurring weekly work-schedule mask (Sunday-first boolean[7]) for each resource. Reflects which weekdays are active in the assigned work schedule; does not account for time-offs or specific dates. */
+  resource_work_weekdays: Array<ResourceWorkWeekday>;
+  /** Returns resources availability: work schedule and time offs schedule for users and teams */
+  resources_availability?: Maybe<ResourcesAvailability>;
+  /**
+   * Get the route-condition operators available for building workflow routing.
+   *
+   * Engine usage when building conditions for a Routes next-mapping:
+   * • Each entry names an `operator` (e.g. `is_empty`, `is`, `greater_than`) usable in a `RouteCondition`.
+   * • `requireMultipleOperands` tells you the arity — false means a single operand (is_empty, is_not_empty), true means the operator compares two operands.
+   * • `supportedPrimitiveTypes` lists the operand types the operator can compare; build a condition only over a workflow variable whose type is in this list.
+   */
+  route_condition_capabilities: RouteConditionCapabilities;
   /** Search API. Each field searches a single entity type with tailored filters. */
   search: SearchNamespace;
   /** A query to search across all boards in the account. Returns raw json results. */
   search_benchmark?: Maybe<SearchBenchmarkResults>;
   /** A query to search across all boards in the account. Returns raw json results. */
   search_cross_board?: Maybe<SearchAllResult>;
+  /** Get a single audience segment by ID */
+  segment?: Maybe<CampaignsSegment>;
+  /** List audience segments for the current account */
+  segments?: Maybe<Array<CampaignsSegment>>;
+  /** Retrieves API tokens for the given service users. */
+  service_user_tokens?: Maybe<Array<ServiceUserToken>>;
+  /** Retrieves all service users in the account with their token last activity. */
+  service_users?: Maybe<Array<ServiceUser>>;
+  /** Get marketing channels settings for the current account */
+  settings?: Maybe<CampaignsSettings>;
   /** Look up a single board with its metadata and relations for snapshot planning. */
   snapshottable_board?: Maybe<SnapshottableBoard>;
   /** Look up a workspace with paginated boards and overviews for snapshot planning. */
   snapshottable_workspace?: Maybe<SnapshottableWorkspace>;
+  /** One page of the account's public brains, as the on-behalf-of user sees them. Callable only by the Sphera service user. */
+  sphera_public_brains?: Maybe<SpheraBrainsPage>;
+  /** Every brain linked to a Sphera team; private brains the on-behalf-of user is not a member of are redacted. Callable only by the Sphera service user. */
+  sphera_team_brains?: Maybe<Array<SpheraTeamBrain>>;
   /** Get a collection of monday dev sprints */
   sprints?: Maybe<Array<Sprint>>;
   /** Execute an ANSI SQL query against board data */
@@ -11878,8 +22150,14 @@ export type Query = {
   tags?: Maybe<Array<Maybe<Tag>>>;
   /** Fetch a single task by its ID. */
   task?: Maybe<Task>;
+  /** Returns tasks whose resource has fewer working days within the task timeline than the duration from the board's duration column combo requires, or none at all (even for duration 0). Only tasks with a conflict and valid duration, timeline, and resource are included. */
+  task_schedule_conflict: Array<ScheduleConflict>;
   /** Get a collection of teams. */
   teams?: Maybe<Array<Maybe<Team>>>;
+  /** Get the status of a use_template async operation. Returns null if the process_id is invalid, expired, or unauthorized. */
+  template_installation_status?: Maybe<TemplateInstallationStatusResult>;
+  /** Returns active time off schedules for the caller's account */
+  time_offs?: Maybe<TimesOffPage>;
   /** Fetches timeline items for a given item */
   timeline?: Maybe<TimelineResponse>;
   timeline_item?: Maybe<TimelineItem>;
@@ -11890,16 +22168,18 @@ export type Query = {
   /** List trigger events with optional filters */
   trigger_events?: Maybe<TriggerEventsPage>;
   updates?: Maybe<Array<Update>>;
+  /** Usage metrics for the current account */
+  usage?: Maybe<CampaignsUsage>;
   /** Get all user configs for the account. */
   user_configs?: Maybe<Array<UserConfig>>;
   /** Returns connections that belong to the authenticated user. */
   user_connections?: Maybe<Array<Connection>>;
+  /** Returns personal PTO collections for the requested users; maximum 100 user IDs per call */
+  user_pto?: Maybe<Array<UserPto>>;
   /** Get users. */
   users?: Maybe<Array<User>>;
   /** Returns utilization report for resources: either grouped by attribute or ungrouped with per-resource data. Use inline fragments to query the appropriate fields. */
   utilization_report?: Maybe<UtilizationReport>;
-  /** Validate projects and portfolios */
-  validate_projects_and_portfolios?: Maybe<ValidateProjectsAndPortfoliosResult>;
   /** Get validations configuration for a board */
   validations?: Maybe<Validations>;
   /** Get the API version in use */
@@ -11908,8 +22188,16 @@ export type Query = {
   versions?: Maybe<Array<Version>>;
   /** Get a collection of webhooks for the board */
   webhooks?: Maybe<Array<Maybe<Webhook>>>;
+  /** Returns active work schedules for the caller's account */
+  work_schedules?: Maybe<WorkSchedulePage>;
+  /** Retrieve the list of trigger entities (e.g., board items) available for a workflow's run-once execution. This is the first step in the run-once flow: call this query to discover what payload (if any) the workflow's trigger requires, then pass the selected entity's 'value' field to the 'run_workflow_once' mutation as 'trigger_payload'. For scheduled (cron) triggers, 'requires_entity' will be false and no payload is needed. */
+  workflow_run_once_trigger_entities?: Maybe<WorkflowRunOnceTriggerEntities>;
+  /** Fetch workflows by IDs (max 50 per request) */
+  workflows: Array<WorkflowAutomation>;
   /** Get a collection of workspaces. */
   workspaces?: Maybe<Array<Maybe<Workspace>>>;
+  /** Returns true if connecting source_item_id -> target_item_id would create an MLS rollup cycle */
+  would_create_mls_rollup_cycle: Scalars['Boolean']['output'];
 };
 
 
@@ -11938,13 +22226,122 @@ export type QueryAccount_Triggers_Statistics_By_Entity_IdArgs = {
 
 
 /** Root query type for the Dependencies service */
-export type QueryAgentArgs = {
-  id: Scalars['ID']['input'];
+export type QueryAgent_Active_TriggersArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_ArtifactsArgs = {
+  agent_id: Scalars['ID']['input'];
+  artifact_type?: InputMaybe<AgentArtifactKind>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_Board_LearningsArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_Cloud_File_ContentArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  provider: Scalars['String']['input'];
+  ref: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_ConversationsArgs = {
+  agent_id: Scalars['ID']['input'];
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  status?: InputMaybe<Array<AgentConversationStatus>>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_JobsArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_KnowledgeArgs = {
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  agent_user_id?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_RecommendationsArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_Run_EventArgs = {
+  event_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_RunsArgs = {
+  agent_id: Scalars['ID']['input'];
+  from?: InputMaybe<Scalars['Date']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  run_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  source?: InputMaybe<Array<RunSource>>;
+  status?: InputMaybe<Array<RunStatus>>;
+  to?: InputMaybe<Scalars['Date']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_Skill_NamesArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_Template_SectionsArgs = {
+  source?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_TemplatesArgs = {
+  source?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_Templates_By_IdsArgs = {
+  ids: Array<Scalars['ID']['input']>;
+  source?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_Triggers_CatalogArgs = {
+  block_reference_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAgent_WrappedArgs = {
+  time_zone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
 /** Root query type for the Dependencies service */
 export type QueryAgentsArgs = {
+  after_id?: InputMaybe<Scalars['ID']['input']>;
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   limit?: InputMaybe<Scalars['Int']['input']>;
 };
@@ -11965,6 +22362,16 @@ export type QueryAggregate_HistoryArgs = {
 /** Root query type for the Dependencies service */
 export type QueryAllowed_Sequences_To_EnrollArgs = {
   board_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryAnalytics_EventsArgs = {
+  campaign_id?: InputMaybe<Scalars['ID']['input']>;
+  event_type?: InputMaybe<CampaignsAnalyticsEventKind>;
+  identifier: Scalars['String']['input'];
+  limit: Scalars['Int']['input'];
+  next_token?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -12017,8 +22424,24 @@ export type QueryArticlesArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryArtifactArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryArtifactsArgs = {
+  created_by?: InputMaybe<Array<Scalars['ID']['input']>>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  object_id?: InputMaybe<Scalars['ID']['input']>;
+  run_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryAsk_Developer_DocsArgs = {
   query: Scalars['String']['input'];
+  retrieval_only?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -12054,6 +22477,15 @@ export type QueryBlocksArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryBoard_AutomationsArgs = {
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryBoard_CandidatesArgs = {
   usageType: BoardUsage;
   workspaceId: Scalars['String']['input'];
@@ -12070,11 +22502,25 @@ export type QueryBoard_DependenciesArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryBoard_Dependency_CyclesArgs = {
+  board_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryBoard_View_DocsArgs = {
+  board_id: Scalars['ID']['input'];
+  view_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryBoardsArgs = {
   account_entity_name?: InputMaybe<Scalars['String']['input']>;
   board_kind?: InputMaybe<BoardKind>;
   hierarchy_types?: InputMaybe<Array<BoardHierarchy>>;
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  include_embedded_docs?: InputMaybe<Scalars['Boolean']['input']>;
   latest?: InputMaybe<Scalars['Boolean']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   order_by?: InputMaybe<BoardsOrderBy>;
@@ -12091,6 +22537,24 @@ export type QueryBulk_Import_Items_StatusArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryCampaignArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryCampaignsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  sent_after?: InputMaybe<Scalars['Date']['input']>;
+  sent_before?: InputMaybe<Scalars['Date']['input']>;
+  sort_field?: InputMaybe<CampaignsSortField>;
+  sort_order?: InputMaybe<CampaignsSortOrder>;
+  status?: InputMaybe<Array<CampaignsStatusKind>>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryConnectionArgs = {
   id: Scalars['Int']['input'];
 };
@@ -12098,7 +22562,7 @@ export type QueryConnectionArgs = {
 
 /** Root query type for the Dependencies service */
 export type QueryConnection_Board_IdsArgs = {
-  connectionId: Scalars['Int']['input'];
+  connection_id: Scalars['ID']['input'];
 };
 
 
@@ -12129,6 +22593,39 @@ export type QueryCustom_ActivityArgs = {
   icon_id?: InputMaybe<CustomActivityIcon>;
   ids?: InputMaybe<Array<Scalars['String']['input']>>;
   name?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryCustom_AgentsArgs = {
+  agent_user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  include_all_account_agents?: InputMaybe<Scalars['Boolean']['input']>;
+  include_only_shareable_by_me?: InputMaybe<Scalars['Boolean']['input']>;
+  kinds?: InputMaybe<Array<AgentKind>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryCustom_Mcp_ConnectionsArgs = {
+  mcp_server_url: Scalars['String']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryData_Hub_Query_ResultsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+  layer: DataHubLayer;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryData_Hub_TablesArgs = {
+  layer: DataHubLayer;
 };
 
 
@@ -12174,6 +22671,13 @@ export type QueryDocsArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryEntity_KnowledgeArgs = {
+  entity_id: Scalars['ID']['input'];
+  entity_type: EntityKnowledgeType;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryExport_Dependencies_Board_Activity_LogArgs = {
   board_id: Scalars['ID']['input'];
   column_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -12206,9 +22710,21 @@ export type QueryExport_GraphArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryExport_Job_StatusArgs = {
+  job_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryExport_Markdown_From_DocArgs = {
   blockIds?: InputMaybe<Array<Scalars['String']['input']>>;
   docId: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryFetch_Export_Job_StatusArgs = {
+  job_id: Scalars['ID']['input'];
 };
 
 
@@ -12331,6 +22847,15 @@ export type QueryGet_Live_WorkflowsArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryGet_Live_Workflows_PageArgs = {
+  creator_app_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  host_instance_id?: InputMaybe<Scalars['ID']['input']>;
+  host_type?: InputMaybe<HostType>;
+  pagination?: InputMaybe<WorkflowsPaginationInput>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryGet_Object_SchemasArgs = {
   exclude_created_by_monday?: InputMaybe<Scalars['Boolean']['input']>;
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -12347,10 +22872,24 @@ export type QueryGet_Resource_AttributesArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryGet_Restore_HistoryArgs = {
+  entity_id: Scalars['ID']['input'];
+  migration_job_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryGet_RestoresArgs = {
   entityIds: Array<Scalars['String']['input']>;
   migrationJobId: Scalars['String']['input'];
   status?: Array<RestoreStatus>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryGet_Snapshot_HistoryArgs = {
+  entity_id: Scalars['ID']['input'];
+  migration_job_id: Scalars['ID']['input'];
 };
 
 
@@ -12372,6 +22911,18 @@ export type QueryGet_Workflow_DataArgs = {
   account_id: Scalars['ID']['input'];
   internal_token: Scalars['String']['input'];
   workflow_entity_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryInsightArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryInsightsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 
@@ -12417,9 +22968,33 @@ export type QueryItems_Page_By_Column_ValuesArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryJob_StatusArgs = {
+  job_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryJobs_Migration_PreviewArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryKnowledge_Base_SearchArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   query: Scalars['String']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryLive_Workflows_PageArgs = {
+  pagination?: InputMaybe<WorkflowAutomationsPaginationInput>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryLoad_Dashboard_DataArgs = {
+  dashboard_id: Scalars['ID']['input'];
 };
 
 
@@ -12431,32 +23006,26 @@ export type QueryManaged_ColumnArgs = {
 
 
 /** Root query type for the Dependencies service */
-export type QueryMarketplace_Ai_SearchArgs = {
-  input: MarketplaceAiSearchInput;
-};
-
-
-/** Root query type for the Dependencies service */
 export type QueryMarketplace_App_DiscountsArgs = {
   app_id: Scalars['ID']['input'];
 };
 
 
 /** Root query type for the Dependencies service */
-export type QueryMarketplace_Fulltext_SearchArgs = {
-  input: MarketplaceSearchInput;
+export type QueryMcp_Ui_ResourceArgs = {
+  agent_id: Scalars['ID']['input'];
+  server_ref: Scalars['String']['input'];
+  uri: Scalars['String']['input'];
 };
 
 
 /** Root query type for the Dependencies service */
-export type QueryMarketplace_Hybrid_SearchArgs = {
-  input: MarketplaceSearchInput;
-};
-
-
-/** Root query type for the Dependencies service */
-export type QueryMarketplace_Vector_SearchArgs = {
-  input: MarketplaceSearchInput;
+export type QueryMessagesArgs = {
+  channel_id: Scalars['ID']['input'];
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  since_message_id?: InputMaybe<Scalars['ID']['input']>;
+  thread_session_id?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -12486,6 +23055,7 @@ export type QueryNext_Items_PageArgs = {
 export type QueryNotificationsArgs = {
   cursor?: InputMaybe<Scalars['ID']['input']>;
   filter_read?: InputMaybe<Scalars['Boolean']['input']>;
+  kind_names?: InputMaybe<Array<Scalars['String']['input']>>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   since?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
 };
@@ -12521,14 +23091,93 @@ export type QueryObjectsArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryOrganization_InviteArgs = {
+  token: Scalars['String']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryOrganization_Invite_DetailsArgs = {
+  invite_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryOrganization_UsersArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<OrganizationUserFilterInput>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryOverviewsArgs = {
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  page?: InputMaybe<Scalars['Int']['input']>;
+  workspace_ids?: InputMaybe<Array<InputMaybe<Scalars['ID']['input']>>>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryPortfolio_ResourcesArgs = {
   input: PortfolioResourcesInput;
 };
 
 
 /** Root query type for the Dependencies service */
+export type QueryPortfolio_Resources_By_NameArgs = {
+  input: PortfolioResourcesSearchInput;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryPortfolio_Utilization_ReportArgs = {
   input: PortfolioUtilizationReportInput;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryProactive_Account_Debug_Agent_ProfileArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryProactive_Account_Debug_ChatArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryProactive_Account_Debug_SessionArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryProactive_Debug_InfoArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryProactive_Situation_TraceArgs = {
+  agent_id: Scalars['ID']['input'];
+  situation_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryProactive_WatchingArgs = {
+  agent_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryProject_Schedule_ConflictsArgs = {
+  project_id: Scalars['ID']['input'];
 };
 
 
@@ -12540,11 +23189,25 @@ export type QueryRemote_OptionsArgs = {
 
 /** Root query type for the Dependencies service */
 export type QueryRepliesArgs = {
-  board_ids: Array<Scalars['ID']['input']>;
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   created_at_from?: InputMaybe<Scalars['String']['input']>;
   created_at_to?: InputMaybe<Scalars['String']['input']>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryResource_Work_WeekdaysArgs = {
+  resource_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryResources_AvailabilityArgs = {
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  user_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 
@@ -12563,6 +23226,24 @@ export type QuerySearch_Cross_BoardArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QuerySegmentArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QuerySegmentsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryService_User_TokensArgs = {
+  service_user_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QuerySnapshottable_BoardArgs = {
   id: Scalars['ID']['input'];
   migration_job_id: Scalars['ID']['input'];
@@ -12573,6 +23254,22 @@ export type QuerySnapshottable_BoardArgs = {
 export type QuerySnapshottable_WorkspaceArgs = {
   id: Scalars['ID']['input'];
   migration_job_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QuerySphera_Public_BrainsArgs = {
+  category?: InputMaybe<Scalars['String']['input']>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  on_behalf_of_user_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QuerySphera_Team_BrainsArgs = {
+  on_behalf_of_user_id: Scalars['ID']['input'];
+  team_id: Scalars['ID']['input'];
 };
 
 
@@ -12613,8 +23310,30 @@ export type QueryTaskArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryTask_Schedule_ConflictArgs = {
+  project_id: Scalars['ID']['input'];
+  pulse_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryTeamsArgs = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryTemplate_Installation_StatusArgs = {
+  process_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryTime_OffsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -12681,11 +23400,20 @@ export type QueryUser_ConnectionsArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryUser_PtoArgs = {
+  user_ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryUsersArgs = {
   emails?: InputMaybe<Array<Scalars['String']['input']>>;
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  kind?: InputMaybe<UserKind>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
+  newest_first?: InputMaybe<Scalars['Boolean']['input']>;
+  non_active?: InputMaybe<Scalars['Boolean']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<Array<UsersSortInput>>;
   status?: InputMaybe<Array<UserStatus>>;
@@ -12697,13 +23425,6 @@ export type QueryUsersArgs = {
 /** Root query type for the Dependencies service */
 export type QueryUtilization_ReportArgs = {
   input: UtilizationReportInput;
-};
-
-
-/** Root query type for the Dependencies service */
-export type QueryValidate_Projects_And_PortfoliosArgs = {
-  board_ids: Array<Scalars['ID']['input']>;
-  internal_token: Scalars['String']['input'];
 };
 
 
@@ -12722,6 +23443,28 @@ export type QueryWebhooksArgs = {
 
 
 /** Root query type for the Dependencies service */
+export type QueryWork_SchedulesArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryWorkflow_Run_Once_Trigger_EntitiesArgs = {
+  source?: InputMaybe<RunOnceSource>;
+  workflow_id: Scalars['ID']['input'];
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryWorkflowsArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Root query type for the Dependencies service */
 export type QueryWorkspacesArgs = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   kind?: InputMaybe<WorkspaceKind>;
@@ -12731,6 +23474,14 @@ export type QueryWorkspacesArgs = {
   page?: InputMaybe<Scalars['Int']['input']>;
   query_params?: InputMaybe<WorkspacesQueryInput>;
   state?: InputMaybe<State>;
+};
+
+
+/** Root query type for the Dependencies service */
+export type QueryWould_Create_Mls_Rollup_CycleArgs = {
+  board_id: Scalars['ID']['input'];
+  source_item_id: Scalars['ID']['input'];
+  target_item_id: Scalars['ID']['input'];
 };
 
 export type QuestionOptionInput = {
@@ -12747,6 +23498,45 @@ export type QuestionOrderInput = {
   id: Scalars['String']['input'];
   /** The ID of the page block to assign the question to. Required when creating questions in multi-page forms. */
   page_block_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Response from queue_message mutation */
+export type QueueMessageResponse = {
+  __typename?: 'QueueMessageResponse';
+  /** The ID assigned to the queued message */
+  message_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A message waiting in the queue while the agent is busy */
+export type QueuedMessage = {
+  __typename?: 'QueuedMessage';
+  /** When the message was queued (epoch milliseconds) */
+  created_at?: Maybe<Scalars['Float']['output']>;
+  /** Files attached to the queued message */
+  files: Array<QueuedMessageFile>;
+  /** Integration blocks picked in the UI, provisioned when the message is dispatched */
+  integration_blocks: Array<ChatMessageIntegrationBlock>;
+  /** Whether this is a chat-mode (discuss) message */
+  is_chat_mode?: Maybe<Scalars['Boolean']['output']>;
+  /** The message content */
+  message?: Maybe<Scalars['String']['output']>;
+  /** The id assigned to the queued message */
+  message_id?: Maybe<Scalars['ID']['output']>;
+  /** LLM model selected for code generation */
+  model?: Maybe<Scalars['String']['output']>;
+  /** The ID of the user who queued this message */
+  user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A file attached to a queued message */
+export type QueuedMessageFile = {
+  __typename?: 'QueuedMessageFile';
+  /** The original file name */
+  file_name?: Maybe<Scalars['String']['output']>;
+  /** The MIME type of the file */
+  mime_type?: Maybe<AllowedFileMime>;
+  /** The S3 key where the file is stored */
+  s3_key?: Maybe<Scalars['String']['output']>;
 };
 
 export type RatingValue = ColumnValue & {
@@ -12766,6 +23556,28 @@ export type RatingValue = ColumnValue & {
   updated_at?: Maybe<Scalars['Date']['output']>;
   /** The column's raw value in JSON format. */
   value?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** Aggregated reaction summary for a single emoji on a message. */
+export type ReactionSummary = {
+  __typename?: 'ReactionSummary';
+  /** Number of users who reacted with this emoji. */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** The emoji character. */
+  emoji?: Maybe<Scalars['String']['output']>;
+  /** IDs of users who reacted with this emoji. */
+  user_ids?: Maybe<Array<Scalars['ID']['output']>>;
+};
+
+/** A recently visited Vibe app with per-user visit timestamps */
+export type RecentVibeApp = {
+  __typename?: 'RecentVibeApp';
+  /** When the user last BUILD-visited this app (null if never built) */
+  last_built_at?: Maybe<Scalars['Date']['output']>;
+  /** When the user last VIEW-visited this app (null if never viewed) */
+  last_viewed_at?: Maybe<Scalars['Date']['output']>;
+  /** The Vibe app */
+  vibe_app?: Maybe<VibeApp>;
 };
 
 /** Recipe entity */
@@ -12796,6 +23608,14 @@ export type ReconciliationResult = {
   succeeded?: Maybe<Scalars['Int']['output']>;
 };
 
+/** The kind of media in a meeting recording. */
+export enum RecordingMediaType {
+  /** Audio only, recorded on mobile or from a phone call. */
+  Audio = 'AUDIO',
+  /** Video with audio, recorded by the meeting bot or the desktop app. */
+  Video = 'VIDEO'
+}
+
 /** The direction of the relation from the object perspective */
 export enum RelationDirection {
   /** Relations where the object is the target */
@@ -12821,6 +23641,17 @@ export type RelevantBoard = {
   id?: Maybe<Scalars['ID']['output']>;
 };
 
+/** A doc ranked by relevance based on load frequency and recency. */
+export type RelevantDoc = {
+  __typename?: 'RelevantDoc';
+  /** Document details resolved via federation from the docs subgraph. */
+  document?: Maybe<Document>;
+  /** Document ID */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Document object ID — the identifier that appears in the doc's URL. */
+  object_id?: Maybe<Scalars['ID']['output']>;
+};
+
 /** A user ranked by relevance based on interaction frequency and recency. */
 export type RelevantPerson = {
   __typename?: 'RelevantPerson';
@@ -12828,6 +23659,34 @@ export type RelevantPerson = {
   id?: Maybe<Scalars['ID']['output']>;
   /** User details resolved via federation from the users subgraph. */
   user?: Maybe<User>;
+};
+
+/** A board-relevant prompt suggestion, render-ready with a thumbnail style */
+export type RelevantPromptSuggestion = {
+  __typename?: 'RelevantPromptSuggestion';
+  /** Board attribution (single-element today, may be multiple later) */
+  board_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Board name(s) for the chip shown on the card */
+  board_names?: Maybe<Array<Scalars['String']['output']>>;
+  /** Short suggestion title (badge) */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The prompt text the user submits */
+  prompt?: Maybe<Scalars['String']['output']>;
+  /** Thumbnail layout style token (one of the known thumbnail styles, e.g. "data_table") */
+  style?: Maybe<Scalars['String']['output']>;
+  /** Short preview label for the thumbnail */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** A workspace ranked by relevance based on the activity on its boards and docs. Returned most relevant first. */
+export type RelevantWorkspace = {
+  __typename?: 'RelevantWorkspace';
+  /** Workspace ID. -1 is the main workspace. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the workspace is in the user's favorites. */
+  is_favorite?: Maybe<Scalars['Boolean']['output']>;
+  /** Workspace details resolved via federation from the workspaces subgraph. Null for the main workspace (id -1), which has no workspace entity. */
+  workspace?: Maybe<Workspace>;
 };
 
 /** Input type for requesting remote options for a field type, including dependencies, credentials, pagination, and search query. */
@@ -12859,6 +23718,25 @@ export type RemoteOptionsResponse = {
   nextPageRequestData?: Maybe<NextPageRequestData>;
   /** List of available options */
   options?: Maybe<Array<Option>>;
+};
+
+/** Input for removing integration tool instances */
+export type RemoveIntegrationToolsInput = {
+  /** The ID of the AI app */
+  ai_app_id: Scalars['ID']['input'];
+  /** Block reference IDs of tools to remove */
+  block_reference_ids: Array<Scalars['ID']['input']>;
+  /** When true, also nulls the credentials variable for the removed tools (full disconnect) */
+  null_credentials?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Result of removing integration tools */
+export type RemoveIntegrationToolsResult = {
+  __typename?: 'RemoveIntegrationToolsResult';
+  /** Number of instances removed */
+  removed_count?: Maybe<Scalars['Int']['output']>;
+  /** Whether the operation succeeded */
+  success?: Maybe<Scalars['Boolean']['output']>;
 };
 
 /** Error that occurred while removing team owners. */
@@ -12908,8 +23786,12 @@ export type Reply = {
   edited_at: Scalars['Date']['output'];
   /** The reply's unique identifier. */
   id: Scalars['ID']['output'];
+  /** The ID of the item the reply's parent update belongs to. */
+  item_id?: Maybe<Scalars['ID']['output']>;
   kind: Scalars['String']['output'];
   likes: Array<Like>;
+  /** The ID of the update this reply belongs to. */
+  parent_id: Scalars['ID']['output'];
   pinned_to_top: Array<UpdatePin>;
   /** The reply's text body. */
   text_body?: Maybe<Scalars['String']['output']>;
@@ -12925,12 +23807,22 @@ export type ReplyViewersArgs = {
   page?: InputMaybe<Scalars['Int']['input']>;
 };
 
+export enum RepositorySource {
+  Monday = 'MONDAY'
+}
+
 /** List of required column IDs for a board */
 export type RequiredColumns = {
   __typename?: 'RequiredColumns';
   /** Array of required column IDs */
   required_column_ids: Array<Scalars['String']['output']>;
 };
+
+/** Algorithms for reranking results. */
+export enum RerankingStrategy {
+  /** Use cross-encoder model for reranking results. */
+  CrossEncoder = 'CROSS_ENCODER'
+}
 
 /** Information about a resource directory attribute type */
 export type ResourceAttributeTypeInfo = {
@@ -12968,6 +23860,48 @@ export enum ResourceAttributeTypeKey {
   /** Teams resource is a member of */
   Teams = 'TEAMS'
 }
+
+/** Resource directory boards of the account, available to internal services only */
+export type ResourceDirectoryInfo = {
+  __typename?: 'ResourceDirectoryInfo';
+  /** ID of the job role attribute board, null when the account has none */
+  job_role_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the resource (user) directory board, null when the account has none */
+  resource_directory_id?: Maybe<Scalars['ID']['output']>;
+};
+
+export enum ResourceType {
+  Asset = 'ASSET',
+  Board = 'BOARD',
+  Post = 'POST',
+  PostRef = 'POST_REF'
+}
+
+/** Recurring weekly work-schedule mask for a resource. Does not account for time-offs or specific dates. */
+export type ResourceWorkWeekday = {
+  __typename?: 'ResourceWorkWeekday';
+  /** Sunday-first length-7 mask of active work days for the resource work schedule */
+  active_weekdays: Array<Scalars['Boolean']['output']>;
+  /** Resource ID */
+  resource_id: Scalars['ID']['output'];
+};
+
+/** Resources availability with per-resource references and top-level schedule/time-off data */
+export type ResourcesAvailability = {
+  __typename?: 'ResourcesAvailability';
+  /** All time off schedules referenced by users_assigned_schedules or teams_assigned_schedules entries */
+  company_time_offs: Array<TimeOff>;
+  /** ID of the account-level default time off schedule */
+  default_company_time_off_id: Scalars['ID']['output'];
+  /** ID of the account-level default work schedule */
+  default_work_schedule_id: Scalars['ID']['output'];
+  /** Per-team availability references */
+  teams_assigned_schedules: Array<TeamAssignment>;
+  /** Per-user availability references */
+  users_assigned_schedules: Array<UserAssignment>;
+  /** All work schedules referenced by users_assigned_schedules or teams_assigned_schedules entries */
+  work_schedules: Array<WorkSchedule>;
+};
 
 export type ResponseForm = {
   __typename?: 'ResponseForm';
@@ -13008,6 +23942,19 @@ export type RestoreEntityResult = {
   accepted?: Maybe<Scalars['Boolean']['output']>;
 };
 
+/** A point-in-time record of a restore status change. */
+export type RestoreHistoryEntry = {
+  __typename?: 'RestoreHistoryEntry';
+  /** The entity id (package id) of the restore. */
+  entity_id: Scalars['ID']['output'];
+  /** The date and time this history entry was recorded. */
+  recorded_at: Scalars['String']['output'];
+  /** The restore ID at the time this history entry was recorded. */
+  restore_id: Scalars['ID']['output'];
+  /** The status of the restore at the time this history entry was recorded. */
+  status: RestoreStatus;
+};
+
 /** The possible statuses of a restore operation. */
 export enum RestoreStatus {
   /** The restore failed to complete. */
@@ -13016,6 +23963,8 @@ export enum RestoreStatus {
   Pending = 'pending',
   /** The restore is currently being processed. */
   Processing = 'processing',
+  /** Every dependency of the package is restored, and the restore is waiting to start. */
+  Ready = 'ready',
   /** The restore has been rolled back. */
   Rollback = 'rollback',
   /** The restore completed successfully. */
@@ -13031,6 +23980,24 @@ export type RestoringPointAgentAttribution = {
   agent_name?: Maybe<Scalars['String']['output']>;
   /** The type of entity (e.g. "agent", "workflow"). */
   entity_type?: Maybe<Scalars['String']['output']>;
+};
+
+/** Result of resyncing the trigger subscriptions of a managed live workflow */
+export type ResyncLiveWorkflowTriggersResult = {
+  __typename?: 'ResyncLiveWorkflowTriggersResult';
+  /** ID of the workflow */
+  id: Scalars['ID']['output'];
+  /** True when the subscriptions differed and were re-created, false when nothing changed */
+  resubscribed: Scalars['Boolean']['output'];
+};
+
+/** The computed governance risk classification for an agent. */
+export type Risk = {
+  __typename?: 'Risk';
+  /** The risk level: high, medium, or low. */
+  risk_level?: Maybe<GovernanceRisk>;
+  /** The combined weighted score used to determine the risk level (0–1). */
+  risk_score?: Maybe<Scalars['Float']['output']>;
 };
 
 /** Result of a restore rollback operation. */
@@ -13049,6 +24016,42 @@ export type RollbackSnapshotMutationResult = {
   snapshot_id: Scalars['ID']['output'];
   /** The new status of the snapshot (rollback). */
   status: SnapshotStatus;
+};
+
+/** The route-condition operators available to build conditions, with their capabilities. */
+export type RouteConditionCapabilities = {
+  __typename?: 'RouteConditionCapabilities';
+  /** One entry per supported operator. */
+  operators: Array<RouteConditionOperatorCapability>;
+};
+
+/** A route-condition operator, identified by its operator id. */
+export enum RouteConditionOperator {
+  Contains = 'contains',
+  Equals = 'equals',
+  GreaterThan = 'greater_than',
+  GreaterThanEquals = 'greater_than_equals',
+  Includes = 'includes',
+  Is = 'is',
+  IsEmpty = 'is_empty',
+  IsNot = 'is_not',
+  IsNotEmpty = 'is_not_empty',
+  LessThan = 'less_than',
+  LessThanEquals = 'less_than_equals',
+  NotContains = 'not_contains',
+  NotEquals = 'not_equals',
+  NotIncludes = 'not_includes'
+}
+
+/** What one route-condition operator accepts: its arity and supported operand types. */
+export type RouteConditionOperatorCapability = {
+  __typename?: 'RouteConditionOperatorCapability';
+  /** The operator this capability describes. */
+  operator: RouteConditionOperator;
+  /** Whether the operator takes a second operand. False for single-operand operators (is_empty, is_not_empty). */
+  require_multiple_operands: Scalars['Boolean']['output'];
+  /** The operand primitive types the operator can compare. */
+  supported_primitive_types: Array<ConditionOperandPrimitiveType>;
 };
 
 /** Input for a single validation rule constraint with operator and definition */
@@ -13095,6 +24098,104 @@ export enum RuleOperator {
   StartsWithText = 'STARTS_WITH_TEXT'
 }
 
+/** Confirmation that a manual agent run was accepted and enqueued. This does not reflect the outcome of the run itself — the execution happens asynchronously. Use trigger_uuid with agent_runs(run_ids:) to read the run status. */
+export type RunAgentResult = {
+  __typename?: 'RunAgentResult';
+  /** The chat conversation to show the run in: the chat it was started from, the run's own conversation for the agent owner, or a new conversation of the caller's. Null when the run has none. */
+  conversation_id?: Maybe<Scalars['ID']['output']>;
+  /** Correlation ID for the triggered run. Pass it to agent_runs(run_ids:) to look up the run. */
+  trigger_uuid?: Maybe<Scalars['String']['output']>;
+};
+
+/** Confirmation that a manual job run was accepted and enqueued. The run itself executes asynchronously; read its progress and outcome with agent_runs(run_ids: [trigger_uuid]). */
+export type RunJobResult = {
+  __typename?: 'RunJobResult';
+  /** The chat conversation to show the run in: the chat it was started from, the run's own conversation for the agent owner, or a new conversation of the caller's. Null when live run conversations are not enabled for the caller; the run's transcript is then still readable via agent_runs { conversation_id }. */
+  conversation_id?: Maybe<Scalars['ID']['output']>;
+  /** The run's id: pass it as run_ids to agent_runs to read the run's status, events and agent_response. */
+  trigger_uuid?: Maybe<Scalars['String']['output']>;
+};
+
+/** Which workflow revision to use for a run-once execution */
+export enum RunOnceSource {
+  /** Execute based on the draft version. Only available for workflows that have a draft revision (i.e., workflows created or edited through the Workflow Builder UI). */
+  Draft = 'DRAFT',
+  /** Execute based on the current live (active) workflow version. This is the default for GraphQL-created workflows. */
+  Live = 'LIVE'
+}
+
+/** Configuration options for the AI completion request. */
+export type RunPromptConfigInput = {
+  /** Maximum number of tokens to generate. */
+  max_tokens?: InputMaybe<Scalars['Int']['input']>;
+  /** The AI model to use for the completion. */
+  model?: InputMaybe<AiModel>;
+  /** An optional system prompt to set context for the model. */
+  system_prompt?: InputMaybe<Scalars['String']['input']>;
+  /** Sampling temperature between 0 and 1. */
+  temperature?: InputMaybe<Scalars['Float']['input']>;
+};
+
+/** The result of running a prompt against an AI model. */
+export type RunPromptResult = {
+  __typename?: 'RunPromptResult';
+  /** The generated text content from the model. */
+  content?: Maybe<Scalars['String']['output']>;
+};
+
+/** What triggered an agent run. */
+export enum RunSource {
+  /** Reserved for runs started through the API. No run reports it today; on-demand job runs report MANUAL. */
+  Api = 'API',
+  /** Triggered by an item assignment. */
+  Assigned = 'ASSIGNED',
+  /** Triggered by an automation. */
+  Automation = 'AUTOMATION',
+  /** Triggered from a chat message. */
+  Chat = 'CHAT',
+  /** A job run started on demand: Run now in the UI, the run_job mutation or the agent jobs MCP tool. */
+  Manual = 'MANUAL',
+  /** Triggered via a user mention. */
+  Mention = 'MENTION',
+  /** Triggered on a schedule. */
+  Schedule = 'SCHEDULE'
+}
+
+/** The execution status of an agent run. */
+export enum RunStatus {
+  /** Run completed successfully. */
+  Completed = 'COMPLETED',
+  /** Agent is executing steps. */
+  Executing = 'EXECUTING',
+  /** Run failed. */
+  Failed = 'FAILED',
+  /** Run is paused waiting for user confirmation before executing a destructive action. */
+  NeedsConfirmation = 'NEEDS_CONFIRMATION',
+  /** Run was accepted and is waiting to start. */
+  Queued = 'QUEUED',
+  /** Run is currently in progress. */
+  Running = 'RUNNING',
+  /** Run was stopped by the user. */
+  Stopped = 'STOPPED',
+  /** Run was stopped by the system (e.g. loop prevention). */
+  StoppedBySystem = 'STOPPED_BY_SYSTEM',
+  /** Agent is planning its next steps. */
+  Thinking = 'THINKING',
+  /** Run is waiting for user clarification. */
+  WaitingClarification = 'WAITING_CLARIFICATION'
+}
+
+/** Result of a run-once workflow execution */
+export type RunWorkflowOnceResult = {
+  __typename?: 'RunWorkflowOnceResult';
+  /** Internal automation ID created for this execution. */
+  automation_id: Scalars['ID']['output'];
+  /** Internal subscription ID associated with this execution. */
+  subscription_id: Scalars['ID']['output'];
+  /** Unique identifier for this execution. Can be used for tracking and correlating execution events. */
+  trigger_uuid: Scalars['String']['output'];
+};
+
 /** Result of saving a workflow as a template */
 export type SaveWorkflowAsTemplateResult = {
   __typename?: 'SaveWorkflowAsTemplateResult';
@@ -13102,10 +24203,65 @@ export type SaveWorkflowAsTemplateResult = {
   template_reference_id: Scalars['ID']['output'];
 };
 
+/** Response from saving a workspace as a template */
+export type SaveWorkspaceAsTemplateResponse = {
+  __typename?: 'SaveWorkspaceAsTemplateResponse';
+  /** The template ID of the created template */
+  template_id?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Scale mode settings of a connect boards column */
+export type ScaleCapability = {
+  __typename?: 'ScaleCapability';
+  /** The data view the column reads its connected items through */
+  data_view_id: Scalars['ID']['output'];
+};
+
+/** A detected conflict where resource availability cannot meet the task duration within its timeline. */
+export type ScheduleConflict = {
+  __typename?: 'ScheduleConflict';
+  /** The board the task lives on: the project board, or its subitems board for a standard-board subitem. */
+  board_id: Scalars['ID']['output'];
+  /** The task with the conflict. */
+  pulse_id: Scalars['ID']['output'];
+  /** The resource whose schedule conflicts with the task timeline. */
+  resource_id: Scalars['ID']['output'];
+  /** Whether the resource has no working days or too few working days to meet the task duration within the timeline. */
+  severity?: Maybe<ConflictSeverity>;
+};
+
+/** A board or workspace an agent run was denied and the owner can still grant. */
+export type ScopeExpansionGap = {
+  __typename?: 'ScopeExpansionGap';
+  /** The denied resource. */
+  scope_id: Scalars['ID']['output'];
+  /** The kind of resource the run was denied. */
+  scope_type: KnowledgeScope;
+  /** The access the run needed: 'read' or 'write'. */
+  wanted_access: Scalars['String']['output'];
+};
+
+/** The content of a scope_expansion recommendation. */
+export type ScopeExpansionPayload = {
+  __typename?: 'ScopeExpansionPayload';
+  /** The boards and workspaces an agent run was denied recently that the owner can still grant. Gaps the agent already satisfies, or the owner cannot grant, are left out. */
+  gaps: Array<ScopeExpansionGap>;
+};
+
 /** notification settings scope types, the options are account user defaults or user private settings */
 export enum ScopeType {
   AccountNewUserDefaults = 'AccountNewUserDefaults',
   User = 'User'
+}
+
+/** Available search modes. */
+export enum Search {
+  /** Combined lexical and semantic search with reranking. */
+  Hybrid = 'HYBRID',
+  /** Keyword-based search using text matching. */
+  Lexical = 'LEXICAL',
+  /** Vector-based search using semantic similarity. */
+  Semantic = 'SEMANTIC'
 }
 
 export type SearchAllResult = {
@@ -13138,6 +24294,52 @@ export type SearchBoardResults = {
   results: Array<SearchBoardResult>;
 };
 
+/** Date range filter for search queries */
+export type SearchDateRangeInput = {
+  /** Filter items with a date column having a value after this date */
+  column_value_after?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Filter items with a date column having a value before this date */
+  column_value_before?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Filter items created after this date */
+  created_after?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Filter items created before this date */
+  created_before?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Filter items updated after this date */
+  updated_after?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Filter items updated before this date */
+  updated_before?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+};
+
+/** Date range filter for search queries */
+export type SearchDateRangeLegacyInput = {
+  /** Filter items created after this date */
+  createdAfter?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Filter items created before this date */
+  createdBefore?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Filter items updated after this date */
+  updatedAfter?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+  /** Filter items updated before this date */
+  updatedBefore?: InputMaybe<Scalars['ISO8601DateTime']['input']>;
+};
+
+/** A passage of the document that semantically matches the search query. */
+export type SearchDocChunk = {
+  __typename?: 'SearchDocChunk';
+  /** Text of the passage. */
+  content: Scalars['String']['output'];
+  /** Similarity of the passage to the query. Higher is more similar; comparable only within one search. */
+  score: Scalars['Float']['output'];
+};
+
+/** Matched text snippets per searchable document field. */
+export type SearchDocHighlights = {
+  __typename?: 'SearchDocHighlights';
+  /** Highlighted fragments from the document content with <em> tags around matched terms. Non-empty only for lexical matches. */
+  content?: Maybe<Array<Scalars['String']['output']>>;
+  /** Highlighted fragments from the document name with <em> tags around matched terms. Non-empty only for lexical matches. */
+  name?: Maybe<Array<Scalars['String']['output']>>;
+};
+
 /** A single doc search result with indexed and live data. */
 export type SearchDocResult = {
   __typename?: 'SearchDocResult';
@@ -13159,6 +24361,8 @@ export type SearchDocResults = {
 /** Board data stored in the search index. */
 export type SearchIndexedBoard = {
   __typename?: 'SearchIndexedBoard';
+  /** ID of the user who created this board. */
+  creator_id?: Maybe<Scalars['ID']['output']>;
   /** Board description. */
   description?: Maybe<Scalars['String']['output']>;
   /** Board ID. */
@@ -13174,6 +24378,10 @@ export type SearchIndexedBoard = {
 /** Document data stored in the search index. */
 export type SearchIndexedDoc = {
   __typename?: 'SearchIndexedDoc';
+  /** Best-matching passages of the document, most similar first. Returned by the `balanced` and `quality` strategies for every returned document that has indexed passages; null otherwise. Selecting this field makes the search fetch the chunks. */
+  chunks?: Maybe<Array<SearchDocChunk>>;
+  /** Matched text snippets per searchable field. Null for non-lexical results. */
+  highlights?: Maybe<SearchDocHighlights>;
   /** Document ID. */
   id: Scalars['ID']['output'];
   /** Document name. */
@@ -13197,6 +24405,191 @@ export type SearchIndexedItem = {
   workspace_id?: Maybe<Scalars['ID']['output']>;
 };
 
+/** Meeting data stored in the search index. */
+export type SearchIndexedMeeting = {
+  __typename?: 'SearchIndexedMeeting';
+  /** Action items from the meeting. */
+  action_points?: Maybe<Scalars['String']['output']>;
+  /** Email addresses of meeting participants. */
+  attendee_emails?: Maybe<Array<Scalars['String']['output']>>;
+  /** Names of meeting participants. */
+  attendee_names?: Maybe<Array<Scalars['String']['output']>>;
+  /** ISO timestamp when the meeting ended. */
+  end_time?: Maybe<Scalars['String']['output']>;
+  /** AI-generated meeting gist. */
+  gist?: Maybe<Scalars['String']['output']>;
+  /** Matched text snippets per field. Keys are field names, values are arrays of highlighted text fragments with <em> tags around matched terms. */
+  highlights?: Maybe<Scalars['JSON']['output']>;
+  /** Meeting ID (UUID). */
+  id: Scalars['ID']['output'];
+  /** Calendar provider (e.g. google_calendar, outlook_calendar). */
+  meeting_provider?: Maybe<Scalars['String']['output']>;
+  /** ISO timestamp when the meeting started. */
+  start_time?: Maybe<Scalars['String']['output']>;
+  /** AI-generated meeting summary. */
+  summary?: Maybe<Scalars['String']['output']>;
+  /** Meeting talking points and topics. */
+  talking_points?: Maybe<Scalars['String']['output']>;
+  /** Meeting title. */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** Action-item data stored in the search index. */
+export type SearchIndexedMeetingActionItem = {
+  __typename?: 'SearchIndexedMeetingActionItem';
+  /** The action item. */
+  content: Scalars['String']['output'];
+  /** When the action item is due. */
+  due_date?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Matched text snippets. Null when the action item was returned by filters alone. */
+  highlights?: Maybe<SearchMeetingActionItemHighlights>;
+  /** ID of the meeting the artifact belongs to. */
+  meeting_id: Scalars['ID']['output'];
+  /** When the meeting started. */
+  meeting_start_time?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Title of the meeting. */
+  meeting_title?: Maybe<Scalars['String']['output']>;
+  /** Owner of the action item as the notetaker names them — free text, not a monday user ID. */
+  owner_name?: Maybe<Scalars['String']['output']>;
+};
+
+/** Talking-point data stored in the search index. */
+export type SearchIndexedMeetingTalkingPoint = {
+  __typename?: 'SearchIndexedMeetingTalkingPoint';
+  /** The talking point. */
+  content: Scalars['String']['output'];
+  /** Matched text snippets. Null when the talking point was returned by filters alone. */
+  highlights?: Maybe<SearchMeetingTalkingPointHighlights>;
+  /** ID of the meeting the artifact belongs to. */
+  meeting_id: Scalars['ID']['output'];
+  /** When the meeting started. */
+  meeting_start_time?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** Title of the meeting. */
+  meeting_title?: Maybe<Scalars['String']['output']>;
+  /** Where in the meeting the talking point was raised, as the notetaker reports it. */
+  timestamp_seconds?: Maybe<Scalars['Float']['output']>;
+  /** Title of the topic the talking point belongs to. */
+  topic_title?: Maybe<Scalars['String']['output']>;
+};
+
+/** Meeting data stored in the search index. */
+export type SearchIndexedMeetingV2 = {
+  __typename?: 'SearchIndexedMeetingV2';
+  /** Email addresses of meeting participants. */
+  attendee_emails?: Maybe<Array<Scalars['String']['output']>>;
+  /** Names of meeting participants. */
+  attendee_names?: Maybe<Array<Scalars['String']['output']>>;
+  /** When the meeting ended. */
+  end_time?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** AI-generated one-sentence meeting gist. */
+  gist?: Maybe<Scalars['String']['output']>;
+  /** Matched text snippets. Null when the meeting was returned by filters alone. */
+  highlights?: Maybe<SearchMeetingHighlights>;
+  /** Meeting ID (UUID). */
+  id: Scalars['ID']['output'];
+  /** Calendar provider (e.g. google_calendar, outlook_calendar). */
+  meeting_provider?: Maybe<Scalars['String']['output']>;
+  /** When the meeting started. */
+  start_time?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** AI-generated meeting summary, in full. */
+  summary?: Maybe<Scalars['String']['output']>;
+  /** Meeting title. */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** Overview (dashboard) data stored in the search index. */
+export type SearchIndexedOverview = {
+  __typename?: 'SearchIndexedOverview';
+  /** Creation timestamp. */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** ID of the user who created the overview. */
+  created_by?: Maybe<Scalars['ID']['output']>;
+  /** Overview ID. */
+  id: Scalars['ID']['output'];
+  /** Overview kind (public or private). */
+  kind: Scalars['String']['output'];
+  /** Overview name. */
+  name: Scalars['String']['output'];
+  /** Overview state (active, archived, or deleted). */
+  state: Scalars['String']['output'];
+  /** Last update timestamp. */
+  updated_at?: Maybe<Scalars['String']['output']>;
+  /** Workspace ID this overview belongs to. */
+  workspace_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Timeline item data stored in the search index. */
+export type SearchIndexedTimelineItem = {
+  __typename?: 'SearchIndexedTimelineItem';
+  /** ID of the account owning this timeline item. */
+  account_id: Scalars['ID']['output'];
+  /** ID of the board containing this timeline item. */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** Timeline item full content body. */
+  content: Scalars['String']['output'];
+  /** ISO timestamp when the timeline item was created. */
+  created_at: Scalars['ISO8601DateTime']['output'];
+  /** Timeline item ID. */
+  id: Scalars['ID']['output'];
+  /** ID of the item this timeline item belongs to. */
+  item_id: Scalars['ID']['output'];
+  /** Product kind the timeline item originates from (e.g. service, crm). */
+  product_kind: Scalars['String']['output'];
+  /** Timeline item summary. */
+  summary: Scalars['String']['output'];
+  /** Timeline item title. */
+  title: Scalars['String']['output'];
+  /** Timeline item type (e.g. email, googleCalendar). */
+  type: Scalars['String']['output'];
+  /** ISO timestamp when the timeline item was last modified. */
+  updated_at: Scalars['ISO8601DateTime']['output'];
+};
+
+/** Update data stored in the search index. */
+export type SearchIndexedUpdate = {
+  __typename?: 'SearchIndexedUpdate';
+  /** ID of the board containing this update. */
+  board_id: Scalars['ID']['output'];
+  /** Update content (HTML formatted). */
+  body: Scalars['String']['output'];
+  /** ISO timestamp when the update was created. */
+  created_at: Scalars['String']['output'];
+  /** ID of the user who created the update. */
+  creator_id: Scalars['ID']['output'];
+  /** Update ID. */
+  id: Scalars['ID']['output'];
+  /** ID of the item this update belongs to. */
+  item_id: Scalars['ID']['output'];
+  /** ISO timestamp when the update was last modified. */
+  updated_at: Scalars['String']['output'];
+};
+
+/** User data stored in the search index. */
+export type SearchIndexedUser = {
+  __typename?: 'SearchIndexedUser';
+  /** The user's email address. */
+  email: Scalars['String']['output'];
+  /** User ID. */
+  id: Scalars['ID']['output'];
+  /** The user's full name. */
+  name: Scalars['String']['output'];
+};
+
+/** Workspace data stored in the search index. */
+export type SearchIndexedWorkspace = {
+  __typename?: 'SearchIndexedWorkspace';
+  /** Workspace description. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Workspace ID. */
+  id: Scalars['ID']['output'];
+  /** Workspace kind (open or closed). */
+  kind: Scalars['String']['output'];
+  /** Workspace name. */
+  name: Scalars['String']['output'];
+  /** Workspace state (active, archived, or deleted). */
+  state: Scalars['String']['output'];
+};
+
 /** A single item search result with indexed and live data. */
 export type SearchItemResult = {
   __typename?: 'SearchItemResult';
@@ -13215,6 +24608,109 @@ export type SearchItemResults = {
   results: Array<SearchItemResult>;
 };
 
+/** Matched text snippets per searchable action-item field. */
+export type SearchMeetingActionItemHighlights = {
+  __typename?: 'SearchMeetingActionItemHighlights';
+  /** Fragments from the action-item content. Null when the field did not match lexically, an empty list for a semantic match, otherwise the matched fragments with <em> tags around matched terms. */
+  content?: Maybe<Array<Scalars['String']['output']>>;
+};
+
+/** A single action item search result, citable without fetching its meeting. */
+export type SearchMeetingActionItemResult = {
+  __typename?: 'SearchMeetingActionItemResult';
+  /** Unique identifier of the action item. Opaque — do not parse. */
+  id: Scalars['ID']['output'];
+  /** The action item data from the search index. */
+  indexed_data: SearchIndexedMeetingActionItem;
+};
+
+/** Wrapper for a list of action item search results. */
+export type SearchMeetingActionItemResults = {
+  __typename?: 'SearchMeetingActionItemResults';
+  /** List of action item search results. */
+  results: Array<SearchMeetingActionItemResult>;
+};
+
+/** Matched text snippets per searchable meeting field. Each field is null when it did not match lexically, an empty list for a semantic match, otherwise the matched fragments with <em> tags around matched terms. */
+export type SearchMeetingHighlights = {
+  __typename?: 'SearchMeetingHighlights';
+  /** Fragments from the action items. Searched only when match_by is omitted. */
+  action_points?: Maybe<Array<Scalars['String']['output']>>;
+  /** Fragments from the participant names. Searched only when match_by is omitted. */
+  attendee_names?: Maybe<Array<Scalars['String']['output']>>;
+  /** Fragments from the AI-generated gist. */
+  gist?: Maybe<Array<Scalars['String']['output']>>;
+  /** Fragments from the AI-generated summary. */
+  summary?: Maybe<Array<Scalars['String']['output']>>;
+  /** Fragments from the talking points. Searched only when match_by is omitted. */
+  talking_points?: Maybe<Array<Scalars['String']['output']>>;
+  /** Fragments from the meeting title. */
+  title?: Maybe<Array<Scalars['String']['output']>>;
+};
+
+/** A single meeting search result with indexed and live data. */
+export type SearchMeetingResult = {
+  __typename?: 'SearchMeetingResult';
+  /** Unique identifier of the meeting. */
+  id: Scalars['ID']['output'];
+  /** Meeting data from the search index. */
+  indexed_data: SearchIndexedMeeting;
+  /** Live meeting data via federation. Null when the referenced meeting cannot be resolved by the owning subgraph (e.g. deleted, not accessible to the caller, or indexing lag). */
+  live_data?: Maybe<Meeting>;
+};
+
+/** A single meeting search result with indexed and live data. */
+export type SearchMeetingResultV2 = {
+  __typename?: 'SearchMeetingResultV2';
+  /** Unique identifier of the meeting. */
+  id: Scalars['ID']['output'];
+  /** Meeting data from the search index. */
+  indexed_data: SearchIndexedMeetingV2;
+  /** Live meeting data via federation. Null when the referenced meeting cannot be resolved by the owning subgraph (e.g. deleted, not accessible to the caller, or indexing lag). */
+  live_data?: Maybe<Meeting>;
+};
+
+/** Wrapper for a list of meeting search results. */
+export type SearchMeetingResults = {
+  __typename?: 'SearchMeetingResults';
+  /** List of meeting search results. */
+  results: Array<SearchMeetingResult>;
+  /** Total number of matching meetings in the index (before limit is applied). */
+  total_count?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Wrapper for a list of meeting search results. */
+export type SearchMeetingResultsV2 = {
+  __typename?: 'SearchMeetingResultsV2';
+  /** List of meeting search results. */
+  results: Array<SearchMeetingResultV2>;
+};
+
+/** Matched text snippets per searchable talking-point field. */
+export type SearchMeetingTalkingPointHighlights = {
+  __typename?: 'SearchMeetingTalkingPointHighlights';
+  /** Fragments from the talking-point content. Null when the field did not match lexically, an empty list for a semantic match, otherwise the matched fragments with <em> tags around matched terms. */
+  content?: Maybe<Array<Scalars['String']['output']>>;
+  /** Fragments from the topic title. Null when the field did not match lexically, an empty list for a semantic match, otherwise the matched fragments with <em> tags around matched terms. */
+  topic_title?: Maybe<Array<Scalars['String']['output']>>;
+};
+
+/** A single talking point search result, citable without fetching its meeting. */
+export type SearchMeetingTalkingPointResult = {
+  __typename?: 'SearchMeetingTalkingPointResult';
+  /** Unique identifier of the talking point. Opaque — do not parse. */
+  id: Scalars['ID']['output'];
+  /** The talking point data from the search index. */
+  indexed_data: SearchIndexedMeetingTalkingPoint;
+};
+
+/** Wrapper for a list of talking point search results. */
+export type SearchMeetingTalkingPointResults = {
+  __typename?: 'SearchMeetingTalkingPointResults';
+  /** List of talking point search results. */
+  results: Array<SearchMeetingTalkingPointResult>;
+};
+
 /** Per-entity search namespace. Each field searches a single entity type. */
 export type SearchNamespace = {
   __typename?: 'SearchNamespace';
@@ -13222,13 +24718,24 @@ export type SearchNamespace = {
   boards: SearchBoardResults;
   /** Search for documents. */
   docs: SearchDocResults;
-  /** Search for items. */
+  /** Search for items. All provided filters must be satisfied (AND). */
   items: SearchItemResults;
+  /** Search for overviews (dashboards). */
+  overviews: SearchOverviewResults;
+  /** Search for timeline items. */
+  timeline_items: SearchTimelineItemResults;
+  /** Search for updates. */
+  updates: SearchUpdateResults;
+  /** Search for users. */
+  users: SearchUserResults;
+  /** Search for workspaces. */
+  workspaces: SearchWorkspaceResults;
 };
 
 
 /** Per-entity search namespace. Each field searches a single entity type. */
 export type SearchNamespaceBoardsArgs = {
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   date_range?: InputMaybe<CrossEntityDateRangeInput>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   query: Scalars['String']['input'];
@@ -13240,6 +24747,7 @@ export type SearchNamespaceBoardsArgs = {
 /** Per-entity search namespace. Each field searches a single entity type. */
 export type SearchNamespaceDocsArgs = {
   date_range?: InputMaybe<CrossEntityDateRangeInput>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   query: Scalars['String']['input'];
   strategy?: InputMaybe<SearchStrategy>;
@@ -13250,11 +24758,92 @@ export type SearchNamespaceDocsArgs = {
 /** Per-entity search namespace. Each field searches a single entity type. */
 export type SearchNamespaceItemsArgs = {
   board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  creator_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  date_range?: InputMaybe<CrossEntityDateRangeInput>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  person_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  query: Scalars['String']['input'];
+  status_labels?: InputMaybe<Array<Scalars['String']['input']>>;
+  strategy?: InputMaybe<SearchStrategy>;
+  tag_names?: InputMaybe<Array<Scalars['String']['input']>>;
+  team_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  workspace_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Per-entity search namespace. Each field searches a single entity type. */
+export type SearchNamespaceOverviewsArgs = {
+  creator_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  date_range?: InputMaybe<CrossEntityDateRangeInput>;
+  kinds?: InputMaybe<Array<Scalars['String']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  query: Scalars['String']['input'];
+  strategy?: InputMaybe<SearchStrategy>;
+  workspace_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Per-entity search namespace. Each field searches a single entity type. */
+export type SearchNamespaceTimeline_ItemsArgs = {
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  date_range?: InputMaybe<CrossEntityDateRangeInput>;
+  item_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  product_kind?: InputMaybe<TimelineItemProductKind>;
+  query: Scalars['String']['input'];
+  strategy?: InputMaybe<SearchStrategy>;
+  type?: InputMaybe<TimelineItemKind>;
+  workspace_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Per-entity search namespace. Each field searches a single entity type. */
+export type SearchNamespaceUpdatesArgs = {
+  board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  creator_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   date_range?: InputMaybe<CrossEntityDateRangeInput>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   query: Scalars['String']['input'];
   strategy?: InputMaybe<SearchStrategy>;
   workspace_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+/** Per-entity search namespace. Each field searches a single entity type. */
+export type SearchNamespaceUsersArgs = {
+  date_range?: InputMaybe<CrossEntityDateRangeInput>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  query: Scalars['String']['input'];
+  strategy?: InputMaybe<SearchStrategy>;
+};
+
+
+/** Per-entity search namespace. Each field searches a single entity type. */
+export type SearchNamespaceWorkspacesArgs = {
+  date_range?: InputMaybe<CrossEntityDateRangeInput>;
+  kind?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  query: Scalars['String']['input'];
+  strategy?: InputMaybe<SearchStrategy>;
+  workspace_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+/** A single overview search result with indexed and live data. */
+export type SearchOverviewResult = {
+  __typename?: 'SearchOverviewResult';
+  /** Unique identifier of the overview. */
+  id: Scalars['ID']['output'];
+  /** Overview data from the search index. */
+  indexed_data: SearchIndexedOverview;
+  /** Live overview data via federation. Null when the referenced overview cannot be resolved by the owning subgraph (e.g. deleted, not accessible to the caller, or indexing lag). */
+  live_data?: Maybe<Overview>;
+};
+
+/** Wrapper for a list of overview search results. */
+export type SearchOverviewResults = {
+  __typename?: 'SearchOverviewResults';
+  /** List of overview search results. */
+  results: Array<SearchOverviewResult>;
 };
 
 /** Controls the trade-off between search quality and response time. */
@@ -13266,6 +24855,109 @@ export enum SearchStrategy {
   /** Faster results with lower search quality. */
   Speed = 'SPEED'
 }
+
+/** A single timelineitem search result with indexed and live data. */
+export type SearchTimelineItemResult = {
+  __typename?: 'SearchTimelineItemResult';
+  /** Unique identifier of the timelineitem. */
+  id: Scalars['ID']['output'];
+  /** TimelineItem data from the search index. */
+  indexed_data: SearchIndexedTimelineItem;
+  /** Live timelineitem data via federation. Null when the referenced timelineitem cannot be resolved by the owning subgraph (e.g. deleted, not accessible to the caller, or indexing lag). */
+  live_data?: Maybe<TimelineItem>;
+};
+
+/** Wrapper for a list of timelineitem search results. */
+export type SearchTimelineItemResults = {
+  __typename?: 'SearchTimelineItemResults';
+  /** List of timelineitem search results. */
+  results: Array<SearchTimelineItemResult>;
+};
+
+/** A single update search result with indexed and live data. */
+export type SearchUpdateResult = {
+  __typename?: 'SearchUpdateResult';
+  /** Unique identifier of the update. */
+  id: Scalars['ID']['output'];
+  /** Update data from the search index. */
+  indexed_data: SearchIndexedUpdate;
+  /** Live update data via federation. Null when the referenced update cannot be resolved by the owning subgraph (e.g. deleted, not accessible to the caller, or indexing lag). */
+  live_data?: Maybe<Update>;
+};
+
+/** Wrapper for a list of update search results. */
+export type SearchUpdateResults = {
+  __typename?: 'SearchUpdateResults';
+  /** List of update search results. */
+  results: Array<SearchUpdateResult>;
+};
+
+/** A single user search result with indexed and live data. */
+export type SearchUserResult = {
+  __typename?: 'SearchUserResult';
+  /** Unique identifier of the user. */
+  id: Scalars['ID']['output'];
+  /** User data from the search index. */
+  indexed_data: SearchIndexedUser;
+  /** Live user data via federation. Null when the referenced user cannot be resolved by the owning subgraph (e.g. deleted, not accessible to the caller, or indexing lag). */
+  live_data?: Maybe<User>;
+};
+
+/** Wrapper for a list of user search results. */
+export type SearchUserResults = {
+  __typename?: 'SearchUserResults';
+  /** List of user search results. */
+  results: Array<SearchUserResult>;
+};
+
+/** A single workspace search result. */
+export type SearchWorkspaceResult = {
+  __typename?: 'SearchWorkspaceResult';
+  /** Unique identifier of the workspace. */
+  id: Scalars['ID']['output'];
+  /** Workspace data from the search index. */
+  indexed_data: SearchIndexedWorkspace;
+  /** Live workspace data via federation. Null when the referenced workspace cannot be resolved by the owning subgraph (e.g. deleted, not accessible to the caller, or indexing lag). */
+  live_data?: Maybe<Workspace>;
+};
+
+/** Wrapper for a list of workspace search results. */
+export type SearchWorkspaceResults = {
+  __typename?: 'SearchWorkspaceResults';
+  /** List of workspace search results. */
+  results: Array<SearchWorkspaceResult>;
+};
+
+/** Input for delivering a custom agent message to the conversation that triggered the agent */
+export type SendCustomAgentMessageInput = {
+  /** The conversation_id from the chat webhook payload. Reusable for as many messages as needed for up to 7 days. Changing the agent's webhook URL or reconnecting the agent invalidates it. */
+  conversation_id: Scalars['String']['input'];
+  /** Message text to deliver to the conversation. */
+  message: Scalars['String']['input'];
+};
+
+/** Confirmation that a custom agent message was delivered. message_id is the id of the persisted or chat-core message. */
+export type SendCustomAgentMessagePayload = {
+  __typename?: 'SendCustomAgentMessagePayload';
+  /** Whether the message was successfully delivered to the target chat surface. */
+  delivered?: Maybe<Scalars['Boolean']['output']>;
+  /** Id of the delivered message on the target surface. */
+  message_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Parameters for sending a message to a channel. */
+export type SendMessageInput = {
+  /** UUIDs returned by completed channel uploads. Supports up to 10 attachments per message. */
+  asset_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** ID of the channel to send the message to. */
+  channel_id: Scalars['ID']['input'];
+  /** Structured message content (text blocks and mentions). Must conform to the MessageContent schema from @mondaydotcomorg/chat-contracts. */
+  content: Scalars['JSON']['input'];
+  /** Client-generated UUID for this message. Re-sending the same message_id is idempotent — the original message is returned without creating a duplicate. If omitted, a UUID is generated server-side (retries will not be idempotent). */
+  message_id?: InputMaybe<Scalars['ID']['input']>;
+  /** ID of the thread session to post into. When provided, this message is added to that thread instead of the channel timeline. */
+  thread_session_id?: InputMaybe<Scalars['ID']['input']>;
+};
 
 /** A sequence that can be used to automate email outreach */
 export type Sequence = {
@@ -13310,6 +25002,186 @@ export enum SequenceStatus {
   MissingConfig = 'MISSING_CONFIG'
 }
 
+/** Result of probing a channel connection. */
+export enum ServiceCommunicationChannelHealth {
+  /** The board was deleted or archived. */
+  BoardDeletedOrArchived = 'BOARD_DELETED_OR_ARCHIVED',
+  /** The provider rejected the connection. */
+  ConnectionInvalid = 'CONNECTION_INVALID',
+  /** The connection is working. */
+  Healthy = 'HEALTHY',
+  /** The channel is not linked to a board. */
+  NotLinkedToBoard = 'NOT_LINKED_TO_BOARD',
+  /** The monday user who owns the channel was not found. */
+  OwnerNotFound = 'OWNER_NOT_FOUND',
+  /** The connection is still being set up. */
+  Pending = 'PENDING',
+  /** The provider is turned off for the account. */
+  ProviderDisabled = 'PROVIDER_DISABLED',
+  /** Access to the shared mailbox was revoked. */
+  SharedMailboxAccessRevoked = 'SHARED_MAILBOX_ACCESS_REVOKED',
+  /** The connection health could not be classified. */
+  Unknown = 'UNKNOWN'
+}
+
+/** Whether the channel is linked to its board. */
+export enum ServiceCommunicationChannelStatus {
+  /** The channel is linked and receiving tickets. */
+  Active = 'ACTIVE',
+  /** The channel is unlinked from its board. */
+  Disconnected = 'DISCONNECTED'
+}
+
+/** How tickets arrive on a board. */
+export enum ServiceCommunicationChannelType {
+  /** The AI chat of a portal. */
+  AiChat = 'AI_CHAT',
+  /** A workform that creates tickets. */
+  Form = 'FORM',
+  /** A connected Gmail mailbox. */
+  Gmail = 'GMAIL',
+  /** A Microsoft Teams bot connection. */
+  MicrosoftTeams = 'MICROSOFT_TEAMS',
+  /** A connected personal Outlook mailbox. */
+  Outlook = 'OUTLOOK',
+  /** A monday-hosted inbox. */
+  ServiceInbox = 'SERVICE_INBOX',
+  /** A shared Outlook mailbox. */
+  SharedInbox = 'SHARED_INBOX'
+}
+
+/** Color scheme of a portal announcement banner. */
+export enum ServicePortalAnnouncementColor {
+  /** Dark styling. */
+  Inverted = 'INVERTED',
+  /** Error styling. */
+  Negative = 'NEGATIVE',
+  /** Success styling. */
+  Positive = 'POSITIVE',
+  /** Primary brand color. */
+  Primary = 'PRIMARY',
+  /** Warning styling. */
+  Warning = 'WARNING'
+}
+
+/** Kind of resource a portal content item points to. */
+export enum ServicePortalContentItemType {
+  /** A monday doc. */
+  Doc = 'DOC',
+  /** A monday form. */
+  Form = 'FORM',
+  /** An external URL. */
+  Link = 'LINK'
+}
+
+/** Lifecycle state of a portal. */
+export enum ServicePortalState {
+  /** The portal is live. */
+  Active = 'ACTIVE',
+  /** The portal is archived. */
+  Archived = 'ARCHIVED',
+  /** The portal is deleted. */
+  Deleted = 'DELETED'
+}
+
+/** What starts SLA tracking. */
+export enum ServiceSlaStartConditionType {
+  /** Tracking starts when the item is created. */
+  ItemCreated = 'ITEM_CREATED',
+  /** Tracking starts when a status column matches one of the given labels. */
+  StatusIs = 'STATUS_IS'
+}
+
+/** Whether time is currently being counted for an item. */
+export enum ServiceSlaTrackingStatus {
+  /** The item reached a done status and tracking stopped. */
+  Done = 'DONE',
+  /** Tracking has not started. */
+  NotTracked = 'NOT_TRACKED',
+  /** Time is not counted because it is outside working hours. */
+  OutOfWorkingHours = 'OUT_OF_WORKING_HOURS',
+  /** Tracking is paused by a pause status. */
+  Paused = 'PAUSED',
+  /** Time is being counted. */
+  Running = 'RUNNING',
+  /** The tracking state could not be determined. */
+  Unknown = 'UNKNOWN'
+}
+
+/** Order of a list by time. */
+export enum ServiceSortOrder {
+  /** Oldest first. */
+  Asc = 'ASC',
+  /** Newest first. */
+  Desc = 'DESC'
+}
+
+/** Requester-facing status of a ticket. */
+export enum ServiceTicketStatus {
+  /** The ticket is open. */
+  Open = 'OPEN',
+  /** The ticket is resolved. */
+  Resolved = 'RESOLVED',
+  /** Waiting for the requester to respond. */
+  WaitingForResponse = 'WAITING_FOR_RESPONSE'
+}
+
+/** Kind of a ticket timeline entry. OTHER covers kinds that are not exposed yet. */
+export enum ServiceTicketTimelineEntryType {
+  /** A status or assignment change. */
+  Activity = 'ACTIVITY',
+  /** An activity from the old Service AI assistant. */
+  AiAssistant = 'AI_ASSISTANT',
+  /** A reply written by the old Service AI assistant. */
+  AiReply = 'AI_REPLY',
+  /** An entry from a custom user-created timeline item type. */
+  Custom = 'CUSTOM',
+  /** An MS Teams message, a Service AI agent reply, or a Service AI conversation */
+  CustomInternalApp = 'CUSTOM_INTERNAL_APP',
+  /** An email on the ticket. */
+  Email = 'EMAIL',
+  /** The form submission that opened the ticket. */
+  Form = 'FORM',
+  /** A record that other tickets were merged into this one. */
+  MergedTickets = 'MERGED_TICKETS',
+  /** An internal note. */
+  Note = 'NOTE',
+  /** A kind that is not exposed on its own yet. */
+  Other = 'OTHER',
+  /** A message sent through the portal. */
+  Portal = 'PORTAL'
+}
+
+/** A service user in the account. */
+export type ServiceUser = {
+  __typename?: 'ServiceUser';
+  /** When the service user was created. */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** Whether the service user is active. */
+  enabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the service user currently has an active API token. */
+  has_token?: Maybe<Scalars['Boolean']['output']>;
+  /** The ID of the service user. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The ID of the user who created this service user. */
+  invited_by_id?: Maybe<Scalars['ID']['output']>;
+  /** The last time the service user token was used for an API request. */
+  last_token_activity?: Maybe<Scalars['String']['output']>;
+  /** The display name of the service user. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The title/description of the service user. */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** A service user token result. */
+export type ServiceUserToken = {
+  __typename?: 'ServiceUserToken';
+  /** The ID of the service user. */
+  service_user_id?: Maybe<Scalars['ID']['output']>;
+  /** The API token. */
+  token?: Maybe<Scalars['String']['output']>;
+};
+
 /** Response type for detailed board permissions. Contains information about the permissions that were set. */
 export type SetBoardPermissionResponse = {
   __typename?: 'SetBoardPermissionResponse';
@@ -13326,6 +25198,59 @@ export type SetFormPasswordInput = {
   /** The password to set for the form. Must be at least 1 character long. */
   password: Scalars['String']['input'];
 };
+
+/** A vibe app shared as a community template */
+export type SharedTemplate = {
+  __typename?: 'SharedTemplate';
+  /** The date and time the template was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** Description of what the template does */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Number of times this template has been downloaded */
+  downloads?: Maybe<Scalars['Int']['output']>;
+  /** Unique identifier of the shared template */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Image URLs for this template */
+  images?: Maybe<Array<Scalars['String']['output']>>;
+  /** The kind of this template */
+  kind?: Maybe<SharedTemplateKind>;
+  /** Display name of the shared template */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The publication status of this template */
+  status?: Maybe<SharedTemplateStatus>;
+  /** Tags associated with this template */
+  tags?: Maybe<Array<Scalars['String']['output']>>;
+  /** The UI framework used by this template */
+  ui_framework: Scalars['String']['output'];
+  /** The date and time the template was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** The vibe variant of the template */
+  variant?: Maybe<Scalars['String']['output']>;
+};
+
+/** The kind of shared template */
+export enum SharedTemplateKind {
+  /** A marketplace template */
+  Marketplace = 'MARKETPLACE',
+  /** A remix template */
+  Remix = 'REMIX'
+}
+
+/** The publication status of a shared template */
+export enum SharedTemplateStatus {
+  /** Template has been archived */
+  Archived = 'ARCHIVED',
+  /** Template is a draft and not visible publicly */
+  Draft = 'DRAFT',
+  /** Template is awaiting review */
+  PendingReview = 'PENDING_REVIEW',
+  /** Template is published and publicly visible */
+  Published = 'PUBLISHED',
+  /** Template was rejected during review */
+  Rejected = 'REJECTED',
+  /** Template is unlisted and not discoverable */
+  Unlisted = 'UNLISTED'
+}
 
 /** A condition that evaluates a specific question answer against expected values. */
 export type ShowIfConditionInput = {
@@ -13351,6 +25276,19 @@ export type ShowIfRulesInput = {
   operator: ConditionOperator;
   /** A rule grouping one or more conditions. All conditions within a rule must be met for the rule to be satisfied. */
   rules: Array<ShowIfRuleInput>;
+};
+
+/** A point-in-time record of a snapshot status change. */
+export type SnapshotHistoryEntry = {
+  __typename?: 'SnapshotHistoryEntry';
+  /** The entity id (package id) of the snapshot. */
+  entity_id: Scalars['ID']['output'];
+  /** The date and time this history entry was recorded. */
+  recorded_at: Scalars['String']['output'];
+  /** The snapshot ID at the time this history entry was recorded. */
+  snapshot_id: Scalars['ID']['output'];
+  /** The status of the snapshot at the time this history entry was recorded. */
+  status: SnapshotStatus;
 };
 
 /** The possible statuses of a snapshot operation. */
@@ -13471,6 +25409,25 @@ export type SnippetSearchResult = {
   url?: Maybe<Scalars['String']['output']>;
 };
 
+/** A solution */
+export type Solution = {
+  __typename?: 'Solution';
+  /** appFeatureReferenceId of the solution */
+  appFeatureReferenceId?: Maybe<Scalars['String']['output']>;
+  /** Creation date of the solution */
+  createdAt?: Maybe<Scalars['String']['output']>;
+  /** Description of the solution */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Unique identifier for the solution */
+  id?: Maybe<Scalars['String']['output']>;
+  /** Thumbnail URL of the solution */
+  thumbnailUrl?: Maybe<Scalars['String']['output']>;
+  /** Name of the solution */
+  title?: Maybe<Scalars['String']['output']>;
+  /** Last update date of the solution */
+  updatedAt?: Maybe<Scalars['String']['output']>;
+};
+
 /** Direction for sorting items */
 export enum SortDirection {
   /** Ascending order */
@@ -13478,6 +25435,99 @@ export enum SortDirection {
   /** Descending order */
   Desc = 'DESC'
 }
+
+/** Sort order direction */
+export enum SortOrder {
+  /** Ascending order */
+  Asc = 'ASC',
+  /** Descending order */
+  Desc = 'DESC'
+}
+
+/** Metadata for a board that contributed results to a union aggregate query. */
+export type SourceBoardInfo = {
+  __typename?: 'SourceBoardInfo';
+  /** The board ID that contributed to the merged result. */
+  board_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A monday brain, as seen by the user a Sphera backend acts on behalf of. */
+export type SpheraBrain = {
+  __typename?: 'SpheraBrain';
+  /** The brain category. */
+  category?: Maybe<Scalars['String']['output']>;
+  /** When the brain was created. */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** What the brain is about. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** The brain id. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The brain name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** True for a private brain the user is not a member of: every other field is null. */
+  redacted?: Maybe<Scalars['Boolean']['output']>;
+  /** The user's role on the brain; null when they can only see it. */
+  role?: Maybe<SpheraBrainRole>;
+  /** Entity counts per type in the brain's library. Only set by sphera_public_brains. */
+  sources?: Maybe<Array<SpheraBrainSourceCount>>;
+  /** When the brain was last updated. */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** Who can see the brain. */
+  visibility?: Maybe<SpheraBrainVisibility>;
+};
+
+/** What connecting a brain to a Sphera team did. */
+export enum SpheraBrainConnectOutcome {
+  /** The brain was already connected; nothing changed. */
+  AlreadyConnected = 'ALREADY_CONNECTED',
+  /** The brain is now connected to the team. */
+  Connected = 'CONNECTED',
+  /** The brain is the team's own library; nothing changed. */
+  IsPrimary = 'IS_PRIMARY'
+}
+
+/** The on-behalf-of user's role on a brain. */
+export enum SpheraBrainRole {
+  /** Can edit the brain. */
+  Member = 'MEMBER',
+  /** Can edit the brain and manage its members. */
+  Owner = 'OWNER'
+}
+
+/** How many entities of one type a brain's library holds. */
+export type SpheraBrainSourceCount = {
+  __typename?: 'SpheraBrainSourceCount';
+  /** How many entities of this type the brain holds. */
+  count?: Maybe<Scalars['Int']['output']>;
+  /** The entity type, e.g. board, workdoc, meeting. */
+  entity_type?: Maybe<Scalars['String']['output']>;
+};
+
+/** Who can see a brain. */
+export enum SpheraBrainVisibility {
+  /** Only its members can see it. */
+  Private = 'PRIVATE',
+  /** Everyone in the account can see it. */
+  Public = 'PUBLIC'
+}
+
+/** One page of brains. */
+export type SpheraBrainsPage = {
+  __typename?: 'SpheraBrainsPage';
+  /** The brains on this page. */
+  brains?: Maybe<Array<SpheraBrain>>;
+  /** Pass as `cursor` to get the next page; null on the last page. */
+  next_cursor?: Maybe<Scalars['String']['output']>;
+};
+
+/** A brain linked to a Sphera team. */
+export type SpheraTeamBrain = {
+  __typename?: 'SpheraTeamBrain';
+  /** The linked brain. */
+  brain?: Maybe<SpheraBrain>;
+  /** True for the team's own library, which can't be disconnected. */
+  is_primary?: Maybe<Scalars['Boolean']['output']>;
+};
 
 /** A monday dev sprint. */
 export type Sprint = {
@@ -13587,6 +25637,21 @@ export type SqlDescribeSourceInput = {
   id: Scalars['String']['input'];
   /** Source type: board, materialized_view, data_view */
   type: Scalars['String']['input'];
+};
+
+/** A standalone board-type data view source. */
+export type StandaloneBoardDataViewSource = {
+  __typename?: 'StandaloneBoardDataViewSource';
+  /** The live columns of this source. Populated by the automapping query. */
+  columns?: Maybe<Array<DataViewSourceColumn>>;
+  /** The errors associated with this source. */
+  errors?: Maybe<Array<DataViewSourceError>>;
+  /** The column mappings for this source. */
+  mappings?: Maybe<Array<DataViewColumnMapping>>;
+  /** Whether this source has the main (items) or subitem relation type. */
+  relation_type?: Maybe<DataViewSourceRelationType>;
+  /** The source identifier. */
+  source_id?: Maybe<DataViewSourceId>;
 };
 
 /** The possible states for a board or item. */
@@ -13734,6 +25799,38 @@ export type StatusValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** Result of stopping a run-once workflow execution */
+export type StopWorkflowRunOnceResult = {
+  __typename?: 'StopWorkflowRunOnceResult';
+  /** Explanation when 'stopped' is false. For example, 'no_active_run_once' means no execution was in progress. */
+  reason?: Maybe<Scalars['String']['output']>;
+  /** Whether a running execution was successfully stopped. Returns false if no execution was active. */
+  stopped: Scalars['Boolean']['output'];
+};
+
+/** Preview of the Magic solution structure including boards, dashboards, forms and metadata. */
+export type StructurePreview = {
+  __typename?: 'StructurePreview';
+  /** List of boards that will be created in the solution. */
+  boards?: Maybe<Array<BoardPreview>>;
+  /** List of dashboards that will be created in the solution. */
+  dashboards?: Maybe<Array<DashboardPreview>>;
+  /** The folder ID where the solution is organized. Available after creation completes. */
+  folder_id?: Maybe<Scalars['ID']['output']>;
+  /** List of forms that will be created in the solution. */
+  forms?: Maybe<Array<FormPreview>>;
+  /** Link to install the app (sandbox accounts only). Available after creation completes. */
+  install_link?: Maybe<Scalars['String']['output']>;
+  /** The name of the product or solution being created. */
+  product_name?: Maybe<Scalars['String']['output']>;
+  /** Link to sign up for the app (sandbox accounts only). Available after creation completes. */
+  signup_link?: Maybe<Scalars['String']['output']>;
+  /** The ID of the workspace where the solution is created. */
+  workspace_id?: Maybe<Scalars['ID']['output']>;
+  /** Link to the workspace (tenant accounts only). Available after creation completes. */
+  workspace_link?: Maybe<Scalars['String']['output']>;
+};
+
 /** Object field type implementation */
 export type SubfieldsFieldType = FieldType & {
   __typename?: 'SubfieldsFieldType';
@@ -13767,6 +25864,47 @@ export type SubitemAnswerInput = {
   answers: Array<FormAnswerInput>;
 };
 
+/** A report about the monday API. */
+export type SubmitApiFeedbackInput = {
+  /** The details of the report, 1-3000 characters. Say what you tried, what you expected and what you got. For a feature_request, describe the action you need in monday product terms, and say whether you found a workaround and what it was. Do NOT include any personally identifiable information (PII) such as names, email addresses, phone numbers, or any other personal data. */
+  description: Scalars['String']['input'];
+  /** The error code you received, for example COMPLEXITY_BUDGET_EXHAUSTED. Up to 100 characters. */
+  error_code?: InputMaybe<Scalars['String']['input']>;
+  /** The schema coordinate the report is about, for example Mutation.reorder_items or Item.column_values. If the field does not exist, give the name you expected. Up to 200 characters. */
+  field_path?: InputMaybe<Scalars['String']['input']>;
+  /** The type of feedback: a bug, a feature request, a documentation problem, or general feedback. */
+  kind: ApiFeedbackKind;
+  /** What you did next after you hit the problem: gave up, did it in the monday UI, worked around it with other API calls, or something else. */
+  outcome?: InputMaybe<ApiFeedbackOutcome>;
+  /** The request_id from the extensions of the earlier API call's response that this report is about, if you have it. Up to 128 characters. */
+  request_id?: InputMaybe<Scalars['String']['input']>;
+  /** What you were trying to do, in plain words, for example "move an item to the top of its group". 1-200 characters. Do NOT include any personally identifiable information (PII) such as names, email addresses, phone numbers, or any other personal data. */
+  title: Scalars['String']['input'];
+};
+
+/** The result of submitting API feedback. */
+export type SubmitApiFeedbackResult = {
+  __typename?: 'SubmitApiFeedbackResult';
+  /** The id of this report. Give it when you follow up on the same report. */
+  feedback_id: Scalars['ID']['output'];
+  /** True when the report was accepted. */
+  success: Scalars['Boolean']['output'];
+};
+
+/** Result of the subscribe_teams_to_agent mutation. */
+export type SubscribeTeamsToAgentResult = {
+  __typename?: 'SubscribeTeamsToAgentResult';
+  /** Whether all teams were successfully subscribed to the agent. */
+  is_successful?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Result of the subscribe_users_to_agent mutation. */
+export type SubscribeUsersToAgentResult = {
+  __typename?: 'SubscribeUsersToAgentResult';
+  /** Whether all users were successfully subscribed to the agent. */
+  is_successful?: Maybe<Scalars['Boolean']['output']>;
+};
+
 /** Defines the type of the user's role as members of the object */
 export enum SubscriberKind {
   /** User will be added as an owner of the object, granting them full control permissions. */
@@ -13781,7 +25919,7 @@ export type SubscriptionDiscount = {
   discount_model_type: SubscriptionDiscountModelType;
   discount_type: SubscriptionDiscountType;
   /** The value of the discount in percentage (e.g. the value 80 refers to 80%) */
-  value: Scalars['Int']['output'];
+  value: Scalars['Float']['output'];
 };
 
 /** The information whether the discount is percentage or nominal */
@@ -13839,6 +25977,76 @@ export type SuccessResponse = {
   success?: Maybe<Scalars['Boolean']['output']>;
 };
 
+/** A suggested AI agent based on user activity patterns */
+export type SuggestedAgent = {
+  __typename?: 'SuggestedAgent';
+  /** Confidence score (0.0–1.0) that the user will benefit from this agent */
+  confidence?: Maybe<Scalars['Float']['output']>;
+  /** List of 3rd-party connectors this agent uses (e.g., Jira, Google Calendar) */
+  connectors?: Maybe<Array<Scalars['String']['output']>>;
+  /** A user-friendly explanation of why this agent is suggested */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Whether this agent should have web search capabilities */
+  include_web_search?: Maybe<Scalars['Boolean']['output']>;
+  /** The agent persona to show for this suggestion */
+  persona?: Maybe<SuggestionPersona>;
+  /** A hook/one-liner for the agent */
+  pitch?: Maybe<Scalars['String']['output']>;
+  /** A ready-to-use prompt for creating this agent via monday-agents */
+  seed_prompt?: Maybe<Scalars['String']['output']>;
+  /** The title of the suggested agent */
+  title?: Maybe<Scalars['String']['output']>;
+  /** List of triggers that define when this agent should run */
+  triggers?: Maybe<Array<SuggestedTrigger>>;
+};
+
+/** A trigger that defines when a suggested agent should run */
+export type SuggestedTrigger = {
+  __typename?: 'SuggestedTrigger';
+  /** Automations framework block reference ID for this trigger */
+  block_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** JSON-encoded field values matching the automations API format: { fieldKey: { value, fieldTypeReferenceId } } */
+  field_values?: Maybe<Scalars['String']['output']>;
+};
+
+/** The agent persona shown for a suggested agent */
+export type SuggestionPersona = {
+  __typename?: 'SuggestionPersona';
+  /** Avatar image URL */
+  avatar_url?: Maybe<Scalars['String']['output']>;
+  /** Card background color (hex) */
+  background_color?: Maybe<Scalars['String']['output']>;
+  /** Card banner image URL */
+  card_banner_url?: Maybe<Scalars['String']['output']>;
+  /** Persona gender */
+  gender?: Maybe<SuggestionPersonaGender>;
+  /** Persona id, the same as the agent-template id */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Persona display name */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+/** Gender of an agent persona */
+export enum SuggestionPersonaGender {
+  /** The persona is female */
+  Female = 'FEMALE',
+  /** The persona is male */
+  Male = 'MALE',
+  /** The persona is gender-neutral */
+  Neutral = 'NEUTRAL'
+}
+
+/** Result of re-syncing a vibe app install permitted workspaces */
+export type SyncWorkspacePermissionsResponse = {
+  __typename?: 'SyncWorkspacePermissionsResponse';
+  /** Human-readable description of the result */
+  message?: Maybe<Scalars['String']['output']>;
+  /** Why the permitted workspaces were or were not updated */
+  reason?: Maybe<WorkspacePermissionsSyncReason>;
+  /** Whether the permitted workspaces were updated */
+  success?: Maybe<Scalars['Boolean']['output']>;
+};
+
 /**
  * Input for creating table blocks.
  * ⚠️  RECOMMENDATION: Use add_content_to_doc_from_markdown with markdown tables instead for simpler table creation.
@@ -13855,7 +26063,7 @@ export type SuccessResponse = {
  * 1. Create the table and capture its ID.
  * 2. Read `content[0].cells` to get the cell ID matrix.
  * 3. Use bulk create blocks to create all the child blocks (e.g. textBlock, imageBlock) with `parentBlockId = matrix[row][col]`.
- *    Use `afterBlockId` only to order siblings within the same cell.
+ * Use `afterBlockId` only to order siblings within the same cell.
  */
 export type TableBlockInput = {
   /** The number of columns in the table */
@@ -14035,6 +26243,10 @@ export enum TaskStatus {
 /** A team of users. */
 export type Team = {
   __typename?: 'Team';
+  /** The agents the team is subscribed to, optionally filtered by one or more roles. */
+  agents: Array<AgentMembership>;
+  /** The team's creation date as an ISO 8601 string. */
+  created_at?: Maybe<Scalars['String']['output']>;
   /** The team's unique identifier. */
   id: Scalars['ID']['output'];
   /** Whether the team is a guest team */
@@ -14047,6 +26259,15 @@ export type Team = {
   picture_url?: Maybe<Scalars['String']['output']>;
   /** The users in the team. */
   users?: Maybe<Array<Maybe<User>>>;
+};
+
+
+/** A team of users. */
+export type TeamAgentsArgs = {
+  after_id?: InputMaybe<Scalars['ID']['input']>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  roles?: InputMaybe<Array<AgentMembershipRole>>;
 };
 
 
@@ -14066,6 +26287,17 @@ export type TeamUsersArgs = {
   newest_first?: InputMaybe<Scalars['Boolean']['input']>;
   non_active?: InputMaybe<Scalars['Boolean']['input']>;
   page?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** A team's assigned work schedule and time off schedule IDs */
+export type TeamAssignment = {
+  __typename?: 'TeamAssignment';
+  /** ID of the time off schedule assigned to this team */
+  company_time_off_id: Scalars['ID']['output'];
+  /** ID of the team */
+  team_id: Scalars['ID']['output'];
+  /** ID of the work schedule assigned to this team */
+  work_schedule_id: Scalars['ID']['output'];
 };
 
 export type TeamValue = ColumnValue & {
@@ -14093,6 +26325,47 @@ export type Template = {
   /** The template process unique identifier for async operations. */
   process_id?: Maybe<Scalars['String']['output']>;
 };
+
+/** Lifecycle status of a template installation async operation. */
+export enum TemplateInstallationStatus {
+  /** All boards fully ready. */
+  Complete = 'COMPLETE',
+  /** Duplication failed. Any partial boards were rolled back. */
+  Failed = 'FAILED',
+  /** Boards being created. */
+  InProgress = 'IN_PROGRESS',
+  /** Job queued, not yet started. */
+  Pending = 'PENDING'
+}
+
+/** Status of a template installation async operation. */
+export type TemplateInstallationStatusResult = {
+  __typename?: 'TemplateInstallationStatusResult';
+  /**
+   * Board IDs are populated incrementally during the metadata phase as each board
+   * is created, and complete by the time per-board content jobs start. Boards
+   * exist as empty shells (no items, broken mirror columns, no automations) until
+   * status is COMPLETE. Safe to store these IDs early, but do not read or write
+   * board content until COMPLETE.
+   */
+  board_ids: Array<Scalars['ID']['output']>;
+  /** Mapping of each source (template) board ID to the newly created board ID. */
+  board_ids_map: Array<BoardIdMapping>;
+  /** True iff status is COMPLETE. */
+  is_complete: Scalars['Boolean']['output'];
+  /** True iff status is FAILED. */
+  is_failed: Scalars['Boolean']['output'];
+  /** The process_id returned by use_template. */
+  process_id: Scalars['ID']['output'];
+  /** Lifecycle status (PENDING / IN_PROGRESS / COMPLETE / FAILED). */
+  status: TemplateInstallationStatus;
+};
+
+/** The type of template that can be created */
+export enum TemplateType {
+  ManagedTemplate = 'managed_template',
+  StandardTemplate = 'standard_template'
+}
 
 /** Text block formatting types. Controls visual appearance and semantic meaning. */
 export enum TextBlock {
@@ -14149,6 +26422,47 @@ export type TextValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** Full ThemeDefinition (used for extracted/custom themes). The radii/light/dark fields are JSON-encoded — radii must contain sm/md/lg/xl/2xl, and light/dark must contain the full ThemeColorTokens map. Validated server-side via resolveTheme. */
+export type ThemeDefinitionInput = {
+  /** Dark mode CSS token values (HSL strings keyed by CSS variable name) */
+  dark: Scalars['JSON']['input'];
+  /** Primary font family name */
+  font_family: Scalars['String']['input'];
+  /** Secondary font family name */
+  font_family_secondary: Scalars['String']['input'];
+  /** The theme identifier (e.g. extracted_<8-char-hash>) */
+  id: Scalars['ID']['input'];
+  /** Light mode CSS token values (HSL strings keyed by CSS variable name) */
+  light: Scalars['JSON']['input'];
+  /** Theme display name */
+  name: Scalars['String']['input'];
+  /** Border radius scale as a JSON object with sm/md/lg/xl/2xl CSS length values */
+  radii: Scalars['JSON']['input'];
+  /** Base border radius CSS length (e.g. "12px") */
+  radius: Scalars['String']['input'];
+};
+
+/** Theme selection input for app creation. Provide a full `definition` (extracted theme). */
+export type ThemeInput = {
+  /** Full ThemeDefinition for an extracted theme. */
+  definition?: InputMaybe<ThemeDefinitionInput>;
+};
+
+/** Thread metadata for a root message — present only when the message has at least one reply. */
+export type ThreadSessionMetadata = {
+  __typename?: 'ThreadSessionMetadata';
+  /** ISO 8601 timestamp of the most recent reply. */
+  last_reply_at?: Maybe<Scalars['ISO8601DateTime']['output']>;
+  /** IDs of the first up-to-5 distinct repliers, ordered by their earliest reply. */
+  participant_user_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** Number of non-deleted replies in the thread (≥1 when present). */
+  reply_count?: Maybe<Scalars['Int']['output']>;
+  /** ID of the root message this thread hangs off. */
+  root_message_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the thread container. */
+  thread_session_id?: Maybe<Scalars['ID']['output']>;
+};
+
 /** Effort and utilization for a single time bucket. */
 export type TimeBucket = {
   __typename?: 'TimeBucket';
@@ -14173,6 +26487,114 @@ export enum TimeGranularity {
   /** Year-level buckets. */
   Years = 'YEARS'
 }
+
+/** A named time off schedule with all its non-working date entries */
+export type TimeOff = {
+  __typename?: 'TimeOff';
+  /** ISO 8601 timestamp when this record was created */
+  created_at: Scalars['Date']['output'];
+  /** ID of the user who created this time off schedule, null if system-generated */
+  created_by?: Maybe<Scalars['ID']['output']>;
+  /** All non-working date entries in this time off schedule */
+  entries: Array<TimeOffEntry>;
+  /** Whether any users are currently assigned to this time off schedule */
+  has_assignments: Scalars['Boolean']['output'];
+  /** Unique identifier of the time off schedule */
+  id: Scalars['ID']['output'];
+  /** Whether this is the account-level default time off schedule */
+  is_default: Scalars['Boolean']['output'];
+  /** Display name of the time off schedule */
+  name: Scalars['String']['output'];
+  /** ISO 8601 timestamp when this record was last updated */
+  updated_at: Scalars['Date']['output'];
+};
+
+/** Result of a time off schedule delete operation */
+export type TimeOffDeleteResult = {
+  __typename?: 'TimeOffDeleteResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** ID of the deleted time off schedule, null if the operation failed */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+};
+
+/** A non-working date entry within a time off schedule */
+export type TimeOffEntry = {
+  __typename?: 'TimeOffEntry';
+  /** ISO 8601 timestamp when this record was created */
+  created_at: Scalars['Date']['output'];
+  /** ID of the user who created this entry */
+  created_by: Scalars['ID']['output'];
+  /** End date of the non-working period in YYYY-MM-DD format */
+  end: Scalars['String']['output'];
+  /** Unique identifier of the time off entry */
+  id: Scalars['ID']['output'];
+  /** Display name for this time off entry */
+  name: Scalars['String']['output'];
+  /** Start date of the non-working period in YYYY-MM-DD format */
+  start: Scalars['String']['output'];
+  /** ID of the time off schedule this entry belongs to */
+  time_off_id: Scalars['ID']['output'];
+  /** Type of the time off entry */
+  type?: Maybe<TimeOffEntryKind>;
+  /** ISO 8601 timestamp when this record was last updated */
+  updated_at: Scalars['Date']['output'];
+};
+
+/** Result of a time off entry delete operation */
+export type TimeOffEntryDeleteResult = {
+  __typename?: 'TimeOffEntryDeleteResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** ID of the deleted time off entry, null only if an internal error prevented identification */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+};
+
+/** A non-working date entry to create inline with a time off schedule */
+export type TimeOffEntryInput = {
+  /** End date of the non-working period in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  end: Scalars['String']['input'];
+  /** Display name for this time off entry */
+  name: Scalars['String']['input'];
+  /** Start date of the non-working period in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  start: Scalars['String']['input'];
+  /** Type of the time off entry. Defaults to CUSTOM when omitted. */
+  type?: InputMaybe<TimeOffEntryKind>;
+};
+
+/** Type of a time off entry */
+export enum TimeOffEntryKind {
+  /** A custom non-working date entry */
+  Custom = 'CUSTOM',
+  /** A public holiday */
+  Holiday = 'HOLIDAY'
+}
+
+/** Result of a time off entry create or update operation */
+export type TimeOffEntryResult = {
+  __typename?: 'TimeOffEntryResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** The created or updated time off entry, null if the operation failed */
+  time_off_entry?: Maybe<TimeOffEntry>;
+};
+
+/** Result of a time off schedule create or update operation */
+export type TimeOffResult = {
+  __typename?: 'TimeOffResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** The created or updated time off schedule, null if the operation failed */
+  time_off?: Maybe<TimeOff>;
+};
 
 /** Header for a time period (label and date range). */
 export type TimePeriodHeader = {
@@ -14269,12 +26691,75 @@ export type TimelineItem = {
   id?: Maybe<Scalars['ID']['output']>;
   /** The item that the timeline item is on. */
   item?: Maybe<Item>;
+  /** Type-specific metadata for the timeline item. Populated based on the timeline item type. */
+  metadata?: Maybe<TimelineItemMetadata>;
   /** The title of the timeline item. */
   title?: Maybe<Scalars['String']['output']>;
   type?: Maybe<Scalars['String']['output']>;
   /** The user who created the timeline item. */
   user?: Maybe<User>;
 };
+
+/** Kind of timeline item. */
+export enum TimelineItemKind {
+  /** General activity */
+  Activity = 'activity',
+  /** AI assistant interaction */
+  AiAssistant = 'aiAssistant',
+  /** AI-generated reply */
+  AiReply = 'aiReply',
+  /** AI-generated summary */
+  AiSummary = 'aiSummary',
+  /** Campaign event */
+  Campaigns = 'campaigns',
+  /** Custom activity */
+  Custom = 'custom',
+  /** Custom internal app interaction */
+  CustomInternalApp = 'customInternalApp',
+  /** Demo email */
+  DemoEmail = 'demoEmail',
+  /** Email communication */
+  Email = 'email',
+  /** Form submission */
+  Form = 'form',
+  /** Google Calendar event */
+  GoogleCalendar = 'googleCalendar',
+  /** Meeting */
+  Meeting = 'meeting',
+  /** Merged tickets */
+  MergedTickets = 'mergedTickets',
+  /** Note */
+  Note = 'note',
+  /** Outlook Calendar event */
+  OutlookCalendar = 'outlookCalendar',
+  /** Outreach expert phone call */
+  OutreachExpertPhoneCall = 'outreachExpertPhoneCall',
+  /** outreachExpertPhoneCallV2 */
+  OutreachExpertPhoneCallV2 = 'outreachExpertPhoneCallV2',
+  /** Phone call */
+  PhoneCall = 'phoneCall',
+  /** Portal interaction */
+  Portal = 'portal',
+  /** Portfolio status update */
+  PortfolioStatus = 'portfolio_status',
+  /** Sequences email */
+  SequencesEmail = 'sequencesEmail',
+  /** Video meeting */
+  VideoMeeting = 'videoMeeting',
+  /** Zoom meeting */
+  Zoom = 'zoom'
+}
+
+/** Type-specific metadata union for timeline items. */
+export type TimelineItemMetadata = EmailTimelineItemMetadata;
+
+/** Product kind that owns the timeline item. */
+export enum TimelineItemProductKind {
+  /** CRM product */
+  Crm = 'crm',
+  /** Service product */
+  Service = 'service'
+}
 
 export type TimelineItemTimeRange = {
   /** End time */
@@ -14327,6 +26812,34 @@ export type TimelineValue = ColumnValue & {
   visualization_type?: Maybe<Scalars['String']['output']>;
 };
 
+/** Paginated list of time off schedules, each with all their entries */
+export type TimesOffPage = {
+  __typename?: 'TimesOffPage';
+  /** Opaque cursor for fetching the next page, null when no more pages exist */
+  cursor?: Maybe<Scalars['String']['output']>;
+  /** Time off schedules in this page */
+  time_offs: Array<TimeOff>;
+};
+
+/** Parameters for toggling a reaction on a message. */
+export type ToggleReactionInput = {
+  /** ID of the channel containing the message. */
+  channel_id: Scalars['ID']['input'];
+  /** Emoji character to toggle on the message (e.g. "👍"). Adding it again removes it. */
+  emoji: Scalars['String']['input'];
+  /** UUID of the message to react to. */
+  message_id: Scalars['ID']['input'];
+};
+
+/** Result of toggling a reaction on a message. */
+export type ToggleReactionResult = {
+  __typename?: 'ToggleReactionResult';
+  /** True if the reaction was added; false if it was removed. */
+  added?: Maybe<Scalars['Boolean']['output']>;
+  /** Updated aggregate for this emoji after the toggle. */
+  summary?: Maybe<ReactionSummary>;
+};
+
 /** Token usage details from AI request */
 export type TokenUsage = {
   __typename?: 'TokenUsage';
@@ -14336,6 +26849,24 @@ export type TokenUsage = {
   prompt_tokens?: Maybe<Scalars['Int']['output']>;
   /** Total tokens used in the request */
   total_tokens?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Decision for a tool call requiring human approval */
+export enum ToolCallDecision {
+  /** The tool call is approved for execution */
+  Approved = 'APPROVED',
+  /** The tool call is rejected and will not execute */
+  Rejected = 'REJECTED'
+}
+
+/** Input for responding to a tool call that requires human input */
+export type ToolCallResponseInput = {
+  /** Whether to approve or reject the tool call */
+  decision: ToolCallDecision;
+  /** Additional data to pass to the tool execution (merged with tool input) */
+  payload?: InputMaybe<Scalars['JSON']['input']>;
+  /** The ID of the tool call to respond to */
+  tool_call_id: Scalars['String']['input'];
 };
 
 /** MCP tool execution event */
@@ -14378,6 +26909,29 @@ export type ToolEventsPage = {
   tool_events?: Maybe<Array<ToolEvent>>;
 };
 
+/** Input for saving the field configuration of an integration block instance */
+export type ToolFieldsConfiguredInput = {
+  /** The ID of the AI app */
+  ai_app_id: Scalars['ID']['input'];
+  /** The ID of the block instance being configured */
+  block_instance_id: Scalars['ID']['input'];
+  /** The chosen values per inbound field key. An empty object lifts every constraint. */
+  field_value_scopes: Scalars['JSON']['input'];
+  /** The ID of the CTA message being answered (optional when configuring from settings) */
+  message_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Result of saving an integration block instance field configuration */
+export type ToolFieldsConfiguredResult = {
+  __typename?: 'ToolFieldsConfiguredResult';
+  /** The ID of the AI app */
+  ai_app_id?: Maybe<Scalars['ID']['output']>;
+  /** The ID of the configured block instance */
+  block_instance_id?: Maybe<Scalars['ID']['output']>;
+  /** The normalized scopes that were persisted, after dropping unknown fields and capping entries */
+  field_value_scopes: Scalars['JSON']['output'];
+};
+
 /** A topic discussed during a meeting. */
 export type Topic = {
   __typename?: 'Topic';
@@ -14400,6 +26954,38 @@ export type TranscriptEntry = {
   start_time: Scalars['Float']['output'];
   /** The transcribed text content. */
   text: Scalars['String']['output'];
+};
+
+/** Result of the transfer_agent_ownership mutation. */
+export type TransferAgentOwnershipResult = {
+  __typename?: 'TransferAgentOwnershipResult';
+  /** Whether the ownership transfer completed successfully. */
+  is_successful?: Maybe<Scalars['Boolean']['output']>;
+  /** The failure reason, or null when the transfer succeeded. */
+  reason?: Maybe<Scalars['String']['output']>;
+};
+
+/** The type of transformation to apply to the workflow variable's value */
+export enum TransformationType {
+  /** Applies to array of values. On runtime will resolve placeholder values to create a new array */
+  Array = 'ARRAY',
+  /** Converts a string to date */
+  Date = 'DATE',
+  /** Will use the value as is */
+  Direct = 'DIRECT',
+  /** Applies to numeric values with arithmetic operations. On runtime will calcualte the expression to a numeric value */
+  DynamicNumber = 'DYNAMIC_NUMBER',
+  /** Applies to string values with placeholders. On runtime will resolve the placeholder's values to create a new string */
+  DynamicText = 'DYNAMIC_TEXT',
+  /** Converts a string to a date including the hour */
+  Hour = 'HOUR'
+}
+
+/** Result of checking eligibility to transition a vibe app to external mode */
+export type TransitionToExternalEligibility = {
+  __typename?: 'TransitionToExternalEligibility';
+  /** Whether the current user may publish this app to the public web — they hold the account permission, the account's plan allows public sharing, and they own all boards connected to this app */
+  is_eligible?: Maybe<Scalars['Boolean']['output']>;
 };
 
 /** Represents a single automation trigger event */
@@ -14425,6 +27011,8 @@ export type TriggerEvent = {
   hostInstanceId?: Maybe<Scalars['String']['output']>;
   /** Host type on which the automation is executed */
   hostType?: Maybe<Scalars['String']['output']>;
+  /** Whether the trigger was fired as part of a test run */
+  is_test_run?: Maybe<Scalars['Boolean']['output']>;
   /** Reignition subscription ID if trigger was reignited */
   reignitionSubscriptionId?: Maybe<Scalars['String']['output']>;
   /** Duration of the trigger in milliseconds */
@@ -14492,11 +27080,63 @@ export type TriggerEventsPage = {
   triggerEvents?: Maybe<Array<TriggerEvent>>;
 };
 
+/** An example value for one trigger field */
+export type TriggerExampleFieldValue = {
+  __typename?: 'TriggerExampleFieldValue';
+  /** The key to use in field_values */
+  field_key: Scalars['String']['output'];
+  /** The example value as a JSON string; parse it to get the value to put under field_key */
+  value_json: Scalars['String']['output'];
+};
+
+/** Schema description for a trigger field that accepts a structured JSON value */
+export type TriggerFieldSchema = {
+  __typename?: 'TriggerFieldSchema';
+  /** The key to use in field_values when calling add_trigger_to_agent */
+  field_key: Scalars['String']['output'];
+  /** Human-readable description of the expected JSON shape for this field */
+  value_schema: Scalars['String']['output'];
+};
+
+/** A field required when adding this trigger — either a selection field (e.g. board picker) or one set inline from its value schema */
+export type TriggerRequiredField = {
+  __typename?: 'TriggerRequiredField';
+  /** Field keys that must be provided before this field — resolve them in order */
+  depends_on: Array<Scalars['String']['output']>;
+  /** The key to use in field_values */
+  field_key: Scalars['String']['output'];
+  /** Whether this field can be omitted */
+  optional: Scalars['Boolean']['output'];
+  /** When true, build the value from this field key's field_schemas entry and pass it in field_values — it has no remote options to resolve */
+  set_inline?: Maybe<Scalars['Boolean']['output']>;
+};
+
 /** Result of unassigning owners from a department. */
 export type UnassignDepartmentOwnerResult = {
   __typename?: 'UnassignDepartmentOwnerResult';
   /** The user IDs of the owners that were unassigned from the department. */
   unassigned_users?: Maybe<Array<User>>;
+};
+
+/** A user that could not be created, returning the original input and failure reason. */
+export type UncreatedUser = {
+  __typename?: 'UncreatedUser';
+  /** Whether the email is confirmed. */
+  confirmed_email?: Maybe<Scalars['Boolean']['output']>;
+  /** The email for the user. */
+  email?: Maybe<Scalars['String']['output']>;
+  /** The kind of user to create. */
+  kind?: Maybe<Scalars['String']['output']>;
+  /** The name for the user. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** Photo URL for the user (HTTPS only). */
+  photo_url?: Maybe<Scalars['String']['output']>;
+  /** The reason the user could not be created. */
+  reason?: Maybe<Scalars['String']['output']>;
+  /** The activation status for the user. */
+  status?: Maybe<UserStatus>;
+  /** The title for the user. */
+  title?: Maybe<Scalars['String']['output']>;
 };
 
 /** Result of an undo operation */
@@ -14506,6 +27146,27 @@ export type UndoResult = {
   message?: Maybe<Scalars['String']['output']>;
   /** Whether the undo was successfully initiated */
   success?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Result of removing an agent from the saved list */
+export type UnsaveAgentResult = {
+  __typename?: 'UnsaveAgentResult';
+  /** The agent user id of the agent that was removed from the saved list */
+  agent_user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Result of the unsubscribe_teams_from_agent mutation. */
+export type UnsubscribeTeamsFromAgentResult = {
+  __typename?: 'UnsubscribeTeamsFromAgentResult';
+  /** Whether all teams were successfully unsubscribed from the agent. */
+  is_successful?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Result of the unsubscribe_users_from_agent mutation. */
+export type UnsubscribeUsersFromAgentResult = {
+  __typename?: 'UnsubscribeUsersFromAgentResult';
+  /** Whether all users were successfully unsubscribed from the agent. */
+  is_successful?: Maybe<Scalars['Boolean']['output']>;
 };
 
 export type UnsupportedValue = ColumnValue & {
@@ -14523,6 +27184,31 @@ export type UnsupportedValue = ColumnValue & {
   /** The column's raw value in JSON format. */
   value?: Maybe<Scalars['JSON']['output']>;
 };
+
+/** A user that could not be updated, returning the original input and failure reason. */
+export type UnupdatedUser = {
+  __typename?: 'UnupdatedUser';
+  /** The user ID that failed to update. */
+  id: Scalars['ID']['output'];
+  /** The name that was requested. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The photo URL that was requested. */
+  photo_url?: Maybe<Scalars['String']['output']>;
+  /** The reason the user could not be updated. */
+  reason?: Maybe<Scalars['String']['output']>;
+  /** The status that was requested. */
+  status?: Maybe<UpdatableUserStatus>;
+  /** The title that was requested. */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+/** Activation status values that can be set via mutations. */
+export enum UpdatableUserStatus {
+  /** The user is active. */
+  Active = 'ACTIVE',
+  /** The user is deactivated. */
+  Inactive = 'INACTIVE'
+}
 
 /** An update. */
 export type Update = {
@@ -14563,6 +27249,32 @@ export type UpdateViewersArgs = {
   page?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** Input for updating an AI agent — all fields are optional; only provided fields are changed */
+export type UpdateAgentInput = {
+  /** App-feature MCP servers to append to the agent. MCP tools already on the agent are kept; a server already on the agent is skipped. A server that still needs a connection is saved switched off — the user connects it and switches it on in the agent's Tools panel. Read mcp_tools on the result for each server's enabled state. */
+  add_mcp_tools?: InputMaybe<Array<AgentAppFeatureMcpToolAddInput>>;
+  /** The LLM model the agent should use */
+  agent_model?: InputMaybe<AgentModel>;
+  /** The extended-thinking level the agent should use (omit / null = no thinking; Claude Opus 5.5 and Sonnet 5.5 always think and runs null at LOW) */
+  agent_thinking_level?: InputMaybe<AgentThinkingLevel>;
+  /** Behavior mode key to configure, or null to clear it */
+  behavior_mode_key?: InputMaybe<Scalars['String']['input']>;
+  /** Agent-level identity, tone, and guardrails in markdown. Available when agent jobs with instructions are enabled. */
+  identity?: InputMaybe<Scalars['String']['input']>;
+  /** The display name of the agent */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** Legacy alias for identity, in markdown format */
+  plan?: InputMaybe<Scalars['String']['input']>;
+  /** Policies to enable or disable on agent tools (e.g. requires_approval) */
+  policies?: InputMaybe<Array<AgentPolicyPatchInput>>;
+  /** Turn proactiveness on or off: when on, the agent keeps an eye on its boards and brings the owner what needs their attention */
+  proactiveness_enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The role of the agent */
+  role?: InputMaybe<Scalars['String']['input']>;
+  /** A description of the agent role */
+  role_description?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Result of a single allocation update operation */
 export type UpdateAllocationResult = {
   __typename?: 'UpdateAllocationResult';
@@ -14578,14 +27290,14 @@ export type UpdateAllocationResult = {
 
 /** Input for updating an app feature with its associated data and release information. */
 export type UpdateAppFeatureInput = {
-  /** The app feature data to update. This structure is dynamic and depends on the different app feature types. */
+  /** The app feature data to update. Structure is dynamic per feature type. Any iconUrl/logoUrl/thumbnailUrl (including nested under headerConfig) must be an HTTPS URL or Vibe icon name. */
   data?: InputMaybe<Scalars['JSON']['input']>;
   /** The deployment data to update. https://developer.monday.com/apps/docs/deploy-your-app */
   deployment?: InputMaybe<AppFeatureReleaseInput>;
 };
 
-/** Input for updating an existing app. Creates draft version for live apps. */
-export type UpdateAppInput = {
+/** Input for updating an existing app with string permission scopes. Creates draft version for live apps. */
+export type UpdateAppInputV2 = {
   /** Array of user IDs with access (replaces existing collaborators) */
   collaborators?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Detailed description of the app */
@@ -14595,7 +27307,7 @@ export type UpdateAppInput = {
   /** The display name of the app */
   name?: InputMaybe<Scalars['String']['input']>;
   /** Array of permission scopes (replaces existing permissions) */
-  permissions?: InputMaybe<Array<AppPermission>>;
+  permissions?: InputMaybe<Array<Scalars['String']['input']>>;
   /** URL-friendly identifier (only settable if app has no existing slug) */
   slug?: InputMaybe<Scalars['String']['input']>;
   /** Webhook endpoint URL */
@@ -14623,6 +27335,71 @@ export type UpdateBoardHierarchyResult = {
   message?: Maybe<Scalars['String']['output']>;
   /** Whether the operation was successful */
   success: Scalars['Boolean']['output'];
+};
+
+/** Input for updating a single board's inferred metadata */
+export type UpdateBoardInferredMetadataInput = {
+  /** The ID of the board to update */
+  board_id: Scalars['ID']['input'];
+  /** The custom terminology for items in this board */
+  item_type: Scalars['String']['input'];
+};
+
+/** Result of a single board inferred metadata update within a bulk operation */
+export type UpdateBoardInferredMetadataResult = {
+  __typename?: 'UpdateBoardInferredMetadataResult';
+  /** The ID of the board that was updated */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** Error message if the update failed */
+  error?: Maybe<Scalars['String']['output']>;
+  /** The updated inferred metadata for the board */
+  inferred_metadata?: Maybe<BoardInferredMetadata>;
+  /** Whether the update succeeded */
+  success?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Input for updating a single board's manual metadata */
+export type UpdateBoardManualMetadataInput = {
+  /** The ID of the board to update */
+  board_id: Scalars['ID']['input'];
+  /** Markdown content describing the board */
+  board_md: Scalars['String']['input'];
+};
+
+/** Result of a single board manual metadata update within a bulk operation */
+export type UpdateBoardManualMetadataResult = {
+  __typename?: 'UpdateBoardManualMetadataResult';
+  /** The ID of the board that was updated */
+  board_id?: Maybe<Scalars['ID']['output']>;
+  /** Error message if the update failed */
+  error?: Maybe<Scalars['String']['output']>;
+  /** The updated manual metadata for the board */
+  manual_metadata?: Maybe<BoardManualMetadata>;
+  /** Whether the update succeeded */
+  success?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Input for updating mutable fields of an existing custom agent */
+export type UpdateCustomAgentInput = {
+  /** The ID of the custom agent to update. Optional when the agent updates itself (inferred from the calling agent identity). */
+  agent_id?: InputMaybe<Scalars['ID']['input']>;
+  /** New custom avatar URL (HTTPS) for the agent. */
+  avatar_url?: InputMaybe<Scalars['String']['input']>;
+  /** New HTTPS callback URL for agent event notifications. Only valid for CUSTOM_AGENT type. */
+  callback_url?: InputMaybe<Scalars['String']['input']>;
+  /** New display name for the agent */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** When true, send a signed test request to callback_url before saving it and fail with WEBHOOK_TEST_FAILED if it does not pass. Requires agent_id and callback_url. Omit to keep the previous behavior. */
+  test_webhook?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Payload returned after updating a custom agent */
+export type UpdateCustomAgentPayload = {
+  __typename?: 'UpdateCustomAgentPayload';
+  /** Custom-agent only — new secret used to sign callback requests, returned when a callback_url is set/updated. Never logged. */
+  signing_secret?: Maybe<Scalars['String']['output']>;
+  /** Whether the update was successful */
+  success?: Maybe<Scalars['Boolean']['output']>;
 };
 
 /** Options for updating a department. */
@@ -14733,6 +27510,13 @@ export type UpdateLifecycleSubscriptionsInput = {
   lifecycle_events: Array<LifecycleEventInput>;
 };
 
+/** Result of updating marketplace template data */
+export type UpdateMarketplaceDataResult = {
+  __typename?: 'UpdateMarketplaceDataResult';
+  /** The share token of the updated marketplace template */
+  share_token?: Maybe<Scalars['String']['output']>;
+};
+
 export type UpdateMention = {
   /** The object id. */
   id: Scalars['ID']['input'];
@@ -14773,6 +27557,8 @@ export type UpdateObjectSchemaColumnInput = {
   opt_out_by_default?: InputMaybe<Scalars['Boolean']['input']>;
   /** Policy rules controlling what can be done with the column */
   policy?: InputMaybe<ColumnPolicyInput>;
+  /** For mirror/lookup columns only: the column type this mirror displays. May be any column type except another mirror/lookup (mirror-to-mirror is not supported). */
+  sub_type?: InputMaybe<ColumnType>;
   /** The column title */
   title?: InputMaybe<Scalars['String']['input']>;
 };
@@ -14817,6 +27603,16 @@ export type UpdatePriorityPromptResponse = {
   __typename?: 'UpdatePriorityPromptResponse';
   /** Whether the update succeeded */
   success?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Input for updating an existing PTO entry */
+export type UpdatePtoEntryInput = {
+  /** New end date in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  end?: InputMaybe<Scalars['String']['input']>;
+  /** ID of the PTO entry to update */
+  id: Scalars['ID']['input'];
+  /** New start date in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  start?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type UpdateQuestionInput = {
@@ -14866,6 +27662,36 @@ export type UpdateTaskInput = {
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
+/**
+ * Response type for updating multiple teams' board roles. Contains information
+ * about which teams were successfully updated and which failed.
+ */
+export type UpdateTeamsBoardRoleResponse = {
+  __typename?: 'UpdateTeamsBoardRoleResponse';
+  /** List of failed team updates with error details. */
+  failed_teams: Array<FailedTeamBoardRoleUpdate>;
+  /** List of IDs of teams whose board roles were successfully updated. */
+  successful_team_ids: Array<Scalars['ID']['output']>;
+};
+
+/** Input for updating an existing time off entry */
+export type UpdateTimeOffEntryInput = {
+  /** New end date in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  end?: InputMaybe<Scalars['String']['input']>;
+  /** ID of the time off entry to update */
+  id: Scalars['ID']['input'];
+  /** New display name for the time off entry */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** New start date in YYYY-MM-DD format; must be within 1 year in the past and 20 years in the future */
+  start?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Input for updating an existing time off schedule. Entries are managed via the dedicated time off entry mutations (create_time_off_entry, update_time_off_entry, delete_time_off_entry). */
+export type UpdateTimeOffInput = {
+  /** New display name for the time off schedule */
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Error that occurred while updating users attributes. */
 export type UpdateUserAttributesError = {
   __typename?: 'UpdateUserAttributesError';
@@ -14891,6 +27717,28 @@ export type UpdateUserAttributesResult = {
   updated_users?: Maybe<Array<User>>;
 };
 
+/** Input for updating a single user. */
+export type UpdateUserInput = {
+  /** The user ID to update. */
+  id: Scalars['ID']['input'];
+  /** New name for the user. */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** New photo URL for the user (HTTPS only). */
+  photo_url?: InputMaybe<Scalars['String']['input']>;
+  /** New activation status (ACTIVE or INACTIVE). */
+  status?: InputMaybe<UpdatableUserStatus>;
+  /** New title for the user. */
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A user ID paired with the profile picture URL to set for that user. */
+export type UpdateUserProfilePictureInput = {
+  /** The ID of the user whose profile picture will be updated. */
+  id: Scalars['ID']['input'];
+  /** The new profile picture URL. Must be an absolute HTTPS URL. */
+  photo_url: Scalars['String']['input'];
+};
+
 /**
  * Response type for updating multiple users' board roles. Contains information
  * about which users were successfully updated and which failed.
@@ -14901,6 +27749,24 @@ export type UpdateUsersBoardRoleResponse = {
   failed_users: Array<FailedUserBoardRoleUpdate>;
   /** List of IDs of users whose board roles were successfully updated. */
   successful_user_ids: Array<Scalars['ID']['output']>;
+};
+
+/** Result of updating the profile picture of multiple users. */
+export type UpdateUsersProfilePictureResult = {
+  __typename?: 'UpdateUsersProfilePictureResult';
+  /** Users whose profile picture could not be updated. */
+  failed_to_update?: Maybe<Array<FailedUserProfilePicture>>;
+  /** Users whose profile picture was successfully updated. */
+  updated_users?: Maybe<Array<User>>;
+};
+
+/** Result of updating multiple users. */
+export type UpdateUsersResult = {
+  __typename?: 'UpdateUsersResult';
+  /** Users that could not be updated. */
+  unupdated_users?: Maybe<Array<UnupdatedUser>>;
+  /** Successfully updated users. */
+  updated_users?: Maybe<Array<User>>;
 };
 
 /** Error that occurred during updating users role. */
@@ -14930,6 +27796,26 @@ export type UpdateUsersRoleResult = {
   errors?: Maybe<Array<UpdateUsersRoleError>>;
   /** The users that were updated. */
   updated_users?: Maybe<Array<User>>;
+};
+
+/** Input for updating an existing widgets surface via LLM regeneration. */
+export type UpdateWidgetsSurfaceInput = {
+  /** Optional sample data for the data source, used to guide generation. */
+  data_sample?: InputMaybe<Scalars['JSON']['input']>;
+  /** JSON Schema (JSONSchema7 format) used as the data structure source for widget generation. If omitted, the previously persisted data_structure is used. */
+  data_structure?: InputMaybe<Scalars['JSON']['input']>;
+  /** Metadata associated with the update request. */
+  metadata?: InputMaybe<Scalars['JSON']['input']>;
+  /** Natural-language instruction describing the desired changes to the widgets surface. */
+  prompt: Scalars['String']['input'];
+};
+
+/** Input for updating an existing work schedule */
+export type UpdateWorkScheduleInput = {
+  /** Updated per-weekday working hours */
+  days?: InputMaybe<Array<WorkScheduleDayInput>>;
+  /** New display name for the work schedule */
+  name?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Input for updating a workflow created from a template */
@@ -15027,6 +27913,25 @@ export type UploadPartInput = {
   part_number: Scalars['Int']['input'];
 };
 
+/** A file uploaded to a Magic thread session, with a presigned download URL. */
+export type UploadedFile = {
+  __typename?: 'UploadedFile';
+  /** ISO timestamp when the file was stored. */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** ISO timestamp when text extraction completed (if applicable). */
+  extracted_at?: Maybe<Scalars['String']['output']>;
+  /** Artifact id for the uploaded file. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Detected MIME type. */
+  mime_type?: Maybe<Scalars['String']['output']>;
+  /** Original file name. */
+  original_name?: Maybe<Scalars['String']['output']>;
+  /** File size in bytes. */
+  size_bytes?: Maybe<Scalars['Int']['output']>;
+  /** Presigned URL for downloading the file. */
+  url?: Maybe<Scalars['String']['output']>;
+};
+
 /** The result of upserting entity ID mappings. */
 export type UpsertEntityIdMappingsResult = {
   __typename?: 'UpsertEntityIdMappingsResult';
@@ -15036,7 +27941,44 @@ export type UpsertEntityIdMappingsResult = {
   success?: Maybe<Scalars['Boolean']['output']>;
 };
 
-/** A monday.com user. */
+/** Result of upsert_job_on_agent, including stable ids for every written trigger. */
+export type UpsertJobOnAgentResult = {
+  __typename?: 'UpsertJobOnAgentResult';
+  /** The id of the created or updated job */
+  job_id: Scalars['ID']['output'];
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** Number of triggers created or updated under the job */
+  trigger_count: Scalars['Int']['output'];
+  /** Triggers created or updated by this call. */
+  triggers: Array<UpsertedJobTrigger>;
+};
+
+/** Result of upsert_trigger_on_job — the resulting trigger id, owning job id and workflow node position. */
+export type UpsertTriggerOnJobResult = {
+  __typename?: 'UpsertTriggerOnJobResult';
+  /** The id of the job that owns the trigger */
+  job_id: Scalars['ID']['output'];
+  /** The workflow node position of the trigger */
+  node_id: Scalars['ID']['output'];
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** The id of the created or updated trigger */
+  trigger_id: Scalars['ID']['output'];
+};
+
+/** A trigger created or updated by upsert_job_on_agent. */
+export type UpsertedJobTrigger = {
+  __typename?: 'UpsertedJobTrigger';
+  /** Id of the job that owns the trigger. */
+  job_id: Scalars['ID']['output'];
+  /** Workflow node position of the trigger. */
+  node_id: Scalars['ID']['output'];
+  /** Stable id of the written trigger. */
+  trigger_id: Scalars['ID']['output'];
+};
+
+/** A monday user. Data Hub knows only the id; the other fields come from monday. */
 export type User = {
   __typename?: 'User';
   /** The user's account. */
@@ -15047,6 +27989,8 @@ export type User = {
   account_products?: Maybe<Array<AccountProduct>>;
   /** Activity log entries for the user */
   activity_logs?: Maybe<UserActivityLogsPage>;
+  /** The agents the user is a member of, optionally filtered by one or more roles. */
+  agents: Array<AgentMembership>;
   /** The BigBrain visitor ID associated with the user. */
   bb_visitor_id: Scalars['ID']['output'];
   /** The date and time when the user became active. */
@@ -15110,18 +28054,31 @@ export type User = {
 };
 
 
-/** A monday.com user. */
+/** A monday user. Data Hub knows only the id; the other fields come from monday. */
 export type UserActivity_LogsArgs = {
   board_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  correlation_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   cursor?: InputMaybe<Scalars['String']['input']>;
+  entities?: InputMaybe<Array<Scalars['String']['input']>>;
   event_types?: InputMaybe<Array<Scalars['String']['input']>>;
   from?: InputMaybe<Scalars['String']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
   to?: InputMaybe<Scalars['String']['input']>;
 };
 
 
-/** A monday.com user. */
+/** A monday user. Data Hub knows only the id; the other fields come from monday. */
+export type UserAgentsArgs = {
+  after_id?: InputMaybe<Scalars['ID']['input']>;
+  ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  include_org_level_agents?: InputMaybe<Scalars['Boolean']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  roles?: InputMaybe<Array<AgentMembershipRole>>;
+};
+
+
+/** A monday user. Data Hub knows only the id; the other fields come from monday. */
 export type UserTeamsArgs = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
@@ -15133,6 +28090,19 @@ export type UserActivityLogsPage = {
   cursor?: Maybe<Scalars['String']['output']>;
   /** The activity log entries for this page */
   logs?: Maybe<Array<ActivityLog>>;
+};
+
+/** A user's assigned work schedule and time off schedule IDs */
+export type UserAssignment = {
+  __typename?: 'UserAssignment';
+  /** ID of the company time off schedule assigned to this user */
+  company_time_off_id: Scalars['ID']['output'];
+  /** Personal time off entries for this user */
+  personal_time_offs: Array<PtoEntry>;
+  /** ID of the user */
+  user_id: Scalars['ID']['output'];
+  /** ID of the work schedule assigned to this user */
+  work_schedule_id: Scalars['ID']['output'];
 };
 
 /** The attributes to update for a user. */
@@ -15162,6 +28132,8 @@ export type UserConfig = {
   __typename?: 'UserConfig';
   /** The behavior IDs that are true for this user kind. */
   behaviors: Array<Scalars['String']['output']>;
+  /** The group this user config belongs to. */
+  group: Scalars['String']['output'];
   /** The user kind for the user config. */
   kind: Scalars['String']['output'];
   /** The role ID associated with this user config. */
@@ -15206,7 +28178,38 @@ export type UserContextResponse = {
   user?: Maybe<UserContext>;
 };
 
-/** The possibilities for a user kind. */
+/** The user creation flow/context type. */
+export enum UserCreationFlow {
+  /** Created as an agent user. */
+  AgentUserCreation = 'AGENT_USER_CREATION',
+  /** Created as an API user. */
+  ApiUserCreation = 'API_USER_CREATION',
+  /** Created via system creation flow. */
+  SystemCreation = 'SYSTEM_CREATION'
+}
+
+/** User feedback for AI chat messages */
+export type UserFeedback = {
+  __typename?: 'UserFeedback';
+  /** The account ID associated with the feedback */
+  accountId?: Maybe<Scalars['Int']['output']>;
+  /** When the feedback was created */
+  createdAt?: Maybe<Scalars['Date']['output']>;
+  /** The feedback message text content */
+  feedbackMessage?: Maybe<Scalars['String']['output']>;
+  /** The sentiment of the feedback (positive or negative) */
+  feedbackSentiment?: Maybe<FeedbackSentiment>;
+  /** Unique identifier for the feedback */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The ID of the chat message this feedback relates to */
+  messageId?: Maybe<Scalars['ID']['output']>;
+  /** When the feedback was last updated */
+  updatedAt?: Maybe<Scalars['Date']['output']>;
+  /** The user ID who provided the feedback */
+  userId?: Maybe<Scalars['Int']['output']>;
+};
+
+/** @deprecated Use UserKindFilter with the user_kind arg instead. The kind to search users by. */
 export enum UserKind {
   /** All users in account. */
   All = 'all',
@@ -15228,16 +28231,24 @@ export enum UserKindFilter {
   AgentSignupUser = 'AGENT_SIGNUP_USER',
   /** A ai platform agent api user user. */
   AiPlatformAgentApiUser = 'AI_PLATFORM_AGENT_API_USER',
-  /** A group representing admin, member, guest, view-only, and agent member users. */
+  /** A group representing admin, member, guest, view-only, agent member, service, and vibe users. */
   Basic = 'BASIC',
   /** A campaigns api user user. */
   CampaignsApiUser = 'CAMPAIGNS_API_USER',
   /** A crm commerce api user user. */
   CrmCommerceApiUser = 'CRM_COMMERCE_API_USER',
+  /** A crm user agent member user. */
+  CrmUserAgentMember = 'CRM_USER_AGENT_MEMBER',
   /** A data retention api user user. */
   DataRetentionApiUser = 'DATA_RETENTION_API_USER',
   /** A dependencies api user user. */
   DependenciesApiUser = 'DEPENDENCIES_API_USER',
+  /** A entity knowledge api user user. */
+  EntityKnowledgeApiUser = 'ENTITY_KNOWLEDGE_API_USER',
+  /** A external agent detached member user. */
+  ExternalAgentDetachedMember = 'EXTERNAL_AGENT_DETACHED_MEMBER',
+  /** A external agent member user. */
+  ExternalAgentMember = 'EXTERNAL_AGENT_MEMBER',
   /** A goals api user user. */
   GoalsApiUser = 'GOALS_API_USER',
   /** A guest user. */
@@ -15252,6 +28263,8 @@ export enum UserKindFilter {
   NexusApiUser = 'NEXUS_API_USER',
   /** A omnichannel api user user. */
   OmnichannelApiUser = 'OMNICHANNEL_API_USER',
+  /** A org hub api user user. */
+  OrgHubApiUser = 'ORG_HUB_API_USER',
   /** A personal agent member user. */
   PersonalAgentMember = 'PERSONAL_AGENT_MEMBER',
   /** A portal user. */
@@ -15262,10 +28275,20 @@ export enum UserKindFilter {
   ProjectsApiUser = 'PROJECTS_API_USER',
   /** A resource directory api user user. */
   ResourceDirectoryApiUser = 'RESOURCE_DIRECTORY_API_USER',
+  /** A service ai agent member user. */
+  ServiceAiAgentMember = 'SERVICE_AI_AGENT_MEMBER',
+  /** A service user user. */
+  ServiceUser = 'SERVICE_USER',
   /** A sprint management api user user. */
   SprintManagementApiUser = 'SPRINT_MANAGEMENT_API_USER',
+  /** A vibe user user. */
+  VibeUser = 'VIBE_USER',
   /** A view only user. */
-  ViewOnly = 'VIEW_ONLY'
+  ViewOnly = 'VIEW_ONLY',
+  /** A workspace primary agent member user. */
+  WorkspacePrimaryAgentMember = 'WORKSPACE_PRIMARY_AGENT_MEMBER',
+  /** A work management agent member user. */
+  WorkManagementAgentMember = 'WORK_MANAGEMENT_AGENT_MEMBER'
 }
 
 /** Filter users by kind. Supports individual kinds and groups (e.g. BASIC = admin, member, guest, view_only). The not_in values are removed from the expanded in set. */
@@ -15275,6 +28298,235 @@ export type UserKindFilterInput = {
   /** Exclude users matching these kinds or kind groups. */
   not_in?: InputMaybe<Array<UserKindFilter>>;
 };
+
+/** A specific user kind value. */
+export enum UserKindValue {
+  /** A admin user. */
+  Admin = 'ADMIN',
+  /** A agent member user. */
+  AgentMember = 'AGENT_MEMBER',
+  /** A agent signup user user. */
+  AgentSignupUser = 'AGENT_SIGNUP_USER',
+  /** A ai platform agent api user user. */
+  AiPlatformAgentApiUser = 'AI_PLATFORM_AGENT_API_USER',
+  /** A campaigns api user user. */
+  CampaignsApiUser = 'CAMPAIGNS_API_USER',
+  /** A crm commerce api user user. */
+  CrmCommerceApiUser = 'CRM_COMMERCE_API_USER',
+  /** A crm user agent member user. */
+  CrmUserAgentMember = 'CRM_USER_AGENT_MEMBER',
+  /** A data retention api user user. */
+  DataRetentionApiUser = 'DATA_RETENTION_API_USER',
+  /** A dependencies api user user. */
+  DependenciesApiUser = 'DEPENDENCIES_API_USER',
+  /** A entity knowledge api user user. */
+  EntityKnowledgeApiUser = 'ENTITY_KNOWLEDGE_API_USER',
+  /** A external agent detached member user. */
+  ExternalAgentDetachedMember = 'EXTERNAL_AGENT_DETACHED_MEMBER',
+  /** A external agent member user. */
+  ExternalAgentMember = 'EXTERNAL_AGENT_MEMBER',
+  /** A goals api user user. */
+  GoalsApiUser = 'GOALS_API_USER',
+  /** A guest user. */
+  Guest = 'GUEST',
+  /** A historical tracking backfill api user user. */
+  HistoricalTrackingBackfillApiUser = 'HISTORICAL_TRACKING_BACKFILL_API_USER',
+  /** A member user. */
+  Member = 'MEMBER',
+  /** A monday service api user user. */
+  MondayServiceApiUser = 'MONDAY_SERVICE_API_USER',
+  /** A nexus api user user. */
+  NexusApiUser = 'NEXUS_API_USER',
+  /** A omnichannel api user user. */
+  OmnichannelApiUser = 'OMNICHANNEL_API_USER',
+  /** A org hub api user user. */
+  OrgHubApiUser = 'ORG_HUB_API_USER',
+  /** A personal agent member user. */
+  PersonalAgentMember = 'PERSONAL_AGENT_MEMBER',
+  /** A portal user. */
+  Portal = 'PORTAL',
+  /** A portfolio api user user. */
+  PortfolioApiUser = 'PORTFOLIO_API_USER',
+  /** A projects api user user. */
+  ProjectsApiUser = 'PROJECTS_API_USER',
+  /** A resource directory api user user. */
+  ResourceDirectoryApiUser = 'RESOURCE_DIRECTORY_API_USER',
+  /** A service ai agent member user. */
+  ServiceAiAgentMember = 'SERVICE_AI_AGENT_MEMBER',
+  /** A service user user. */
+  ServiceUser = 'SERVICE_USER',
+  /** A sprint management api user user. */
+  SprintManagementApiUser = 'SPRINT_MANAGEMENT_API_USER',
+  /** A vibe user user. */
+  VibeUser = 'VIBE_USER',
+  /** A view only user. */
+  ViewOnly = 'VIEW_ONLY',
+  /** A workspace primary agent member user. */
+  WorkspacePrimaryAgentMember = 'WORKSPACE_PRIMARY_AGENT_MEMBER',
+  /** A work management agent member user. */
+  WorkManagementAgentMember = 'WORK_MANAGEMENT_AGENT_MEMBER'
+}
+
+/** A user's membership of a single account. */
+export type UserMembership = {
+  __typename?: 'UserMembership';
+  /** The unique identifier of the account. */
+  account_id: Scalars['ID']['output'];
+  /** The name of the account, or null if the organisation has not recorded one. */
+  account_name?: Maybe<Scalars['String']['output']>;
+  /** The date the user joined the account in ISO-8601 YYYY-MM-DD format, or null if unknown. */
+  joined_at?: Maybe<Scalars['String']['output']>;
+  /** The date the user was last active in the account in ISO-8601 YYYY-MM-DD format, or null if never. */
+  last_active_at?: Maybe<Scalars['String']['output']>;
+  /** The display name of the user within this account. */
+  name: Scalars['String']['output'];
+  /** The products the user has access to within the account. */
+  products: Array<Scalars['String']['output']>;
+  /** The role the user holds within the account. */
+  role: MembershipRole;
+  /** The URL slug of the account, or null if the organisation has not recorded one. */
+  slug?: Maybe<Scalars['String']['output']>;
+  /** The status of the membership within the account. */
+  status: MembershipStatus;
+  /** The user's identifier within this account. Accounts issue their own, so it differs per account. */
+  user_id: Scalars['ID']['output'];
+};
+
+/** A single user permit/action with its permission status */
+export type UserPermit = {
+  __typename?: 'UserPermit';
+  /** The name/identifier of the permit/action */
+  name: Scalars['String']['output'];
+  /** Whether the user has permission for this action */
+  permitted: Scalars['Boolean']['output'];
+  /** Contextual information about the permit reason */
+  reason_context?: Maybe<UserPermitReasonContext>;
+  /** Technical reason code for the permission status */
+  technical_reason?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Contextual information about the permit reason */
+export type UserPermitReasonContext = {
+  __typename?: 'UserPermitReasonContext';
+  /** Name of the permission that determined this permit decision */
+  permission?: Maybe<Scalars['String']['output']>;
+  /** Name of the policy that determined this permit decision */
+  policy?: Maybe<Scalars['String']['output']>;
+  /** Name of the role that determined this permit decision */
+  role?: Maybe<Scalars['String']['output']>;
+  /** The type of scope (account, workspace, board, etc.) */
+  scope_type?: Maybe<UserPermitScopeKind>;
+};
+
+/** A scope for checking user permits */
+export type UserPermitScopeInput = {
+  /** The scope resource ID */
+  id: Scalars['ID']['input'];
+  /** The scope type */
+  type: UserPermitScopeKind;
+};
+
+/** The kind of scope for user permits checks */
+export enum UserPermitScopeKind {
+  /** Account scope */
+  Account = 'ACCOUNT',
+  /** Account product scope */
+  AccountProduct = 'ACCOUNT_PRODUCT',
+  /** Board scope */
+  Board = 'BOARD',
+  /** Workspace scope */
+  Workspace = 'WORKSPACE'
+}
+
+/** User permits grouped by scope type */
+export type UserPermits = {
+  __typename?: 'UserPermits';
+  /** Account scope permits as a list of scope ID and permits pairs */
+  account?: Maybe<Array<UserPermitsScope>>;
+  /** Account product scope permits as a list of scope ID and permits pairs */
+  account_product?: Maybe<Array<UserPermitsScope>>;
+  /** Board scope permits as a list of scope ID and permits pairs */
+  board?: Maybe<Array<UserPermitsScope>>;
+  /** Workspace scope permits as a list of scope ID and permits pairs */
+  workspace?: Maybe<Array<UserPermitsScope>>;
+};
+
+/** A scope ID and its associated permits */
+export type UserPermitsScope = {
+  __typename?: 'UserPermitsScope';
+  /** List of permits/actions available in this scope */
+  permits: Array<UserPermit>;
+  /** The ID of the scope (account ID, workspace ID, board ID, etc.) */
+  scope_id: Scalars['ID']['output'];
+};
+
+/** A user's personal time off collection with all its active PTO entries */
+export type UserPto = {
+  __typename?: 'UserPto';
+  /** All active PTO entries for this user */
+  entries: Array<PtoEntry>;
+  /** ID of the user's personal time off record; null if the user has no PTO collection yet */
+  time_off_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the user this PTO collection belongs to */
+  user_id: Scalars['ID']['output'];
+};
+
+/** A user request for various operations */
+export type UserRequest = {
+  __typename?: 'UserRequest';
+  /** The account ID associated with the request */
+  account_id: Scalars['Int']['output'];
+  /** The vibe app ID the request refers to, for app-scoped request types */
+  app_id?: Maybe<Scalars['ID']['output']>;
+  /** The name of the app the request refers to, when the request is app-scoped (batch-enriched) */
+  app_name?: Maybe<Scalars['String']['output']>;
+  /** The date and time the object was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** The date and time the object was deleted */
+  deleted_at?: Maybe<Scalars['Date']['output']>;
+  /** Unique identifier for the request */
+  id: Scalars['ID']['output'];
+  /** The status of the request */
+  status?: Maybe<UserRequestStatusKind>;
+  /** The type of request */
+  type?: Maybe<UserRequestKind>;
+  /** The date and time the object was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** The user ID who created the request */
+  user_id: Scalars['Int']['output'];
+};
+
+/** The type of user request */
+export enum UserRequestKind {
+  /** Notification that plan is close to limit */
+  NotifyPlanCloseToLimit = 'notify_plan_close_to_limit',
+  /** Request to enable external guest access for a vibe app */
+  RequestExternalAccess = 'request_external_access',
+  /** Request to admins to update account permissions so users can make their vibe apps public */
+  RequestToMakeAppPublic = 'request_to_make_app_public',
+  /** Request to admins to publish a vibe app on behalf of a member without publish permission */
+  RequestToPublishApp = 'request_to_publish_app',
+  /** Request to admins to upgrade before the account's free published apps are unpublished / moved to draft */
+  RequestToUpgradeBeforeAppsUnpublish = 'request_to_upgrade_before_apps_unpublish',
+  /** Request to admins to upgrade the plan to increase the board connection limit for a Vibe app */
+  RequestToUpgradeBoardConnection = 'request_to_upgrade_board_connection',
+  /** Request to upgrade plan */
+  RequestToUpgradePlan = 'request_to_upgrade_plan',
+  /** Request to admins to upgrade the account package */
+  RequestToUpgradeVibePackage = 'request_to_upgrade_vibe_package',
+  /** Request to admins to upgrade to the 25-app vibe package so the requester can view published apps */
+  RequestToUpgradeVibePackageForAppPreviews = 'request_to_upgrade_vibe_package_for_app_previews'
+}
+
+/** The status of a user request */
+export enum UserRequestStatusKind {
+  /** The request has been approved */
+  Approved = 'approved',
+  /** The request has been declined */
+  Declined = 'declined',
+  /** The request is pending admin action */
+  Pending = 'pending'
+}
 
 /** The role of the user. */
 export enum UserRole {
@@ -15428,16 +28680,11 @@ export type UtilizationReportUngrouped = {
   total_resource_count?: Maybe<Scalars['Int']['output']>;
 };
 
-/** Result of validating projects and portfolios for connection compatibility. */
-export type ValidateProjectsAndPortfoliosResult = {
-  __typename?: 'ValidateProjectsAndPortfoliosResult';
-  /** Success message if validation passed, or error message if validation failed. */
-  message?: Maybe<Scalars['String']['output']>;
-  /** Validation results for portfolios, keyed by portfolio ID. */
-  portfolios?: Maybe<Scalars['JSON']['output']>;
-  /** Validation results for projects, keyed by project ID. */
-  projects?: Maybe<Scalars['JSON']['output']>;
-};
+export enum ValidationErrorType {
+  InvalidValue = 'INVALID_VALUE',
+  QuestionNotFound = 'QUESTION_NOT_FOUND',
+  Required = 'REQUIRED'
+}
 
 /** A validation rule with then and optional if conditions */
 export type ValidationRule = {
@@ -15501,20 +28748,1118 @@ export enum VersionKind {
   ReleaseCandidate = 'release_candidate'
 }
 
+/** One aggregate bucket. `key` is null for an ungrouped aggregate. */
+export type VibeAggregateBucket = {
+  __typename?: 'VibeAggregateBucket';
+  /** Group key; null for an ungrouped aggregate. */
+  key?: Maybe<Scalars['JSON']['output']>;
+  /** Computed aggregate value. */
+  value?: Maybe<Scalars['Float']['output']>;
+};
+
+/** Aggregate function computed over matching documents. */
+export enum VibeAggregateFn {
+  /** Average of the numeric field. */
+  Avg = 'AVG',
+  /** Count of matching documents. */
+  Count = 'COUNT',
+  /** Maximum of the field. */
+  Max = 'MAX',
+  /** Minimum of the field. */
+  Min = 'MIN',
+  /** Sum of the numeric field. */
+  Sum = 'SUM'
+}
+
+/** A vibe app created by the AI app builder */
+export type VibeApp = {
+  __typename?: 'VibeApp';
+  /** Visitor password protection for a public app. Derived from the app row only — it never probes the deployed app or its CDN routing item, so it is safe to request in a list. */
+  access_protection: VibeAppAccessProtection;
+  /** The app feature reference ID corresponding to this vibe app */
+  app_feature_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** Audit records for this app */
+  audits: Array<AppAudit>;
+  /** The CDN subdomain assigned to this app */
+  cdn_key?: Maybe<Scalars['String']['output']>;
+  /** Chat messages for this app. Returns messages in chronological order (oldest to newest) */
+  chat_messages: Array<ChatMessage>;
+  /** All current code files for this app. Returns code files if a build exists, or the plan file if one exists, otherwise empty. */
+  code_files: Array<CodeFile>;
+  /** Recent code versions for this vibe app (version_number DESC). A capped slice for dialog/preview — not full history or pointer identity. Prefer current_code_version / live_code_version and versions_history for those. */
+  code_versions: Array<VibeCodeVersion>;
+  /** All collaborators on this Vibe app. */
+  collaborators: Array<VibeAppCollaborator>;
+  /** Configuration settings for the vibe app */
+  config: VibeAppConfig;
+  /** The date and time the object was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** The product current version pointer (latest DRAFT by created_at, else LIVE, else most recently deployed non-RETIRED). Not derived from a version_number DESC limit slice. */
+  current_code_version?: Maybe<VibeCodeVersion>;
+  /** The draft deployment URL for the frontend */
+  deployment_draft_url?: Maybe<Scalars['String']['output']>;
+  /** The live frontend deployment URL */
+  deployment_url?: Maybe<Scalars['String']['output']>;
+  /** The ID of the first chat message for this app, or null if no messages exist */
+  first_chat_message_id?: Maybe<Scalars['ID']['output']>;
+  /** The unique identifier of the vibe app */
+  id?: Maybe<Scalars['Int']['output']>;
+  /** Instances of this vibe app deployed to different Monday.com entities */
+  instances: Array<VibeAppInstance>;
+  /** Whether the app runs the fullstack build (client plus server functions) */
+  is_fullstack: Scalars['Boolean']['output'];
+  /** Whether the current version returned to the user is preview of a draft or live version */
+  is_preview_mode: Scalars['Boolean']['output'];
+  /** Whether the current app version is published to live */
+  is_published: Scalars['Boolean']['output'];
+  /** The LIVE (published) code version, or null if unpublished. Strict LIVE — no deployed_at fallback. */
+  live_code_version?: Maybe<VibeCodeVersion>;
+  /** The memory the AI applies when building this app (app, current user, and account scopes). Null when the memory feature is off or tenancy is unavailable. */
+  memory?: Maybe<VibeMemory>;
+  /** The name of the vibe app */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The owner of this Vibe app, or null if the user could not be resolved */
+  owner?: Maybe<VibeAppOwner>;
+  /** The date when the vibe app was published */
+  published_at?: Maybe<Scalars['Date']['output']>;
+  /** Presigned URL for the screenshot of the app's latest live version. The owner and members with full access to all connected boards/objects receive the full image; other members receive a blurred variant. Null when there is no live version or no stored screenshot. */
+  screenshot_url?: Maybe<Scalars['String']['output']>;
+  /** The lifecycle state of the vibe app */
+  state: VibeAppState;
+  /** The current status of the vibe app */
+  status?: Maybe<VibeAppStatus>;
+  /** A short AI-generated tagline describing what the app does */
+  tagline?: Maybe<Scalars['String']['output']>;
+  /** The UI metadata of the vibe app */
+  ui_metadata: VibeAppUiMetadata;
+  /** The date and time the object was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** The user ID of the vibe app creator */
+  user_id?: Maybe<Scalars['Int']['output']>;
+  /** The variant of the vibe app (GraphQL wire key, e.g. VIBE_ITEM_VIEW) */
+  variant?: Maybe<Scalars['String']['output']>;
+  /** Paginated display-eligible version history for the linear version history panel. Always applies history eligibility on the server (checkpoint, INTERRUPTED, current, and LIVE). */
+  versions_history: VibeVersionsHistory;
+  /** Number of distinct viewers over the last 30 days. Only populated when search_apps results are sorted by VIEW_COUNT; null otherwise. */
+  view_count?: Maybe<Scalars['Int']['output']>;
+};
+
+
+/** A vibe app created by the AI app builder */
+export type VibeAppAuditsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  page?: InputMaybe<Scalars['Int']['input']>;
+  type?: InputMaybe<AppAuditKind>;
+};
+
+
+/** A vibe app created by the AI app builder */
+export type VibeAppChat_MessagesArgs = {
+  pagination?: InputMaybe<ChatMessagePaginationInput>;
+};
+
+
+/** A vibe app created by the AI app builder */
+export type VibeAppCode_VersionsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  where?: InputMaybe<VibeCodeVersionWhereInput>;
+};
+
+
+/** A vibe app created by the AI app builder */
+export type VibeAppInstancesArgs = {
+  account_level?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
+/** A vibe app created by the AI app builder */
+export type VibeAppVersions_HistoryArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Public access info for a vibe app, keyed by the app's mapped vibe user id (the board member id). */
+export type VibeAppAccess = {
+  __typename?: 'VibeAppAccess';
+  /** The vibe app id. Used by the client to build the builder/edit link. */
+  app_id?: Maybe<Scalars['ID']['output']>;
+  /** The vibe app name. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The public deployment URL of the app, if deployed. */
+  public_link?: Maybe<Scalars['String']['output']>;
+  /** The lifecycle state of the app. EXTERNAL apps are reachable from the public web; INVITE_ONLY apps only by the external users invited to them. */
+  state?: Maybe<VibeAppState>;
+  /** The vibe user id this app is mapped to (the board member id). */
+  vibe_user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Visitor password protection state and whether this app can be protected at all */
+export type VibeAppAccessProtection = {
+  __typename?: 'VibeAppAccessProtection';
+  /** Whether the acting user may change it. True for the owner and for editors */
+  can_manage?: Maybe<Scalars['Boolean']['output']>;
+  /** Why protection is unavailable. Null exactly when is_eligible is true */
+  ineligible_reason?: Maybe<VibeAppProtectionIneligibleReason>;
+  /** Whether protection can be turned on. False ⇒ omit the control, do not disable it */
+  is_eligible?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether a visitor password is currently set on the app */
+  is_protected?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Roles that can be granted via add_collaborator. Ownership can only move through transfer_ownership. */
+export enum VibeAppAssignableCollaboratorRole {
+  /** A collaborator with edit access */
+  Editor = 'EDITOR'
+}
+
+/** A collaborator on a Vibe app */
+export type VibeAppCollaborator = {
+  __typename?: 'VibeAppCollaborator';
+  /** The role of this collaborator */
+  role?: Maybe<VibeAppCollaboratorRole>;
+  /** The collaborator user ID */
+  user_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** The role of a collaborator on a Vibe app */
+export enum VibeAppCollaboratorRole {
+  /** A collaborator with edit access */
+  Editor = 'EDITOR',
+  /** The app owner */
+  Owner = 'OWNER'
+}
+
+/** Configuration settings for the vibe app */
+export type VibeAppConfig = {
+  __typename?: 'VibeAppConfig';
+  /** Whether the app should automatically promote new versions to live */
+  auto_promote?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Input for updating vibe app configuration */
+export type VibeAppConfigInput = {
+  /** Whether the app should automatically promote new versions to live */
+  auto_promote?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Counts of vibe apps by publish status */
+export type VibeAppCounts = {
+  __typename?: 'VibeAppCounts';
+  /** Number of unpublished apps */
+  draft?: Maybe<Scalars['Int']['output']>;
+  /** Number of published apps */
+  live?: Maybe<Scalars['Int']['output']>;
+  /** Total number of apps */
+  total?: Maybe<Scalars['Int']['output']>;
+};
+
+/** An instance of a vibe app deployed to a specific Monday.com entity */
+export type VibeAppInstance = {
+  __typename?: 'VibeAppInstance';
+  /** The date and time the object was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** IDs of the specific entities used as data sources */
+  data_source_entity_ids?: Maybe<Array<Scalars['String']['output']>>;
+  /** Type of the entity used as data source */
+  data_source_entity_type?: Maybe<MondayDataSourceType>;
+  /** ID of the folder containing this app instance */
+  folder_id?: Maybe<Scalars['ID']['output']>;
+  /** ID of the specific entity hosting this app instance */
+  host_entity_id?: Maybe<Scalars['String']['output']>;
+  /** Type of the entity hosting this app instance */
+  host_entity_type?: Maybe<HostEntityType>;
+  /** Unique identifier for the app instance */
+  id?: Maybe<Scalars['Int']['output']>;
+  /** External instance identifier */
+  instance_id?: Maybe<Scalars['String']['output']>;
+  /** Whether the board view or item view hosting this instance still exists. Null when the instance is not hosted on a board. */
+  instance_status?: Maybe<VibeAppInstanceStatus>;
+  /** The date and time the object was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+};
+
+/** Whether the board view or item view hosting an app instance still exists */
+export enum VibeAppInstanceStatus {
+  /** The view was deleted */
+  Deleted = 'DELETED',
+  /** The board hosting the view was deleted */
+  HostDeleted = 'HOST_DELETED',
+  /** The board hosting the view is not active, for example archived */
+  HostInactive = 'HOST_INACTIVE',
+  /** The view exists */
+  Live = 'LIVE',
+  /** The view state could not be determined */
+  Unknown = 'UNKNOWN'
+}
+
+/** What the current user may do with this app's integrations under the account's admin permissions */
+export type VibeAppIntegrationPolicy = {
+  __typename?: 'VibeAppIntegrationPolicy';
+  /** Whether the current user may add integrations to this app */
+  can_add?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the current user may connect or reconnect integration accounts in this app */
+  can_connect?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether this app's integrations are disabled at runtime because an admin restricted integrations for the app owner */
+  suspended?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** The owner of a Vibe app */
+export type VibeAppOwner = {
+  __typename?: 'VibeAppOwner';
+  /** The owner user ID */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The owner display name */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The owner profile photo URLs */
+  photo_url?: Maybe<VibeAppOwnerPhotoUrl>;
+};
+
+/** Photo URL variants for a Vibe app owner (original, small, thumb) */
+export type VibeAppOwnerPhotoUrl = {
+  __typename?: 'VibeAppOwnerPhotoUrl';
+  /** Full-resolution photo URL */
+  original?: Maybe<Scalars['String']['output']>;
+  /** Small photo URL */
+  small?: Maybe<Scalars['String']['output']>;
+  /** Thumbnail photo URL */
+  thumb?: Maybe<Scalars['String']['output']>;
+};
+
+/** Why an app cannot be password protected. Every value is a property of the app or the account rather than something the owner can correct in place, so the UI should omit the control entirely rather than disable it. */
+export enum VibeAppProtectionIneligibleReason {
+  /** The app was built before same-origin data serving and needs a rebuild first */
+  CrossOriginDataFlow = 'CROSS_ORIGIN_DATA_FLOW',
+  /** Not released for this account */
+  FeatureUnavailable = 'FEATURE_UNAVAILABLE',
+  /**
+   * No longer returned: an invite-only app is not external, so it reports NOT_EXTERNAL
+   * @deprecated Never returned. Invite-only apps report NOT_EXTERNAL.
+   */
+  InviteUsersActive = 'INVITE_USERS_ACTIVE',
+  /** The app is not published externally, so nothing is publicly reachable to protect */
+  NotExternal = 'NOT_EXTERNAL',
+  /** The app has no backend of its own to enforce the data gate */
+  UnsupportedVariant = 'UNSUPPORTED_VARIANT'
+}
+
+/** Status of a vibe app including existence and publish state */
+export type VibeAppPublishStatus = {
+  __typename?: 'VibeAppPublishStatus';
+  /** Whether the app exists in the database */
+  exists?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the app is published (only meaningful if exists is true) */
+  is_published?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Visibility scope for searching Vibe apps */
+export enum VibeAppSearchScope {
+  /** Account-published apps the caller does not own */
+  Account = 'ACCOUNT',
+  /** Apps the caller owns or was invited to, plus account-published apps they do not own */
+  All = 'ALL',
+  /** Apps the caller was invited to as editor (not owner), any publish state */
+  Collaborative = 'COLLABORATIVE',
+  /** Apps the caller owns or was invited to, any publish state */
+  My = 'MY'
+}
+
+/** Fields available for sorting search_apps results */
+export enum VibeAppSearchSortField {
+  /** Sort by creation date */
+  CreatedAt = 'CREATED_AT',
+  /** Sort alphabetically by app name */
+  Name = 'NAME',
+  /** Sort by last updated date */
+  UpdatedAt = 'UPDATED_AT',
+  /** Sort by distinct viewers over the last 30 days. Ignored (falls back to UPDATED_AT) when search_term is set. */
+  ViewCount = 'VIEW_COUNT'
+}
+
+/** Sort options for search_apps */
+export type VibeAppSearchSortInput = {
+  /** Field to sort by (default: UPDATED_AT) */
+  field?: InputMaybe<VibeAppSearchSortField>;
+  /** Sort direction (default: DESC) */
+  order?: InputMaybe<SortOrder>;
+};
+
+/** Field to sort vibe apps by */
+export enum VibeAppSortField {
+  /** Created at */
+  CreatedAt = 'CREATED_AT',
+  /** Published status */
+  IsPublished = 'IS_PUBLISHED',
+  /** App name */
+  Name = 'NAME',
+  /** Published at date */
+  PublishedAt = 'PUBLISHED_AT',
+  /** App lifecycle state */
+  State = 'STATE',
+  /** Updated at */
+  UpdatedAt = 'UPDATED_AT'
+}
+
+/** Input for sorting vibe apps */
+export type VibeAppSortInput = {
+  /** Field to sort by */
+  field?: InputMaybe<VibeAppSortField>;
+  /** Sort order */
+  order?: InputMaybe<SortOrder>;
+};
+
+/** The lifecycle state of a vibe app */
+export enum VibeAppState {
+  /** App was disabled by monday and cannot be published */
+  Disabled = 'DISABLED',
+  /** App is publicly accessible */
+  External = 'EXTERNAL',
+  /** App is published within the account */
+  Internal = 'INTERNAL',
+  /** App is published within the account and open to the external users invited to it */
+  InviteOnly = 'INVITE_ONLY',
+  /** Legacy app disabled by monday (pre-state migration) */
+  OldDisabled = 'OLD_DISABLED',
+  /** Legacy published app (pre-state migration) */
+  OldInternal = 'OLD_INTERNAL',
+  /** Legacy private app (pre-state migration) */
+  OldPrivate = 'OLD_PRIVATE',
+  /** App is private to the creator */
+  Private = 'PRIVATE'
+}
+
+/** Counts of vibe apps by lifecycle state */
+export type VibeAppStateCounts = {
+  __typename?: 'VibeAppStateCounts';
+  /** Number of private/draft apps */
+  draft?: Maybe<Scalars['Int']['output']>;
+  /** Number of apps published within the account */
+  internal?: Maybe<Scalars['Int']['output']>;
+  /** Number of publicly accessible apps */
+  public?: Maybe<Scalars['Int']['output']>;
+  /** Total number of apps */
+  total?: Maybe<Scalars['Int']['output']>;
+};
+
+/** The status of an AI-generated app */
+export enum VibeAppStatus {
+  /** App has been created but generation has not started */
+  Created = 'CREATED',
+  /** App is currently being deployed */
+  Deploying = 'DEPLOYING',
+  /** App is currently being generated */
+  Generating = 'GENERATING',
+  /** App is currently processing a message */
+  ProcessingMessage = 'PROCESSING_MESSAGE',
+  /** App has been successfully generated and is ready to use */
+  Ready = 'READY'
+}
+
+/** An app's App DO storage overview: usage, quota, and its collections. */
+export type VibeAppStorage = {
+  __typename?: 'VibeAppStorage';
+  /** Collections in this app's storage. */
+  collections?: Maybe<Array<VibeCollection>>;
+  /** Soft storage quota in bytes. */
+  quota_bytes?: Maybe<Scalars['Float']['output']>;
+  /** Bytes currently used by this app. */
+  storage_bytes?: Maybe<Scalars['Float']['output']>;
+};
+
+/** The UI metadata of the vibe app */
+export type VibeAppUiMetadata = {
+  __typename?: 'VibeAppUIMetadata';
+  /** The color of the app card */
+  app_card_color?: Maybe<Scalars['String']['output']>;
+  /** Custom app icon CDN URL (single 60×60px PNG) */
+  icon_url?: Maybe<Scalars['String']['output']>;
+  /** The source of the app creation */
+  source?: Maybe<Scalars['String']['output']>;
+  /** The UI framework the app is built with */
+  ui_framework: VibeUiFramework;
+};
+
+/** The current user's access verdict for a specific vibe app. */
+export type VibeAppUserAccess = {
+  __typename?: 'VibeAppUserAccess';
+  /** The vibe app id. */
+  ai_app_id?: Maybe<Scalars['ID']['output']>;
+  /** True iff the user has 'read' on every connected board AND (for OBJECT / OBJECT_FULLSTACK variants) 'read' on the app's object. */
+  has_access?: Maybe<Scalars['Boolean']['output']>;
+  /** Connected board ids the user does NOT have read access to. Empty when all connected boards are authorized. Drives a request-board-access flow on the client. */
+  unauthorized_board_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** The object id (= app instance_id) the user does NOT have read access to. Null when the app is not an object variant OR the user is authorized on the object. Drives a request-object-access flow on the client. */
+  unauthorized_object_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** The status of a code version */
+export enum VibeAppVersionStatus {
+  /** Version is in draft state */
+  Draft = 'DRAFT',
+  /** Version deploy was interrupted/cancelled before completion */
+  Interrupted = 'INTERRUPTED',
+  /** Version is currently live/deployed */
+  Live = 'LIVE',
+  /** Version has been retired */
+  Retired = 'RETIRED'
+}
+
+/** The type of visit when a user opens a Vibe app */
+export enum VibeAppVisitKind {
+  /** Builder/editor — ChatPage or BoardChatPage */
+  Build = 'BUILD',
+  /** Consumer surfaces — object, item view, board view, share link */
+  View = 'VIEW'
+}
+
+/** An image or media asset uploaded to and shared across the account */
+export type VibeAsset = {
+  __typename?: 'VibeAsset';
+  /** AI-generated alt text for accessibility */
+  alt_text?: Maybe<Scalars['String']['output']>;
+  /** Vibe app this asset is scoped to, or null for account-level assets */
+  app_id?: Maybe<Scalars['ID']['output']>;
+  /** Asset ID in the assets-core platform service */
+  asset_id?: Maybe<Scalars['ID']['output']>;
+  /** Current status of the AI captioning process */
+  caption_status?: Maybe<AssetCaptionStatus>;
+  /** Permanent public CDN URL for the asset */
+  cdn_url?: Maybe<Scalars['String']['output']>;
+  /** Timestamp when the asset was uploaded */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** AI-generated caption describing the asset content */
+  description?: Maybe<Scalars['String']['output']>;
+  /** File size in bytes */
+  file_size?: Maybe<Scalars['Int']['output']>;
+  /** Original filename of the uploaded asset */
+  filename?: Maybe<Scalars['String']['output']>;
+  /** Image height in pixels, populated after captioning */
+  height?: Maybe<Scalars['Int']['output']>;
+  /** Unique identifier for the vibe asset */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** MIME type of the asset (e.g. image/png) */
+  mime_type?: Maybe<Scalars['String']['output']>;
+  /** Timestamp when the asset was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** Image width in pixels, populated after captioning */
+  width?: Maybe<Scalars['Int']['output']>;
+};
+
+/** An integration the app holds valid OAuth credentials for (even if all tools are disabled) */
+export type VibeAuthenticatedIntegration = {
+  __typename?: 'VibeAuthenticatedIntegration';
+  /** Provider/app name, e.g. "Gmail" */
+  app_name?: Maybe<Scalars['String']['output']>;
+  /** The credentials reference ID */
+  credentials_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** App icon URL */
+  icon_url?: Maybe<Scalars['String']['output']>;
+};
+
+/** A scheduled Automation of a vibe app, as the app settings page lists it */
+export type VibeAutomation = {
+  __typename?: 'VibeAutomation';
+  /** Why it needs attention, on the automations list only: null for any other status, or when it could not be read */
+  attention?: Maybe<VibeAutomationAttention>;
+  /** Why a needs-attention Automation needs it; null otherwise */
+  attention_reason?: Maybe<VibeAutomationAttentionReason>;
+  /** The boards its steps read or write, one per board, in step order. Boards whose name is unknown are left out */
+  boards: Array<VibeAutomationBoard>;
+  /** The Vibe DB collections its steps read or write, one per collection, in step order */
+  collections: Array<Scalars['String']['output']>;
+  /** What the Automation does, in words */
+  description?: Maybe<Scalars['String']['output']>;
+  /** The Automation id */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The integrations its steps use, one per app, in step order */
+  integrations: Array<VibeAutomationIntegration>;
+  /** When the Automation last ran */
+  last_run_at?: Maybe<Scalars['Date']['output']>;
+  /** The version to pass as expected_version_id when turning a draft on, so it's the one the page showed */
+  latest_version_id?: Maybe<Scalars['ID']['output']>;
+  /** The Automation name */
+  name?: Maybe<Scalars['String']['output']>;
+  /** When the Automation runs next */
+  next_run_at?: Maybe<Scalars['Date']['output']>;
+  /** The revision to pass as expected_revision when changing the Automation */
+  revision?: Maybe<Scalars['Int']['output']>;
+  /** When the Automation runs, in words, e.g. "Every day at 09:00 (UTC)" */
+  schedule_summary?: Maybe<Scalars['String']['output']>;
+  /** The Automation state */
+  status?: Maybe<VibeAutomationStatus>;
+  /** How many times the Automation ran, skipped runs not counted. Null when unknown (e.g. right after set_automation_active), so hide it rather than show 0 */
+  total_runs?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Why an Automation needs attention: the open issue that stopped it */
+export type VibeAutomationAttention = {
+  __typename?: 'VibeAutomationAttention';
+  /** The app of the integration it is about, e.g. "Gmail", when the app still has that integration */
+  app_name?: Maybe<Scalars['String']['output']>;
+  /** What went wrong, e.g. "repeated_failures" (its last runs failed), "auth_failed" (an integration refused its credentials), "integration_not_connected" */
+  code: Scalars['String']['output'];
+  /** What its last failed run's failing step ended with, e.g. "Intentional test failure", for one stopped by failed runs (repeated_failures). Null when unknown */
+  error?: Maybe<Scalars['String']['output']>;
+  /** How many of its newest runs failed in a row, for one stopped by failed runs (repeated_failures), counted from its last few runs. Null when unknown */
+  failed_runs?: Maybe<Scalars['Int']['output']>;
+  /** The service's own words for it, in English; for a code with no copy of its own */
+  message: Scalars['String']['output'];
+  /** The step it's at, when it's at one */
+  step_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Why an Automation needs attention */
+export enum VibeAutomationAttentionReason {
+  /** A board it uses isn't connected */
+  ConnectBoard = 'CONNECT_BOARD',
+  /** A step needs a setting chosen */
+  MissingSetting = 'MISSING_SETTING',
+  /** Something it needs isn't set up */
+  Other = 'OTHER',
+  /** A connected account needs to be reconnected */
+  ReconnectAccount = 'RECONNECT_ACCOUNT',
+  /** Its last few runs failed */
+  RunsFailing = 'RUNS_FAILING'
+}
+
+/** A board an Automation reads or writes */
+export type VibeAutomationBoard = {
+  __typename?: 'VibeAutomationBoard';
+  /** The board id */
+  id: Scalars['ID']['output'];
+  /** The board name */
+  name: Scalars['String']['output'];
+};
+
+/** A scheduled Automation of a vibe app, as the automation page shows it */
+export type VibeAutomationDetail = {
+  __typename?: 'VibeAutomationDetail';
+  /** The version that runs on the schedule; null when none is on */
+  active_version_id?: Maybe<Scalars['ID']['output']>;
+  /** Why a needs-attention Automation needs it; null otherwise */
+  attention_reason?: Maybe<VibeAutomationAttentionReason>;
+  /** What the Automation does, in words */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Whether the latest version differs from the one that is on; while true, run_automation is refused, since the preview shows the latest */
+  has_pending_edit: Scalars['Boolean']['output'];
+  /** The Automation id */
+  id: Scalars['ID']['output'];
+  /** The latest version, which turning a draft on activates */
+  latest_version_id: Scalars['ID']['output'];
+  /** The Automation name */
+  name: Scalars['String']['output'];
+  /** The latest version as a schedule and steps; null when it cannot be previewed */
+  preview?: Maybe<VibeAutomationPreview>;
+  /** The version the preview shows: pass it as expected_version_id so the one the page showed is the one used */
+  preview_version_id: Scalars['ID']['output'];
+  /** The revision to pass as expected_revision when changing the Automation */
+  revision: Scalars['Int']['output'];
+  /** The run that is admitted or running now; null when none is */
+  run_in_progress?: Maybe<VibeAutomationRunInProgress>;
+  /** Whether running it now is a one-off run, because the Automation is a draft or paused */
+  runs_once: Scalars['Boolean']['output'];
+  /** Whether a run sends something outside the app, so only its owner may approve it */
+  sends_something: Scalars['Boolean']['output'];
+  /** The Automation state */
+  status: VibeAutomationStatus;
+};
+
+/** An Automation's flow, as the app settings' side panel draws it: when it runs, then its steps */
+export type VibeAutomationFlow = {
+  __typename?: 'VibeAutomationFlow';
+  /** The Automation id */
+  automation_id: Scalars['ID']['output'];
+  /** An edit waits for approval: the steps are the edited ones, not those of the version running */
+  has_pending_edit: Scalars['Boolean']['output'];
+  /** When the Automation runs, in words, e.g. "Every day at 09:00 (UTC)" */
+  schedule?: Maybe<Scalars['String']['output']>;
+  /** Its latest version's steps, in order. Empty when they can't be shown in full (e.g. control steps), so show that instead of a partial flow */
+  steps: Array<VibeAutomationFlowStep>;
+};
+
+/** One step of an Automation's flow, described as chat's approval card describes it */
+export type VibeAutomationFlowStep = {
+  __typename?: 'VibeAutomationFlowStep';
+  /** More about the step, when known */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Line by line, what the step reads, writes or asks AI */
+  details: Array<Scalars['String']['output']>;
+  /** The definition step's id; null when the step has none */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The app an integration step runs in; null when the app's name isn't known */
+  integration?: Maybe<VibeAutomationIntegration>;
+  /** What the step does */
+  kind: VibeAutomationStepKind;
+  /** What a code step works on; null when it touches neither boards nor collections, or none can be named */
+  resource?: Maybe<VibeAutomationStepResource>;
+  /** The step in one line, e.g. "Read new items" */
+  title: Scalars['String']['output'];
+};
+
+/** An integration an Automation uses, e.g. Gmail */
+export type VibeAutomationIntegration = {
+  __typename?: 'VibeAutomationIntegration';
+  /** The integration app name, e.g. "Gmail" */
+  app_name?: Maybe<Scalars['String']['output']>;
+  /** The integration app icon URL */
+  icon_url?: Maybe<Scalars['String']['output']>;
+};
+
+/** When an Automation runs and what its steps do */
+export type VibeAutomationPreview = {
+  __typename?: 'VibeAutomationPreview';
+  /** When the Automation runs, in words, e.g. "Every day at 09:00 (UTC)" */
+  schedule: Scalars['String']['output'];
+  /** The steps, in the order they run */
+  steps: Array<VibeAutomationFlowStep>;
+};
+
+/** A run of a vibe app Automation, as the app settings page lists it */
+export type VibeAutomationRun = {
+  __typename?: 'VibeAutomationRun';
+  /** Whether the Automation that ran has been deleted since */
+  automation_deleted: Scalars['Boolean']['output'];
+  /** The id of the Automation that ran */
+  automation_id: Scalars['ID']['output'];
+  /** The name of the Automation that ran */
+  automation_name: Scalars['String']['output'];
+  /** When the run was created, an ISO 8601 timestamp */
+  created_at: Scalars['String']['output'];
+  /** Why it didn't run or didn't succeed, e.g. ai_credits_exhausted for a run skipped because the AI credits for Vibe automations are used up */
+  error_code?: Maybe<Scalars['String']['output']>;
+  /** The run id */
+  id: Scalars['ID']['output'];
+  /** Whether a user started the run, e.g. from chat, rather than its schedule */
+  is_manual: Scalars['Boolean']['output'];
+  /** How the run ended */
+  status: VibeAutomationRunStatus;
+};
+
+/** A run of a vibe app Automation and what happened to each of its steps. There is no error text */
+export type VibeAutomationRunDetail = {
+  __typename?: 'VibeAutomationRunDetail';
+  /** The Automation the run belongs to */
+  automation_id: Scalars['ID']['output'];
+  /** Whether the run's step detail is no longer kept */
+  detail_expired: Scalars['Boolean']['output'];
+  /** Why the run failed or did not run, as a code, e.g. AI credits ran out; null when it did not */
+  error_code?: Maybe<Scalars['String']['output']>;
+  /** The run id */
+  id: Scalars['ID']['output'];
+  /** The run status */
+  status: VibeAutomationRunDetailStatus;
+  /** What happened to each step, in the order they ran */
+  steps: Array<VibeAutomationStepResult>;
+  /** The version the run used */
+  version_id: Scalars['ID']['output'];
+};
+
+/** The status of a run of a vibe app Automation, including the runs that have not ended */
+export enum VibeAutomationRunDetailStatus {
+  /** Accepted and waiting to start */
+  Admitted = 'ADMITTED',
+  /** Stopped partway, e.g. the Automation was deleted while it ran */
+  Cancelled = 'CANCELLED',
+  /** Held for too long, so it never ran */
+  Expired = 'EXPIRED',
+  /** A step failed */
+  Failed = 'FAILED',
+  /** Waiting for a connection to be fixed */
+  Held = 'HELD',
+  /** Running now */
+  Running = 'RUNNING',
+  /** Nothing ran, e.g. the previous run was still going */
+  Skipped = 'SKIPPED',
+  /** Every step ran */
+  Succeeded = 'SUCCEEDED',
+  /** A status this version of the API does not know yet */
+  Unknown = 'UNKNOWN'
+}
+
+/** A run of an Automation that is admitted or running */
+export type VibeAutomationRunInProgress = {
+  __typename?: 'VibeAutomationRunInProgress';
+  /** The run id */
+  id: Scalars['ID']['output'];
+  /** The run status */
+  status?: Maybe<VibeAutomationRunDetailStatus>;
+  /** The version the run uses; null when unknown */
+  version_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** A run that was started; read it with the automation_run query */
+export type VibeAutomationRunStarted = {
+  __typename?: 'VibeAutomationRunStarted';
+  /** The run id */
+  run_id: Scalars['ID']['output'];
+};
+
+/** Run counts and credits of a scope for a period */
+export type VibeAutomationRunStats = {
+  __typename?: 'VibeAutomationRunStats';
+  /** Whether the account's runs are charged AI credits; when false, credits_used means nothing */
+  credits_billed: Scalars['Boolean']['output'];
+  /** AI credits the runs were charged, 0 when none. Hide it when credits_billed is false */
+  credits_used: Scalars['Float']['output'];
+  /** Failed runs */
+  failed_runs: Scalars['Int']['output'];
+  /** Succeeded runs */
+  succeeded_runs: Scalars['Int']['output'];
+  /** Runs that started: succeeded, failed, cancelled, held and expired. Skipped runs are left out */
+  total_runs: Scalars['Int']['output'];
+};
+
+/** How a run of a vibe app Automation ended */
+export enum VibeAutomationRunStatus {
+  /** Stopped partway, e.g. the Automation was deleted while it ran */
+  Cancelled = 'CANCELLED',
+  /** Held for too long, so it never ran */
+  Expired = 'EXPIRED',
+  /** A step failed */
+  Failed = 'FAILED',
+  /** Waiting for a connection to be fixed */
+  Held = 'HELD',
+  /** Nothing ran, e.g. the previous run was still going */
+  Skipped = 'SKIPPED',
+  /** Every step ran */
+  Succeeded = 'SUCCEEDED'
+}
+
+/** Which runs to list */
+export enum VibeAutomationRunsFilter {
+  /** Runs that started: succeeded, failed, cancelled, held and expired. Skipped runs are left out */
+  All = 'ALL',
+  /** Cancelled runs */
+  Cancelled = 'CANCELLED',
+  /** Failed runs */
+  Failed = 'FAILED',
+  /** Skipped runs */
+  Skipped = 'SKIPPED',
+  /** Succeeded runs */
+  Succeeded = 'SUCCEEDED'
+}
+
+/** A page of the runs of a scope, newest first */
+export type VibeAutomationRunsPage = {
+  __typename?: 'VibeAutomationRunsPage';
+  /** The runs of the page */
+  items: Array<VibeAutomationRun>;
+  /** Pass it as cursor to read the next page. Null on the last page */
+  next_cursor?: Maybe<Scalars['String']['output']>;
+};
+
+/** The period to read runs in, by when each run was created */
+export enum VibeAutomationRunsPeriod {
+  /** Runs created in the last 7 days */
+  Last_7Days = 'LAST_7_DAYS',
+  /** Runs created in the last 24 hours */
+  Last_24Hours = 'LAST_24_HOURS',
+  /** Runs created in the last 30 days */
+  Last_30Days = 'LAST_30_DAYS',
+  /** Runs created in the last 90 days */
+  Last_90Days = 'LAST_90_DAYS'
+}
+
+/** What an Automation belongs to. scope_id is the vibe app id for APP */
+export enum VibeAutomationScopeType {
+  /** A vibe app; scope_id is its id */
+  App = 'APP'
+}
+
+/** The state of a vibe app Automation */
+export enum VibeAutomationStatus {
+  /** On: runs on its schedule */
+  Active = 'ACTIVE',
+  /** Created but never turned on; turning it on activates its latest version */
+  Draft = 'DRAFT',
+  /** Held by the service until fixed (e.g. a disconnected integration, or repeated failed runs): still on its schedule, but not running. `attention` says why; turning it on re-checks it, or puts a saved fix live */
+  NeedsAttention = 'NEEDS_ATTENTION',
+  /** Turned off; resuming turns it back on */
+  Paused = 'PAUSED'
+}
+
+/** What a step of an Automation does */
+export enum VibeAutomationStepKind {
+  /** Asks AI */
+  Ai = 'AI',
+  /** Runs code: reads or writes boards or Vibe DB collections */
+  Code = 'CODE',
+  /** Calls an integration, e.g. sends a Slack message */
+  Integration = 'INTEGRATION'
+}
+
+/** What a code step works on, by name */
+export type VibeAutomationStepResource = {
+  __typename?: 'VibeAutomationStepResource';
+  /** The board or collection names, in step order */
+  names: Array<Scalars['String']['output']>;
+  /** Boards or Vibe DB collections */
+  type: VibeAutomationStepResourceType;
+};
+
+/** What a code step works on */
+export enum VibeAutomationStepResourceType {
+  /** monday boards */
+  Board = 'BOARD',
+  /** Vibe DB collections */
+  VibeDb = 'VIBE_DB'
+}
+
+/** What happened to one step of a run. There is no error text, only a code */
+export type VibeAutomationStepResult = {
+  __typename?: 'VibeAutomationStepResult';
+  /** Which attempt this is; null when unknown */
+  attempt?: Maybe<Scalars['Int']['output']>;
+  /** Why the step failed, as a code; null when it did not */
+  error_code?: Maybe<Scalars['String']['output']>;
+  /** What happened to the step */
+  status: VibeAutomationStepResultStatus;
+  /** The id of the step in the version the run used */
+  step_id: Scalars['ID']['output'];
+};
+
+/** What happened to one step of a run of a vibe app Automation */
+export enum VibeAutomationStepResultStatus {
+  /** It is not known whether the step ran */
+  Ambiguous = 'AMBIGUOUS',
+  /** The step failed */
+  Failed = 'FAILED',
+  /** The step did not run */
+  Skipped = 'SKIPPED',
+  /** The step ran */
+  Succeeded = 'SUCCEEDED',
+  /** A status this version of the API does not know yet */
+  Unknown = 'UNKNOWN'
+}
+
+/** A single operation within a batch write. */
+export type VibeBatchOpInput = {
+  /** Target collection. */
+  collection: Scalars['String']['input'];
+  /** Document payload (for insert/upsert/update). */
+  data?: InputMaybe<Scalars['JSON']['input']>;
+  /** Document id (required for upsert/update/delete). */
+  id?: InputMaybe<Scalars['ID']['input']>;
+  /** One of 'insert' | 'upsert' | 'update' | 'delete'. */
+  op: Scalars['String']['input'];
+};
+
+/** A code version of a vibe app */
+export type VibeCodeVersion = {
+  __typename?: 'VibeCodeVersion';
+  /** The date and time the object was created */
+  created_at?: Maybe<Scalars['Date']['output']>;
+  /** When this version was deployed to live (if applicable) */
+  deployed_at?: Maybe<Scalars['Date']['output']>;
+  /** The CDN deployment URL for this version */
+  deployment_url?: Maybe<Scalars['String']['output']>;
+  /** Generated code files for this version (from src/generated/ directory) */
+  files: Array<CodeFile>;
+  /** The unique identifier of the code version */
+  id?: Maybe<Scalars['String']['output']>;
+  /** When this version was retired (if applicable) */
+  retired_at?: Maybe<Scalars['Date']['output']>;
+  /** Presigned URL for the app screenshot (generated on request) */
+  screenshot_url?: Maybe<Scalars['String']['output']>;
+  /** The status of this code version */
+  status?: Maybe<VibeAppVersionStatus>;
+  /** The date and time the object was last updated */
+  updated_at?: Maybe<Scalars['Date']['output']>;
+  /** A descriptive name for this version */
+  version_name?: Maybe<Scalars['String']['output']>;
+  /** The sequential version number for this code version */
+  version_number?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Filter input for code versions */
+export type VibeCodeVersionWhereInput = {
+  /** Filter by version status (DRAFT, LIVE, RETIRED) */
+  status?: InputMaybe<VibeAppVersionStatus>;
+};
+
+/** A document collection within an app's App DO storage. */
+export type VibeCollection = {
+  __typename?: 'VibeCollection';
+  /** Number of documents in the collection. */
+  doc_count?: Maybe<Scalars['Int']['output']>;
+  /** Inferred field schema, sampled on demand. Empty for empty collections. */
+  fields?: Maybe<Array<VibeCollectionField>>;
+  /** Collection name. */
+  name?: Maybe<Scalars['String']['output']>;
+};
+
+
+/** A document collection within an app's App DO storage. */
+export type VibeCollectionFieldsArgs = {
+  sample_size?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** An inferred field of a collection (from sampling documents). */
+export type VibeCollectionField = {
+  __typename?: 'VibeCollectionField';
+  /** Dot-path of the field. */
+  path?: Maybe<Scalars['String']['output']>;
+  /** Fraction of sampled docs containing this field (0..1). */
+  presence?: Maybe<Scalars['Float']['output']>;
+  /** A sample value for this field, if any. */
+  sample?: Maybe<Scalars['JSON']['output']>;
+  /** JSON types observed for this field across the sample. */
+  types?: Maybe<Array<Scalars['String']['output']>>;
+};
+
+/** An integration the app holds connected credentials for */
+export type VibeConnectedIntegration = {
+  __typename?: 'VibeConnectedIntegration';
+  /** Provider/app name the tool belongs to, e.g. "Slack" */
+  app_name?: Maybe<Scalars['String']['output']>;
+  /** The block-app-feature reference id of the connected tool */
+  block_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** App icon URL, for rendering the integration chip */
+  icon_url?: Maybe<Scalars['String']['output']>;
+  /** What the tool does, as published by the block app feature */
+  tool_description?: Maybe<Scalars['String']['output']>;
+  /** Human-readable tool name, e.g. "Send Slack message". Null when the block app feature no longer resolves */
+  tool_name?: Maybe<Scalars['String']['output']>;
+};
+
+/** Detailed integration instance with configuration data for the settings UI */
+export type VibeConnectedIntegrationDetail = {
+  __typename?: 'VibeConnectedIntegrationDetail';
+  /** Provider/app name, e.g. "Slack" */
+  app_name?: Maybe<Scalars['String']['output']>;
+  /** The block-app-feature reference id */
+  block_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** The credentials ID for building CredentialsValues for remote options fetching */
+  credentials_id?: Maybe<Scalars['ID']['output']>;
+  /** The credentials slot on the instance, needed to reconnect it */
+  credentials_key?: Maybe<Scalars['String']['output']>;
+  /** Credentials reference ID for grouping instances by integration */
+  credentials_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** JSON-encoded configured remote options (channels, boards, triggers) for this tool */
+  field_value_scopes?: Maybe<Scalars['String']['output']>;
+  /** App icon URL */
+  icon_url?: Maybe<Scalars['String']['output']>;
+  /** The DB id of the block instance, used to target mutations */
+  instance_id?: Maybe<Scalars['ID']['output']>;
+  /** UUID identifier of the block instance */
+  instance_key?: Maybe<Scalars['String']['output']>;
+  /** What the tool does */
+  tool_description?: Maybe<Scalars['String']['output']>;
+  /** Human-readable tool name */
+  tool_name?: Maybe<Scalars['String']['output']>;
+  /** The variable currently wired into that slot, so a reconnect updates it in place */
+  variable_key?: Maybe<Scalars['Int']['output']>;
+};
+
+/** One App DO document. `data` is the opaque app-defined JSON payload. */
+export type VibeDocument = {
+  __typename?: 'VibeDocument';
+  /** Creation time (epoch milliseconds). */
+  created_at?: Maybe<Scalars['Float']['output']>;
+  /** Actor that created the document. */
+  created_by?: Maybe<Scalars['String']['output']>;
+  /** Opaque app-defined JSON payload. */
+  data?: Maybe<Scalars['JSON']['output']>;
+  /** Document id (unique within its collection). */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Last-update time (epoch milliseconds). */
+  updated_at?: Maybe<Scalars['Float']['output']>;
+  /** Actor that last updated the document. */
+  updated_by?: Maybe<Scalars['String']['output']>;
+};
+
+/** A page of documents with an opaque forward cursor. */
+export type VibeDocumentConnection = {
+  __typename?: 'VibeDocumentConnection';
+  /** Cursor to fetch the next page; null when there are no more. */
+  end_cursor?: Maybe<Scalars['String']['output']>;
+  /** Whether another page exists. */
+  has_next_page?: Maybe<Scalars['Boolean']['output']>;
+  /** Documents in this page. */
+  nodes?: Maybe<Array<VibeDocument>>;
+};
+
+/** A single AND-ed filter. `field` is a dot-path (e.g. `address.city`). */
+export type VibeFilterInput = {
+  /** Dot-path to the document field to filter on. */
+  field: Scalars['String']['input'];
+  /** Comparison operator. */
+  op: VibeFilterOp;
+  /** Omit / null for IS NULL checks; array for IN. */
+  value?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+/** Comparison operator for a document filter. Filters combine with AND only. */
+export enum VibeFilterOp {
+  /** Array field contains the provided value. */
+  ArrayContains = 'ARRAY_CONTAINS',
+  /** Equals. */
+  Eq = 'EQ',
+  /** Greater than. */
+  Gt = 'GT',
+  /** Greater than or equal to. */
+  Gte = 'GTE',
+  /** Field value is in the provided array. */
+  In = 'IN',
+  /** Less than. */
+  Lt = 'LT',
+  /** Less than or equal to. */
+  Lte = 'LTE',
+  /** Not equals. */
+  Neq = 'NEQ'
+}
+
+/** The memory the AI applies when working on this app, across the three scopes it reads. */
+export type VibeMemory = {
+  __typename?: 'VibeMemory';
+  /** The whole team's memory, applied across the account */
+  account: VibeMemoryScope;
+  /** Memory scoped to this app, shared by everyone who builds it */
+  app: VibeMemoryScope;
+  /** The current user's personal memory, applied across all their apps */
+  user: VibeMemoryScope;
+};
+
+/** One scope of saved memory — the plain markdown document plus its budget usage */
+export type VibeMemoryScope = {
+  __typename?: 'VibeMemoryScope';
+  /** Maximum characters allowed in this scope */
+  budget?: Maybe<Scalars['Int']['output']>;
+  /** The saved memory document for this scope (empty when nothing is saved) */
+  content?: Maybe<Scalars['String']['output']>;
+  /** Characters currently used in this scope */
+  usage?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Which memory scope to read or write */
+export enum VibeMemoryScopeKind {
+  /** Account-wide (team) memory */
+  Account = 'ACCOUNT',
+  /** Memory scoped to one vibe app */
+  App = 'APP',
+  /** The current user's personal memory */
+  User = 'USER'
+}
+
 /** Namespace for all vibe-related mutations */
 export type VibeMutations = {
   __typename?: 'VibeMutations';
   /** Execute an AI action and get a structured response */
   ai_actions: AiActionResponse;
+  /** Complete a multipart asset upload and persist the asset */
+  asset_complete_upload?: Maybe<VibeAsset>;
+  /** Delete a vibe asset */
+  asset_delete?: Maybe<Scalars['Boolean']['output']>;
+  /** Initiate a multipart upload for a vibe asset */
+  asset_upload?: Maybe<AssetUploadResult>;
   /** Extract structured data from document files using AI */
   document_ai_action: AiDocumentActionResponse;
   /** Enhance a user prompt to include AI capabilities */
   enhance_prompt: EnhancedPromptResult;
-  /** Extract brand identity from a URL and produce a ThemeDefinition plug-compatible with presets. */
-  extract_brand_theme: ExtractedVibeTheme;
   /** Get a presigned URL to upload a file to S3 */
   file_upload_url?: Maybe<FileUploadUrl>;
-  /** Rollback an AI app to an older specific version  */
+  /** Generate an image at runtime and store it in the app asset library */
+  generate_image: ImageActionResponse;
+  /** Rollback an AI app to an older specific version */
   rollback_to_version?: Maybe<SuccessResponse>;
 };
 
@@ -15527,6 +29872,26 @@ export type VibeMutationsAi_ActionsArgs = {
   session_tracker?: InputMaybe<Scalars['String']['input']>;
   systemPrompt?: InputMaybe<Scalars['String']['input']>;
   useWebSearch?: InputMaybe<WebSearchConfigInput>;
+};
+
+
+/** Namespace for all vibe-related mutations */
+export type VibeMutationsAsset_Complete_UploadArgs = {
+  input: AssetCompleteUploadInput;
+};
+
+
+/** Namespace for all vibe-related mutations */
+export type VibeMutationsAsset_DeleteArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+/** Namespace for all vibe-related mutations */
+export type VibeMutationsAsset_UploadArgs = {
+  content_type: Scalars['String']['input'];
+  file_size: Scalars['Int']['input'];
+  filename: Scalars['String']['input'];
 };
 
 
@@ -15547,15 +29912,19 @@ export type VibeMutationsEnhance_PromptArgs = {
 
 
 /** Namespace for all vibe-related mutations */
-export type VibeMutationsExtract_Brand_ThemeArgs = {
-  url: Scalars['String']['input'];
+export type VibeMutationsFile_Upload_UrlArgs = {
+  file_name: Scalars['String']['input'];
+  file_size?: InputMaybe<Scalars['Int']['input']>;
+  mime_type: AllowedFileMime;
 };
 
 
 /** Namespace for all vibe-related mutations */
-export type VibeMutationsFile_Upload_UrlArgs = {
-  file_name: Scalars['String']['input'];
-  mime_type: AllowedFileMime;
+export type VibeMutationsGenerate_ImageArgs = {
+  app_id: Scalars['ID']['input'];
+  aspect_ratio?: InputMaybe<Scalars['String']['input']>;
+  prompt: Scalars['String']['input'];
+  session_tracker?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -15563,6 +29932,327 @@ export type VibeMutationsFile_Upload_UrlArgs = {
 export type VibeMutationsRollback_To_VersionArgs = {
   id: Scalars['ID']['input'];
   version_id: Scalars['String']['input'];
+};
+
+/** Ordering clause for a document query. */
+export type VibeOrderByInput = {
+  /** Sort direction; defaults to ASC. */
+  dir?: InputMaybe<VibeSortDir>;
+  /** Dot-path to order by. */
+  field: Scalars['String']['input'];
+};
+
+/** Permissions for vibe related actions */
+export type VibePermissions = {
+  __typename?: 'VibePermissions';
+  /** Permission to add and connect integrations in vibe apps. Account-level; on an existing app, read vibe.app_integration_policy, which also accounts for the app owner */
+  can_add_vibe_integrations?: Maybe<Scalars['Boolean']['output']>;
+  /** Permission to create or edit vibe apps */
+  can_create_or_edit_vibe_app?: Maybe<Scalars['Boolean']['output']>;
+  /** Permission to create Automations in vibe apps. Account-level; the app role still applies */
+  can_create_vibe_automations?: Maybe<Scalars['Boolean']['output']>;
+  /** Permission to generate public vibe template links */
+  can_generate_public_vibe_templates?: Maybe<Scalars['Boolean']['output']>;
+  /** Permission to publish vibe apps to the public web */
+  can_publish_to_public_web?: Maybe<Scalars['Boolean']['output']>;
+  /** Permission to publish vibe apps as trusted apps */
+  can_publish_trusted_app?: Maybe<Scalars['Boolean']['output']>;
+  /** Permission to view the connected boards for an AI app */
+  connected_boards?: Maybe<Array<ConnectedBoardPermission>>;
+  /** Permission to create views on the specified boards */
+  create_board_views?: Maybe<Array<BoardViewPermission>>;
+  /** Permission to create open workspaces */
+  create_open_workspace?: Maybe<Scalars['Boolean']['output']>;
+};
+
+
+/** Permissions for vibe related actions */
+export type VibePermissionsConnected_BoardsArgs = {
+  ai_app_id?: InputMaybe<Scalars['ID']['input']>;
+  app_feature_reference_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Permissions for vibe related actions */
+export type VibePermissionsCreate_Board_ViewsArgs = {
+  board_ids: Array<Scalars['ID']['input']>;
+};
+
+/** monday.com product a vibe skill targets */
+export enum VibeProductType {
+  /** CRM */
+  Crm = 'CRM',
+  /** Dev */
+  Dev = 'DEV',
+  /** Service */
+  Service = 'SERVICE',
+  /** Work Management */
+  WorkManagement = 'WORK_MANAGEMENT'
+}
+
+/** Filter apps by published status */
+export enum VibePublishedStatusFilter {
+  /** Return all apps regardless of published status */
+  All = 'ALL',
+  /** Return only non-published apps */
+  NotPublished = 'NOT_PUBLISHED',
+  /** Return only published apps */
+  Published = 'PUBLISHED'
+}
+
+/** Namespace for all vibe-related queries */
+export type VibeQueries = {
+  __typename?: 'VibeQueries';
+  /** Get the billing cycle start and end dates for the AI credits bucket of the current account */
+  ai_credits_billing_cycle?: Maybe<BillingCycleDates>;
+  /** Get this vibe app details */
+  app?: Maybe<VibeApp>;
+  /** Get the existence and publish status of a vibe app */
+  app_publish_status?: Maybe<VibeAppPublishStatus>;
+  /** Get a list of vibe apps for the current user */
+  apps?: Maybe<Array<VibeApp>>;
+  /** Get a list of vibe apps by app feature reference IDs */
+  apps_by_feature_reference?: Maybe<Array<VibeApp>>;
+  /** Get count of vibe apps by status */
+  apps_count?: Maybe<VibeAppCounts>;
+  /** Get count of vibe apps grouped by lifecycle state */
+  apps_state_count?: Maybe<VibeAppStateCounts>;
+  /** List vibe assets. When app_id is provided, returns assets scoped to that app; otherwise returns all assets for the current account. */
+  assets?: Maybe<Array<VibeAsset>>;
+  /** Get chat messages for a vibe app. Returns messages in chronological order (oldest to newest) */
+  chat_messages: Array<ChatMessage>;
+  /** The default workspace ID saved for this user. Null if no workspace has been created via Vibe yet. */
+  default_workspace_id?: Maybe<Scalars['ID']['output']>;
+  /** Get the version token for the latest non-deleted version of a community app */
+  get_version_token?: Maybe<Scalars['String']['output']>;
+  /** List of active curated inspirations for app creation */
+  inspirations?: Maybe<Array<InspirationItem>>;
+  /** Check if a vibe app is published by appFeatureReferenceId */
+  is_app_published?: Maybe<Scalars['Boolean']['output']>;
+  /** Get a page of pending "request to publish app" requests for the account (admin-only) */
+  pending_publish_requests?: Maybe<Array<UserRequest>>;
+  /** Total count of pending "request to publish app" requests for the account (admin-only) */
+  pending_publish_requests_count?: Maybe<Scalars['Int']['output']>;
+  /** Permissions for vibe related actions */
+  permissions?: Maybe<VibePermissions>;
+  /** Get the vibe app for a "request to publish app" review, regardless of published state (admin-only) */
+  publish_request_review_app?: Maybe<VibeApp>;
+  /** Get published community apps, optionally filtered by tags */
+  published_community_apps?: Maybe<PublishedCommunityAppsResult>;
+  /** Get published community apps filtered by unique IDs */
+  published_community_apps_by_id?: Maybe<Array<SharedTemplate>>;
+  /** Get account's current Monday Vibe subscription data */
+  subscription?: Maybe<VibeSubscription>;
+  /** Get all user feedback for the current user */
+  user_feedback_by_user?: Maybe<Array<UserFeedback>>;
+  /** Get all user requests for the current user */
+  user_requests?: Maybe<Array<UserRequest>>;
+  /** List of Vibe What's New entries */
+  whats_new?: Maybe<Array<WhatsNewItem>>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesAppArgs = {
+  account_level?: InputMaybe<Scalars['Boolean']['input']>;
+  appFeatureReferenceId?: InputMaybe<Scalars['ID']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesApp_Publish_StatusArgs = {
+  app_feature_reference_id?: InputMaybe<Scalars['ID']['input']>;
+  app_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesAppsArgs = {
+  app_ids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  as_admin?: InputMaybe<Scalars['Boolean']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  page?: InputMaybe<Scalars['Int']['input']>;
+  published_status?: InputMaybe<VibePublishedStatusFilter>;
+  searchTerm?: InputMaybe<Scalars['String']['input']>;
+  search_term?: InputMaybe<Scalars['String']['input']>;
+  sort_by?: InputMaybe<VibeAppSortInput>;
+  states?: InputMaybe<Array<VibeAppState>>;
+  status?: InputMaybe<VibeAppStatus>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesApps_By_Feature_ReferenceArgs = {
+  app_feature_reference_ids: Array<Scalars['ID']['input']>;
+  as_admin?: InputMaybe<Scalars['Boolean']['input']>;
+  sort_by?: InputMaybe<VibeAppSortInput>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesApps_CountArgs = {
+  account_level?: InputMaybe<Scalars['Boolean']['input']>;
+  as_admin?: InputMaybe<Scalars['Boolean']['input']>;
+  search_term?: InputMaybe<Scalars['String']['input']>;
+  status?: InputMaybe<VibeAppStatus>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesApps_State_CountArgs = {
+  as_admin?: InputMaybe<Scalars['Boolean']['input']>;
+  search_term?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesAssetsArgs = {
+  app_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesChat_MessagesArgs = {
+  app_id: Scalars['ID']['input'];
+  pagination?: InputMaybe<ChatMessagePaginationInput>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesGet_Version_TokenArgs = {
+  template_id: Scalars['ID']['input'];
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesIs_App_PublishedArgs = {
+  app_feature_reference_id?: InputMaybe<Scalars['ID']['input']>;
+  app_id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesPending_Publish_RequestsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  page?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesPublish_Request_Review_AppArgs = {
+  request_id: Scalars['ID']['input'];
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesPublished_Community_AppsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  page?: InputMaybe<Scalars['Int']['input']>;
+  sort_by?: InputMaybe<PublishedCommunityAppsSortBy>;
+  sort_direction?: InputMaybe<SortOrder>;
+  tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  text_search?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesPublished_Community_Apps_By_IdArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesUser_Feedback_By_UserArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** Namespace for all vibe-related queries */
+export type VibeQueriesUser_RequestsArgs = {
+  app_id?: InputMaybe<Scalars['ID']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  page?: InputMaybe<Scalars['Int']['input']>;
+  type?: InputMaybe<UserRequestKind>;
+};
+
+/** A vibe skill available when building apps */
+export type VibeSkill = {
+  __typename?: 'VibeSkill';
+  /** What the skill does */
+  description: Scalars['String']['output'];
+  /** Unique kebab-case identifier of the skill */
+  id: Scalars['ID']['output'];
+  /** Tags describing the skill */
+  tags: Array<Scalars['String']['output']>;
+  /** Human-readable title of the skill */
+  title: Scalars['String']['output'];
+  /** Whether the skill targets the frontend or backend */
+  type: VibeSkillType;
+};
+
+/** Whether a vibe skill targets the frontend or backend */
+export enum VibeSkillType {
+  /** Backend skill */
+  Backend = 'BACKEND',
+  /** Frontend skill */
+  Frontend = 'FRONTEND'
+}
+
+/** Sort direction for an order-by clause. */
+export enum VibeSortDir {
+  /** Ascending order. */
+  Asc = 'ASC',
+  /** Descending order. */
+  Desc = 'DESC'
+}
+
+/** A number of currently published apps and the maximum allowed limit */
+export type VibeSubscription = {
+  __typename?: 'VibeSubscription';
+  /** Whether the account is on the top-tier Vibe apps package. Accounts on a Vibe trial are never top-tier */
+  has_top_tier_vibe_apps_package?: Maybe<Scalars['Boolean']['output']>;
+  /** Maximum number of published apps */
+  maxPublishedApps?: Maybe<Scalars['Int']['output']>;
+  /** Maximum number of boards that can be connected to a single app */
+  max_connected_boards?: Maybe<Scalars['Int']['output']>;
+  /** Current number of published apps */
+  publishedApps?: Maybe<Scalars['Int']['output']>;
+};
+
+/** UI framework a vibe app or skill is built with */
+export enum VibeUiFramework {
+  /** Chakra UI */
+  Chakra = 'CHAKRA',
+  /** shadcn/ui + Tailwind */
+  Shadcn = 'SHADCN'
+}
+
+/** The variant/platform target for vibe apps */
+export enum VibeVariant {
+  /** Full-page app within a monday.com board */
+  BoardView = 'BOARD_VIEW',
+  /** Item-level app variant */
+  ItemView = 'ITEM_VIEW',
+  /** Object-based app variant */
+  Object = 'OBJECT',
+  /** Fullstack object-based app with server-side code generation */
+  ObjectFullstack = 'OBJECT_FULLSTACK',
+  /** Dashboard widget app variant */
+  VibeDashboardWidget = 'VIBE_DASHBOARD_WIDGET',
+  /** Item-level app variant */
+  VibeItemView = 'VIBE_ITEM_VIEW'
+}
+
+/** A page of display-eligible vibe code versions for the version history panel. */
+export type VibeVersionsHistory = {
+  __typename?: 'VibeVersionsHistory';
+  /** Opaque cursor for the next page; pass as cursor on the following request. Null when empty. */
+  end_cursor?: Maybe<Scalars['String']['output']>;
+  /** Whether another page exists after this one. */
+  has_next_page: Scalars['Boolean']['output'];
+  /** Display-eligible versions in this page, ordered by version_number descending. */
+  versions: Array<VibeCodeVersion>;
 };
 
 /** Input for creating video blocks */
@@ -15600,12 +30290,24 @@ export enum ViewContext {
 export enum ViewKind {
   /** App view for feature-specific display */
   App = 'APP',
+  /** Calendar view for displaying items on a date timeline */
+  Calendar = 'CALENDAR',
+  /** Chart view for visualizing board data as graphs */
+  Chart = 'CHART',
   /** Dashboard view for displaying dashboard view */
   Dashboard = 'DASHBOARD',
   /** Form view for input and data entry */
   Form = 'FORM',
+  /** Gantt view for displaying items as a timeline Gantt chart */
+  Gantt = 'GANTT',
+  /** Kanban view for visualizing items in columns grouped by a status-like column */
+  Kanban = 'KANBAN',
+  /** Map view for displaying items with location or country columns on a map */
+  Map = 'MAP',
   /** Table view for displaying items in a structured table format */
-  Table = 'TABLE'
+  Table = 'TABLE',
+  /** Timeline view for displaying items across a time range */
+  Timeline = 'TIMELINE'
 }
 
 /** Type of mutation operation */
@@ -15657,9 +30359,9 @@ export type WebSearchConfigInput = {
 
 /** Configuration options for web search functionality */
 export type WebSearchOptionsInput = {
-  /** Limit search results to content from the last N days */
+  /** Hint to prioritize content from the last N days. Interpreted as guidance — not a hard filter. */
   recencyDays?: InputMaybe<Scalars['Int']['input']>;
-  /** Maximum number of search results to retrieve (default: 5) */
+  /** Hint for max number of sources to consider (default: 5). Interpreted as guidance — the model decides retrieval breadth. */
   topK?: InputMaybe<Scalars['Int']['input']>;
 };
 
@@ -15722,6 +30424,24 @@ export enum WebhookEventType {
   SubitemDeleted = 'subitem_deleted'
 }
 
+/** Day of the week */
+export enum WeekDay {
+  /** Friday */
+  Friday = 'FRIDAY',
+  /** Monday */
+  Monday = 'MONDAY',
+  /** Saturday */
+  Saturday = 'SATURDAY',
+  /** Sunday */
+  Sunday = 'SUNDAY',
+  /** Thursday */
+  Thursday = 'THURSDAY',
+  /** Tuesday */
+  Tuesday = 'TUESDAY',
+  /** Wednesday */
+  Wednesday = 'WEDNESDAY'
+}
+
 export type WeekValue = ColumnValue & {
   __typename?: 'WeekValue';
   /** The column that this value belongs to. */
@@ -15740,6 +30460,43 @@ export type WeekValue = ColumnValue & {
   type: ColumnType;
   /** The column's raw value in JSON format. */
   value?: Maybe<Scalars['JSON']['output']>;
+};
+
+/** A single entry from the Vibe What's New board */
+export type WhatsNewItem = {
+  __typename?: 'WhatsNewItem';
+  /** Label of the entry's call-to-action */
+  announcement_text?: Maybe<Scalars['String']['output']>;
+  /** Link target of the entry's call-to-action */
+  announcement_url?: Maybe<Scalars['String']['output']>;
+  /** Categories/tags associated with the entry */
+  categories: Array<Scalars['String']['output']>;
+  /** Publish date of the entry, as stored on the board */
+  date?: Maybe<Scalars['String']['output']>;
+  /** Full description of the entry */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Unique identifier of the What's New item (the board item id) */
+  id: Scalars['ID']['output'];
+  /** Monday asset id of the entry image, if any */
+  image_asset_id?: Maybe<Scalars['ID']['output']>;
+  /** Public CDN URL of the entry image */
+  image_cdn_url?: Maybe<Scalars['String']['output']>;
+  /** Number of likes the entry has received */
+  likes?: Maybe<Scalars['Int']['output']>;
+  /** Rollout status of the feature (e.g. released, in progress) */
+  release_status?: Maybe<Scalars['String']['output']>;
+  /** Short summary of the entry */
+  short_description?: Maybe<Scalars['String']['output']>;
+  /** Whether this entry should appear in the initial loading carousel */
+  show_in_loading_carousel: Scalars['Boolean']['output'];
+  /** Headline of the What's New entry */
+  title: Scalars['String']['output'];
+  /** Category/type of the entry (e.g. feature, fix) */
+  type?: Maybe<Scalars['String']['output']>;
+  /** Public CDN URL of the entry video */
+  video_cdn_url?: Maybe<Scalars['String']['output']>;
+  /** Audience the entry is visible to */
+  visibility?: Maybe<Scalars['String']['output']>;
 };
 
 /** Data visualization object. */
@@ -15780,6 +30537,19 @@ export type WidgetParentOutput = {
   kind?: Maybe<WidgetParentKind>;
 };
 
+/** Result of loading a single widget within a dashboard data load. */
+export type WidgetResult = {
+  __typename?: 'WidgetResult';
+  /** Loaded widget data payload; null when status is ERROR or no data is available. */
+  data?: Maybe<Scalars['JSON']['output']>;
+  /** Error message describing why the widget failed to load; null on success. */
+  error?: Maybe<Scalars['String']['output']>;
+  /** Whether the widget data loaded successfully or failed. */
+  status?: Maybe<WidgetStatus>;
+  /** Identifier of the widget this result belongs to. */
+  widget_id?: Maybe<Scalars['ID']['output']>;
+};
+
 /** Information about a widget type and its JSON schema */
 export type WidgetSchemaInfo = {
   __typename?: 'WidgetSchemaInfo';
@@ -15787,6 +30557,113 @@ export type WidgetSchemaInfo = {
   schema?: Maybe<Scalars['JSON']['output']>;
   /** The widget kind (e.g., Chart, Number, Battery) */
   widget_type?: Maybe<ExternalWidget>;
+};
+
+/** Outcome of loading a single widget within loadDashboardData. */
+export enum WidgetStatus {
+  /** Widget failed to load; see error field for details. */
+  Error = 'ERROR',
+  /** Widget data was loaded successfully. */
+  Ok = 'OK'
+}
+
+/** A generated AI widgets surface containing A2UI component definitions. */
+export type WidgetsSurface = {
+  __typename?: 'WidgetsSurface';
+  /** The jazz-widgets catalog version used for generation. */
+  catalog_version?: Maybe<Scalars['String']['output']>;
+  /** The JSON Schema used as the data structure for widgets surface generation. */
+  data_structure?: Maybe<Scalars['JSON']['output']>;
+  /** The unique identifier of the widgets surface. */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The generated A2UI JSON string defining the widget layout. */
+  structure?: Maybe<Scalars['String']['output']>;
+  /** The current version number, incremented on each update. */
+  version?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A named work schedule with per-weekday working hours */
+export type WorkSchedule = {
+  __typename?: 'WorkSchedule';
+  /** ISO 8601 timestamp when this record was created */
+  created_at: Scalars['Date']['output'];
+  /** ID of the user who created this work schedule, null if system-generated */
+  created_by?: Maybe<Scalars['ID']['output']>;
+  /** Per-weekday working hours for this schedule */
+  days: Array<WorkScheduleDay>;
+  /** Whether any users are currently assigned to this work schedule */
+  has_assignments: Scalars['Boolean']['output'];
+  /** Unique identifier of the work schedule */
+  id: Scalars['ID']['output'];
+  /** Whether this is the account-level default work schedule */
+  is_default: Scalars['Boolean']['output'];
+  /** Display name of the work schedule */
+  name: Scalars['String']['output'];
+  /** ISO 8601 timestamp when this record was last updated */
+  updated_at: Scalars['Date']['output'];
+};
+
+/** Per-weekday working hours for a work schedule */
+export type WorkScheduleDay = {
+  __typename?: 'WorkScheduleDay';
+  /** End of the working day in HH:MM format, null when is_active is false */
+  end_time?: Maybe<Scalars['String']['output']>;
+  /** Whether this day is a working day */
+  is_active: Scalars['Boolean']['output'];
+  /** Start of the working day in HH:MM format, null when is_active is false */
+  start_time?: Maybe<Scalars['String']['output']>;
+  /** Day of the week this entry applies to */
+  week_day: WeekDay;
+};
+
+/** Working hours for a specific day of the week */
+export type WorkScheduleDayInput = {
+  /** End of the working day in HH:MM format. Required when is_active is true; ignored otherwise. */
+  end_time?: InputMaybe<Scalars['String']['input']>;
+  /** Whether this day is a working day */
+  is_active: Scalars['Boolean']['input'];
+  /** Start of the working day in HH:MM format. Required when is_active is true; ignored otherwise. */
+  start_time?: InputMaybe<Scalars['String']['input']>;
+  /** Day of the week this entry applies to */
+  week_day: WeekDay;
+};
+
+/** Result of a work schedule delete operation */
+export type WorkScheduleDeleteResult = {
+  __typename?: 'WorkScheduleDeleteResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** ID of the deleted work schedule, null if the operation failed */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+};
+
+/** Paginated list of work schedules */
+export type WorkSchedulePage = {
+  __typename?: 'WorkSchedulePage';
+  /** Opaque cursor for fetching the next page, null when no more pages exist */
+  cursor?: Maybe<Scalars['String']['output']>;
+  /** Work schedules in this page */
+  work_schedules: Array<WorkSchedule>;
+};
+
+/** Result of a work schedule create or update operation */
+export type WorkScheduleResult = {
+  __typename?: 'WorkScheduleResult';
+  /** Structured error details, null if the operation succeeded */
+  error?: Maybe<Error>;
+  /** Whether the operation succeeded */
+  success: Scalars['Boolean']['output'];
+  /** The created or updated work schedule, null if the operation failed */
+  work_schedule?: Maybe<WorkSchedule>;
+};
+
+/** List of work schedules */
+export type WorkSchedules = {
+  __typename?: 'WorkSchedules';
+  /** Work schedules */
+  work_schedules: Array<WorkSchedule>;
 };
 
 export type Workflow = {
@@ -15821,6 +30698,42 @@ export type Workflow = {
   workflow_host_data: WorkflowHostData;
   /** Variables used within this workflow. To get the accurate JSON schema call the GraphQL query 'get_workflow_variable_schemas' */
   workflow_variables: Scalars['JSON']['output'];
+};
+
+/** A workflow and its steps */
+export type WorkflowAutomation = {
+  __typename?: 'WorkflowAutomation';
+  /** Whether the workflow is currently active */
+  active?: Maybe<Scalars['Boolean']['output']>;
+  /** Creation timestamp */
+  created_at?: Maybe<Scalars['String']['output']>;
+  /** Workflow description */
+  description?: Maybe<Scalars['String']['output']>;
+  /** Workflow entity ID */
+  id?: Maybe<Scalars['ID']['output']>;
+  /** The steps that make up this workflow */
+  steps?: Maybe<Array<WorkflowStep>>;
+  /** Workflow title */
+  title?: Maybe<Scalars['String']['output']>;
+  /** Last update timestamp */
+  updated_at?: Maybe<Scalars['String']['output']>;
+};
+
+/** Cursor-based pagination metadata for live workflow automation queries */
+export type WorkflowAutomationsPageInfo = {
+  __typename?: 'WorkflowAutomationsPageInfo';
+  /** Cursor of the last item in this page; pass as last_id to fetch the next page */
+  end_cursor?: Maybe<Scalars['ID']['output']>;
+  /** Whether there are more results beyond the current page */
+  has_next_page?: Maybe<Scalars['Boolean']['output']>;
+};
+
+/** Cursor-based pagination parameters for workflow automation queries */
+export type WorkflowAutomationsPaginationInput = {
+  /** Cursor of the last item from the previous page; pass page_info.end_cursor from the previous response */
+  last_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Maximum number of results to return (default 50, max 100) */
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type WorkflowBlock = {
@@ -15910,10 +30823,64 @@ export type WorkflowBuilderContextData = {
   hidden_input_fields_keys?: Maybe<Array<Scalars['String']['output']>>;
 };
 
+/** Identifiers for a newly created workflow */
+export type WorkflowBuilderCreateResult = {
+  __typename?: 'WorkflowBuilderCreateResult';
+  /** Draft workflow ID */
+  workflow_draft_id?: Maybe<Scalars['ID']['output']>;
+  /** Stable workflow entity ID */
+  workflow_object_id?: Maybe<Scalars['ID']['output']>;
+};
+
+/** Privacy level for a workflow */
+export enum WorkflowBuilderPrivacyKind {
+  /** Workflow is private and restricted */
+  Private = 'PRIVATE',
+  /** Workflow is publicly accessible (Main) */
+  Public = 'PUBLIC'
+}
+
+/** Identifiers for a published workflow */
+export type WorkflowBuilderPublishResult = {
+  __typename?: 'WorkflowBuilderPublishResult';
+  /** Live workflow ID after promotion */
+  workflow_live_id?: Maybe<Scalars['ID']['output']>;
+  /** Stable workflow entity ID */
+  workflow_object_id?: Maybe<Scalars['ID']['output']>;
+};
+
 /** Customization settings for the workflow */
 export type WorkflowCustomizationInput = {
   /** The access level for CRUD operations on an account-level workflow. Only applicable for ACCOUNT_LEVEL host type. Defaults to USER (only the creator can modify). */
   crud_access_level?: InputMaybe<CrudAccessLevel>;
+};
+
+/** Valid cutoff points in the workflow where synchronous execution stops and async continuation begins. */
+export enum WorkflowCutoffNode {
+  /** Stop after join node. Returns after all content (items, automations, widgets) is created. */
+  ContentCreation = 'CONTENT_CREATION',
+  /** Stop after discovery node. Returns after discovery Q&A, before planning. */
+  Discovery = 'DISCOVERY',
+  /** Do not run any workflow steps synchronously. Enqueues the job and returns immediately. */
+  Immediately = 'IMMEDIATELY',
+  /** Stop after planning node. Returns plan only, no entities are created. */
+  Planning = 'PLANNING',
+  /** Stop after init-entities node. Returns structure preview with board/dashboard IDs. */
+  StructureCreation = 'STRUCTURE_CREATION'
+}
+
+/** Result of discarding a workflow draft */
+export type WorkflowDraftDiscardResult = {
+  __typename?: 'WorkflowDraftDiscardResult';
+  /** The ID of the new draft, copied from the live version of the workflow */
+  workflow_draft_id: Scalars['ID']['output'];
+};
+
+/** Result of promoting a workflow draft */
+export type WorkflowDraftPromoteResult = {
+  __typename?: 'WorkflowDraftPromoteResult';
+  /** The ID of the workflow that is now live */
+  workflow_live_id: Scalars['ID']['output'];
 };
 
 /** Hierarchy level the workflow is hosted in */
@@ -15987,6 +30954,35 @@ export type WorkflowIteratorInput = {
   post_iterator_node_id?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Result of querying trigger entities for a run-once workflow execution */
+export type WorkflowRunOnceTriggerEntities = {
+  __typename?: 'WorkflowRunOnceTriggerEntities';
+  /** List of available trigger entities. Each entity represents a real object in the workspace (e.g., a board item) that the workflow can be executed against. Pass the selected entity's 'value' field to 'run_workflow_once' as 'trigger_payload'. */
+  entities: Array<WorkflowRunOnceTriggerEntity>;
+  /** Whether this workflow requires a trigger entity to execute. When false (e.g., for scheduled/cron triggers), you can call 'run_workflow_once' without providing a trigger_payload. */
+  requires_entity: Scalars['Boolean']['output'];
+};
+
+/** A trigger entity representing a real object in the workspace (e.g., a board item) that a workflow can be executed against */
+export type WorkflowRunOnceTriggerEntity = {
+  __typename?: 'WorkflowRunOnceTriggerEntity';
+  /** Human-readable name of the trigger entity (e.g., the item name). */
+  label: Scalars['String']['output'];
+  /** Opaque payload representing this trigger entity. Pass this value as-is to the 'run_workflow_once' mutation's 'trigger_payload' argument. Do not modify this value. */
+  value: Scalars['JSON']['output'];
+};
+
+/** A step instance within a workflow */
+export type WorkflowStep = {
+  __typename?: 'WorkflowStep';
+  /** ID of the block type this step uses */
+  block_reference_id?: Maybe<Scalars['ID']['output']>;
+  /** Unique node ID within the workflow */
+  node_id?: Maybe<Scalars['ID']['output']>;
+  /** Display title of the step */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
 /** The context where a workflow template can be accessed */
 export enum WorkflowTemplateContext {
   /** Using this context will make the template accessible in the Lite Builder */
@@ -16053,6 +31049,14 @@ export enum WorkflowVariableSourceKind {
   UserConfig = 'user_config'
 }
 
+/** Cursor-based pagination parameters for live workflows queries */
+export type WorkflowsPaginationInput = {
+  /** Cursor of the last item from the previous page; pass `page_info.end_cursor` from the previous response */
+  last_id?: InputMaybe<Scalars['ID']['input']>;
+  /** Maximum number of results to return */
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
 /** A monday.com workspace. */
 export type Workspace = {
   __typename?: 'Workspace';
@@ -16112,6 +31116,15 @@ export type WorkspaceUsers_SubscribersArgs = {
   page?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** A group of related boards in a workspace */
+export type WorkspaceBoardGroup = {
+  __typename?: 'WorkspaceBoardGroup';
+  /** The IDs of the boards in this group */
+  board_ids?: Maybe<Array<Scalars['ID']['output']>>;
+  /** The reasoning for grouping these boards together */
+  reasoning?: Maybe<Scalars['String']['output']>;
+};
+
 /** The workspace's icon. */
 export type WorkspaceIcon = {
   __typename?: 'WorkspaceIcon';
@@ -16141,6 +31154,18 @@ export enum WorkspaceMembershipKind {
   All = 'all',
   /** Workspace member. */
   Member = 'member'
+}
+
+/** Why a vibe app install workspace permissions sync did or did not update the permitted workspaces */
+export enum WorkspacePermissionsSyncReason {
+  /** The app has no platform app to update */
+  NoPlatformApp = 'NO_PLATFORM_APP',
+  /** No workspaces could be resolved, so the permitted workspaces were left unchanged */
+  NoWorkspaces = 'NO_WORKSPACES',
+  /** The permitted workspaces were replaced with the current ones */
+  Synced = 'SYNCED',
+  /** The app is not published */
+  Unpublished = 'UNPUBLISHED'
 }
 
 /** The workspace's settings. */
@@ -16212,36 +31237,124 @@ export type WorldClockValue = ColumnValue & {
   value?: Maybe<Scalars['JSON']['output']>;
 };
 
-export type AgentFieldsFragment = { __typename?: 'Agent', id: string, kind?: AgentKind | null, state?: AgentState | null, goal?: string | null, plan?: string | null, user_prompt?: string | null, version_id: string, created_at?: any | null, updated_at?: any | null, profile?: { __typename?: 'AgentProfile', name?: string | null, role?: string | null, role_description?: string | null, avatar_url?: string | null, background_color?: string | null } | null };
-
-export type GetAgentsQueryVariables = Exact<{
-  ids?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
-  limit?: InputMaybe<Scalars['Int']['input']>;
-}>;
-
-
-export type GetAgentsQuery = { __typename?: 'Query', agents?: Array<{ __typename?: 'Agent', id: string, kind?: AgentKind | null, state?: AgentState | null, goal?: string | null, plan?: string | null, user_prompt?: string | null, version_id: string, created_at?: any | null, updated_at?: any | null, profile?: { __typename?: 'AgentProfile', name?: string | null, role?: string | null, role_description?: string | null, avatar_url?: string | null, background_color?: string | null } | null }> | null };
-
-export type CreateAgentMutationVariables = Exact<{
-  input: CreateAgentInput;
-}>;
-
-
-export type CreateAgentMutation = { __typename?: 'Mutation', create_agent?: { __typename?: 'Agent', id: string, kind?: AgentKind | null, state?: AgentState | null, goal?: string | null, plan?: string | null, user_prompt?: string | null, version_id: string, created_at?: any | null, updated_at?: any | null, profile?: { __typename?: 'AgentProfile', name?: string | null, role?: string | null, role_description?: string | null, avatar_url?: string | null, background_color?: string | null } | null } | null };
-
-export type CreateBlankAgentMutationVariables = Exact<{
-  input?: InputMaybe<CreateBlankAgentInput>;
-}>;
-
-
-export type CreateBlankAgentMutation = { __typename?: 'Mutation', create_blank_agent?: { __typename?: 'Agent', id: string, kind?: AgentKind | null, state?: AgentState | null, goal?: string | null, plan?: string | null, user_prompt?: string | null, version_id: string, created_at?: any | null, updated_at?: any | null, profile?: { __typename?: 'AgentProfile', name?: string | null, role?: string | null, role_description?: string | null, avatar_url?: string | null, background_color?: string | null } | null } | null };
-
-export type DeleteAgentMutationVariables = Exact<{
+export type ActivateLiveWorkflowMutationVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type DeleteAgentMutation = { __typename?: 'Mutation', delete_agent?: { __typename?: 'Agent', id: string, kind?: AgentKind | null, state?: AgentState | null, goal?: string | null, plan?: string | null, user_prompt?: string | null, version_id: string, created_at?: any | null, updated_at?: any | null, profile?: { __typename?: 'AgentProfile', name?: string | null, role?: string | null, role_description?: string | null, avatar_url?: string | null, background_color?: string | null } | null } | null };
+export type ActivateLiveWorkflowMutation = { __typename?: 'Mutation', activate_live_workflow?: { __typename?: 'ActivateWorkflowResult', is_success: boolean } | null };
+
+export type DeactivateLiveWorkflowMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeactivateLiveWorkflowMutation = { __typename?: 'Mutation', deactivate_live_workflow?: { __typename?: 'DeactivateWorkflowResult', is_success: boolean } | null };
+
+export type DeleteLiveWorkflowMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteLiveWorkflowMutation = { __typename?: 'Mutation', delete_live_workflow?: { __typename?: 'DeleteWorkflowResult', is_success: boolean } | null };
+
+export type ConfigureCategorizeAiColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
+  sourceType: AiColumnSource;
+  sourceColumnId?: InputMaybe<Scalars['ID']['input']>;
+  additionalInstructions?: InputMaybe<Scalars['String']['input']>;
+  extraSettings?: InputMaybe<AiColumnExtraSettingsInput>;
+}>;
+
+
+export type ConfigureCategorizeAiColumnMutation = { __typename?: 'Mutation', configure_categorize_ai_column?: { __typename?: 'AiColumnResult', column_id: string } | null };
+
+export type ConfigureSummarizeAiColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
+  sourceType: AiColumnSource;
+  sourceColumnId?: InputMaybe<Scalars['ID']['input']>;
+  additionalInstructions?: InputMaybe<Scalars['String']['input']>;
+  extraSettings?: InputMaybe<AiColumnExtraSettingsInput>;
+}>;
+
+
+export type ConfigureSummarizeAiColumnMutation = { __typename?: 'Mutation', configure_summarize_ai_column?: { __typename?: 'AiColumnResult', column_id: string } | null };
+
+export type ConfigureTranslateAiColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
+  sourceType: AiColumnSource;
+  sourceColumnId?: InputMaybe<Scalars['ID']['input']>;
+  targetLanguage: AiColumnLanguage;
+  extraSettings?: InputMaybe<AiColumnExtraSettingsInput>;
+}>;
+
+
+export type ConfigureTranslateAiColumnMutation = { __typename?: 'Mutation', configure_translate_ai_column?: { __typename?: 'AiColumnResult', column_id: string } | null };
+
+export type ConfigureImproveTextAiColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
+  sourceType: AiColumnSource;
+  sourceColumnId?: InputMaybe<Scalars['ID']['input']>;
+  tone?: InputMaybe<AiColumnTone>;
+  length?: InputMaybe<AiColumnImproverLength>;
+  refinementType?: InputMaybe<AiColumnRefinementLevel>;
+  extraSettings?: InputMaybe<AiColumnExtraSettingsInput>;
+}>;
+
+
+export type ConfigureImproveTextAiColumnMutation = { __typename?: 'Mutation', configure_improve_text_ai_column?: { __typename?: 'AiColumnResult', column_id: string } | null };
+
+export type ConfigureExtractAiColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
+  sourceType: AiColumnSource;
+  sourceColumnId?: InputMaybe<Scalars['ID']['input']>;
+  entityType: AiColumnEntity;
+  customInstructions?: InputMaybe<Scalars['String']['input']>;
+  additionalInstructions?: InputMaybe<Scalars['String']['input']>;
+  extraSettings?: InputMaybe<AiColumnExtraSettingsInput>;
+}>;
+
+
+export type ConfigureExtractAiColumnMutation = { __typename?: 'Mutation', configure_extract_ai_column?: { __typename?: 'AiColumnResult', column_id: string } | null };
+
+export type ConfigureOpenBlockAiColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
+  aiQuery: Scalars['String']['input'];
+  extraSettings?: InputMaybe<AiColumnExtraSettingsInput>;
+}>;
+
+
+export type ConfigureOpenBlockAiColumnMutation = { __typename?: 'Mutation', configure_open_block_ai_column?: { __typename?: 'AiColumnResult', column_id: string } | null };
+
+export type ConfigureWriteMeAiColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
+  aiQuery: Scalars['String']['input'];
+  tone: AiColumnTone;
+  length: AiColumnOutputLength;
+  extraSettings?: InputMaybe<AiColumnExtraSettingsInput>;
+}>;
+
+
+export type ConfigureWriteMeAiColumnMutation = { __typename?: 'Mutation', configure_write_me_ai_column?: { __typename?: 'AiColumnResult', column_id: string } | null };
+
+export type ConfigurePersonAssignmentAiColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
+  sourceType: AiColumnSource;
+  sourceColumnId?: InputMaybe<Scalars['ID']['input']>;
+  groups: Array<AiColumnPersonGroupInput> | AiColumnPersonGroupInput;
+  extraSettings?: InputMaybe<AiColumnExtraSettingsInput>;
+}>;
+
+
+export type ConfigurePersonAssignmentAiColumnMutation = { __typename?: 'Mutation', configure_person_assignment_ai_column?: { __typename?: 'AiColumnResult', column_id: string } | null };
 
 export type DeleteObjectSchemaColumnsMutationVariables = Exact<{
   objectSchemaId?: InputMaybe<Scalars['ID']['input']>;
@@ -16252,6 +31365,39 @@ export type DeleteObjectSchemaColumnsMutationVariables = Exact<{
 
 export type DeleteObjectSchemaColumnsMutation = { __typename?: 'Mutation', delete_object_schema_columns?: { __typename?: 'ObjectSchema', id: string, name?: string | null, description?: string | null, parent_id?: string | null, revision: number } | null };
 
+export type CompleteUploadMutationVariables = Exact<{
+  input: CompleteUploadInput;
+}>;
+
+
+export type CompleteUploadMutation = { __typename?: 'Mutation', complete_upload?: { __typename?: 'AssetResult', id?: string | null, filename?: string | null, content_type?: string | null, file_size?: number | null, url?: string | null, created_at?: string | null, filelink?: string | null } | null };
+
+export type CreateUploadMutationVariables = Exact<{
+  input: CreateUploadInput;
+}>;
+
+
+export type CreateUploadMutation = { __typename?: 'Mutation', create_upload?: { __typename?: 'CreateUploadResult', upload_id?: string | null, part_size?: number | null, expires_at?: any | null, parts?: Array<{ __typename?: 'UploadPartInfo', part_number?: number | null, url?: string | null, size_range_start?: number | null, size_range_end?: number | null }> | null } | null };
+
+export type GetBoardKnowledgeQueryVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+}>;
+
+
+export type GetBoardKnowledgeQuery = { __typename?: 'Query', entity_knowledge?: { __typename?: 'EntityKnowledge', summary?: string | null, status?: EntityKnowledgeStatus | null, age_seconds?: number | null, sections?: Array<{ __typename?: 'EntityKnowledgeSection', key?: EntityKnowledgeSectionKey | null, title?: string | null, kind?: EntityKnowledgeSectionKind | null, confidence?: number | null, body_markdown?: string | null, data?: any | null }> | null } | null };
+
+export type GetBoardInfoV2QueryVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnIds?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>> | InputMaybe<Scalars['String']['input']>>;
+  viewIds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  includeColumns: Scalars['Boolean']['input'];
+  includeViews: Scalars['Boolean']['input'];
+  includeSubscribers: Scalars['Boolean']['input'];
+}>;
+
+
+export type GetBoardInfoV2Query = { __typename?: 'Query', boards?: Array<{ __typename?: 'Board', id: string, name: string, description?: string | null, state: State, board_kind: BoardKind, permissions: string, url: string, updated_at?: any | null, hierarchy_type?: BoardHierarchy | null, item_terminology?: string | null, items_count?: number | null, items_limit?: number | null, board_folder_id?: string | null, creator?: { __typename?: 'User', id: string, name: string, email: string } | null, workspace?: { __typename?: 'Workspace', id?: string | null, name: string, kind?: WorkspaceKind | null, description?: string | null } | null, columns?: Array<{ __typename?: 'Column', id: string, title: string, description?: string | null, type: ColumnType, settings?: any | null, revision: string } | null> | null, subitem_columns?: Array<{ __typename?: 'Column', id: string, title: string, description?: string | null, type: ColumnType, settings?: any | null, revision: string } | null> | null, groups?: Array<{ __typename?: 'Group', id: string, title: string } | null> | null, owners: Array<{ __typename?: 'User', id: string, name: string } | null>, team_owners?: Array<{ __typename?: 'Team', id: string, name: string, picture_url?: string | null }> | null, subscribers?: Array<{ __typename?: 'User', id: string, name: string } | null>, team_subscribers?: Array<{ __typename?: 'Team', id: string, name: string }> | null, tags?: Array<{ __typename?: 'Tag', id: string, name: string } | null> | null, top_group: { __typename?: 'Group', id: string }, views?: Array<{ __typename?: 'BoardView', id: string, name: string, type?: string | null, settings?: any | null, filter?: any | null, sort?: any | null, view_specific_data_str: string } | null> | null } | null> | null };
+
 export type SearchItemsDevQueryVariables = Exact<{
   query: Scalars['String']['input'];
   limit?: InputMaybe<Scalars['Int']['input']>;
@@ -16261,23 +31407,34 @@ export type SearchItemsDevQueryVariables = Exact<{
 
 export type SearchItemsDevQuery = { __typename?: 'Query', search: { __typename?: 'SearchNamespace', items: { __typename?: 'SearchItemResults', results: Array<{ __typename?: 'SearchItemResult', id: string }> } } };
 
-export type SearchBoardsDevQueryVariables = Exact<{
-  query: Scalars['String']['input'];
-  limit?: InputMaybe<Scalars['Int']['input']>;
-  workspaceIds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+export type RemoveAiFromColumnMutationVariables = Exact<{
+  boardId: Scalars['ID']['input'];
+  columnId: Scalars['ID']['input'];
 }>;
 
 
-export type SearchBoardsDevQuery = { __typename?: 'Query', search: { __typename?: 'SearchNamespace', boards: { __typename?: 'SearchBoardResults', results: Array<{ __typename?: 'SearchBoardResult', id: string, indexed_data: { __typename?: 'SearchIndexedBoard', id: string, name: string, url: string } }> } } };
+export type RemoveAiFromColumnMutation = { __typename?: 'Mutation', remove_ai_from_column?: { __typename?: 'AiColumnRemoveResult', column_id: string, success: boolean } | null };
 
-export type SearchDocsDevQueryVariables = Exact<{
+export type SearchItemsByCreatorDevQueryVariables = Exact<{
   query: Scalars['String']['input'];
   limit?: InputMaybe<Scalars['Int']['input']>;
   workspaceIds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  boardIds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  creatorIds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
 }>;
 
 
-export type SearchDocsDevQuery = { __typename?: 'Query', search: { __typename?: 'SearchNamespace', docs: { __typename?: 'SearchDocResults', results: Array<{ __typename?: 'SearchDocResult', id: string, indexed_data: { __typename?: 'SearchIndexedDoc', id: string, name: string } }> } } };
+export type SearchItemsByCreatorDevQuery = { __typename?: 'Query', search: { __typename?: 'SearchNamespace', items: { __typename?: 'SearchItemResults', results: Array<{ __typename?: 'SearchItemResult', id: string, indexed_data: { __typename?: 'SearchIndexedItem', id: string, name: string, url: string, board_id?: string | null, workspace_id?: string | null } }> } } };
+
+export type SearchOverviewsDevQueryVariables = Exact<{
+  query: Scalars['String']['input'];
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  workspaceIds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+  creatorIds?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type SearchOverviewsDevQuery = { __typename?: 'Query', search: { __typename?: 'SearchNamespace', overviews: { __typename?: 'SearchOverviewResults', results: Array<{ __typename?: 'SearchOverviewResult', id: string, indexed_data: { __typename?: 'SearchIndexedOverview', id: string, name: string, workspace_id?: string | null } }> } } };
 
 export type BatchUndoMutationVariables = Exact<{
   boardId: Scalars['ID']['input'];
@@ -16290,28 +31447,39 @@ export type BatchUndoMutation = { __typename?: 'Mutation', batch_undo?: { __type
 export type GetUserContextQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetUserContextQuery = { __typename?: 'Query', me?: { __typename?: 'User', id: string, name: string, title: string, account: { __typename?: 'Account', tier?: string | null, active_members_count?: number | null, is_during_trial?: boolean | null, products?: Array<{ __typename?: 'AccountProduct', kind?: string | null, tier?: string | null } | null> | null } } | null, favorites?: Array<{ __typename?: 'GraphqlHierarchyObjectItem', object?: { __typename?: 'HierarchyObjectID', id?: string | null, type?: GraphqlMondayObject | null } | null }> | null, intelligence?: { __typename?: 'Intelligence', relevant_boards?: Array<{ __typename?: 'RelevantBoard', id?: string | null, board?: { __typename?: 'Board', name: string } | null }> | null, relevant_people?: Array<{ __typename?: 'RelevantPerson', id?: string | null, user?: { __typename?: 'User', name: string } | null }> | null } | null };
+export type GetUserContextQuery = { __typename?: 'Query', me?: { __typename?: 'User', id: string, name: string, title: string, account: { __typename?: 'Account', tier?: string | null, active_members_count?: number | null, is_during_trial?: boolean | null, products?: Array<{ __typename?: 'AccountProduct', kind?: string | null, tier?: string | null } | null> | null } } | null, favorites?: Array<{ __typename?: 'GraphqlHierarchyObjectItem', object?: { __typename?: 'HierarchyObjectID', id?: string | null, type?: GraphqlMondayObject | null } | null }> | null, intelligence?: { __typename?: 'Intelligence', relevant_boards?: Array<{ __typename?: 'RelevantBoard', id?: string | null, board?: { __typename?: 'Board', name: string } | null }> | null, relevant_docs?: Array<{ __typename?: 'RelevantDoc', id?: string | null, object_id?: string | null, document?: { __typename?: 'Document', name: string } | null }> | null, relevant_people?: Array<{ __typename?: 'RelevantPerson', id?: string | null, user?: { __typename?: 'User', name: string } | null }> | null } | null };
 
 export type CreateFormSubmissionMutationVariables = Exact<{
   form_token: Scalars['String']['input'];
   answers: Array<FormAnswerInput> | FormAnswerInput;
   form_timezone_offset: Scalars['Int']['input'];
-  password?: InputMaybe<Scalars['String']['input']>;
   tags?: InputMaybe<Array<TagInput> | TagInput>;
 }>;
 
 
 export type CreateFormSubmissionMutation = { __typename?: 'Mutation', create_form_submission?: { __typename?: 'FormSubmissionResult', id: string } | null };
 
-export const AgentFieldsFragmentDoc = {"kind":"Document","definitions":[{"kind":"FragmentDefinition","name":{"kind":"Name","value":"AgentFields"},"typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Agent"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"state"}},{"kind":"Field","name":{"kind":"Name","value":"profile"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"role"}},{"kind":"Field","name":{"kind":"Name","value":"role_description"}},{"kind":"Field","name":{"kind":"Name","value":"avatar_url"}},{"kind":"Field","name":{"kind":"Name","value":"background_color"}}]}},{"kind":"Field","name":{"kind":"Name","value":"goal"}},{"kind":"Field","name":{"kind":"Name","value":"plan"}},{"kind":"Field","name":{"kind":"Name","value":"user_prompt"}},{"kind":"Field","name":{"kind":"Name","value":"version_id"}},{"kind":"Field","name":{"kind":"Name","value":"created_at"}},{"kind":"Field","name":{"kind":"Name","value":"updated_at"}}]}}]} as unknown as DocumentNode<AgentFieldsFragment, unknown>;
-export const GetAgentsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getAgents"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"ids"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"limit"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"agents"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"ids"}}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"limit"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"FragmentSpread","name":{"kind":"Name","value":"AgentFields"}}]}}]}},{"kind":"FragmentDefinition","name":{"kind":"Name","value":"AgentFields"},"typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Agent"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"state"}},{"kind":"Field","name":{"kind":"Name","value":"profile"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"role"}},{"kind":"Field","name":{"kind":"Name","value":"role_description"}},{"kind":"Field","name":{"kind":"Name","value":"avatar_url"}},{"kind":"Field","name":{"kind":"Name","value":"background_color"}}]}},{"kind":"Field","name":{"kind":"Name","value":"goal"}},{"kind":"Field","name":{"kind":"Name","value":"plan"}},{"kind":"Field","name":{"kind":"Name","value":"user_prompt"}},{"kind":"Field","name":{"kind":"Name","value":"version_id"}},{"kind":"Field","name":{"kind":"Name","value":"created_at"}},{"kind":"Field","name":{"kind":"Name","value":"updated_at"}}]}}]} as unknown as DocumentNode<GetAgentsQuery, GetAgentsQueryVariables>;
-export const CreateAgentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"createAgent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"CreateAgentInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"create_agent"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"FragmentSpread","name":{"kind":"Name","value":"AgentFields"}}]}}]}},{"kind":"FragmentDefinition","name":{"kind":"Name","value":"AgentFields"},"typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Agent"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"state"}},{"kind":"Field","name":{"kind":"Name","value":"profile"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"role"}},{"kind":"Field","name":{"kind":"Name","value":"role_description"}},{"kind":"Field","name":{"kind":"Name","value":"avatar_url"}},{"kind":"Field","name":{"kind":"Name","value":"background_color"}}]}},{"kind":"Field","name":{"kind":"Name","value":"goal"}},{"kind":"Field","name":{"kind":"Name","value":"plan"}},{"kind":"Field","name":{"kind":"Name","value":"user_prompt"}},{"kind":"Field","name":{"kind":"Name","value":"version_id"}},{"kind":"Field","name":{"kind":"Name","value":"created_at"}},{"kind":"Field","name":{"kind":"Name","value":"updated_at"}}]}}]} as unknown as DocumentNode<CreateAgentMutation, CreateAgentMutationVariables>;
-export const CreateBlankAgentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"createBlankAgent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"CreateBlankAgentInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"create_blank_agent"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"FragmentSpread","name":{"kind":"Name","value":"AgentFields"}}]}}]}},{"kind":"FragmentDefinition","name":{"kind":"Name","value":"AgentFields"},"typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Agent"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"state"}},{"kind":"Field","name":{"kind":"Name","value":"profile"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"role"}},{"kind":"Field","name":{"kind":"Name","value":"role_description"}},{"kind":"Field","name":{"kind":"Name","value":"avatar_url"}},{"kind":"Field","name":{"kind":"Name","value":"background_color"}}]}},{"kind":"Field","name":{"kind":"Name","value":"goal"}},{"kind":"Field","name":{"kind":"Name","value":"plan"}},{"kind":"Field","name":{"kind":"Name","value":"user_prompt"}},{"kind":"Field","name":{"kind":"Name","value":"version_id"}},{"kind":"Field","name":{"kind":"Name","value":"created_at"}},{"kind":"Field","name":{"kind":"Name","value":"updated_at"}}]}}]} as unknown as DocumentNode<CreateBlankAgentMutation, CreateBlankAgentMutationVariables>;
-export const DeleteAgentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteAgent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"delete_agent"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"FragmentSpread","name":{"kind":"Name","value":"AgentFields"}}]}}]}},{"kind":"FragmentDefinition","name":{"kind":"Name","value":"AgentFields"},"typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Agent"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"state"}},{"kind":"Field","name":{"kind":"Name","value":"profile"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"role"}},{"kind":"Field","name":{"kind":"Name","value":"role_description"}},{"kind":"Field","name":{"kind":"Name","value":"avatar_url"}},{"kind":"Field","name":{"kind":"Name","value":"background_color"}}]}},{"kind":"Field","name":{"kind":"Name","value":"goal"}},{"kind":"Field","name":{"kind":"Name","value":"plan"}},{"kind":"Field","name":{"kind":"Name","value":"user_prompt"}},{"kind":"Field","name":{"kind":"Name","value":"version_id"}},{"kind":"Field","name":{"kind":"Name","value":"created_at"}},{"kind":"Field","name":{"kind":"Name","value":"updated_at"}}]}}]} as unknown as DocumentNode<DeleteAgentMutation, DeleteAgentMutationVariables>;
+
+export const ActivateLiveWorkflowDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"activateLiveWorkflow"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"activate_live_workflow"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"is_success"}}]}}]}}]} as unknown as DocumentNode<ActivateLiveWorkflowMutation, ActivateLiveWorkflowMutationVariables>;
+export const DeactivateLiveWorkflowDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deactivateLiveWorkflow"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"deactivate_live_workflow"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"is_success"}}]}}]}}]} as unknown as DocumentNode<DeactivateLiveWorkflowMutation, DeactivateLiveWorkflowMutationVariables>;
+export const DeleteLiveWorkflowDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"deleteLiveWorkflow"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"delete_live_workflow"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"is_success"}}]}}]}}]} as unknown as DocumentNode<DeleteLiveWorkflowMutation, DeleteLiveWorkflowMutationVariables>;
+export const ConfigureCategorizeAiColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"ConfigureCategorizeAiColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnSource"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"additionalInstructions"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnExtraSettingsInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configure_categorize_ai_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"additional_instructions"},"value":{"kind":"Variable","name":{"kind":"Name","value":"additionalInstructions"}}},{"kind":"Argument","name":{"kind":"Name","value":"extra_settings"},"value":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}}]}}]}}]} as unknown as DocumentNode<ConfigureCategorizeAiColumnMutation, ConfigureCategorizeAiColumnMutationVariables>;
+export const ConfigureSummarizeAiColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"ConfigureSummarizeAiColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnSource"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"additionalInstructions"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnExtraSettingsInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configure_summarize_ai_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"additional_instructions"},"value":{"kind":"Variable","name":{"kind":"Name","value":"additionalInstructions"}}},{"kind":"Argument","name":{"kind":"Name","value":"extra_settings"},"value":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}}]}}]}}]} as unknown as DocumentNode<ConfigureSummarizeAiColumnMutation, ConfigureSummarizeAiColumnMutationVariables>;
+export const ConfigureTranslateAiColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"ConfigureTranslateAiColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnSource"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"targetLanguage"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnLanguage"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnExtraSettingsInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configure_translate_ai_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"target_language"},"value":{"kind":"Variable","name":{"kind":"Name","value":"targetLanguage"}}},{"kind":"Argument","name":{"kind":"Name","value":"extra_settings"},"value":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}}]}}]}}]} as unknown as DocumentNode<ConfigureTranslateAiColumnMutation, ConfigureTranslateAiColumnMutationVariables>;
+export const ConfigureImproveTextAiColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"ConfigureImproveTextAiColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnSource"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"tone"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnTone"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"length"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnImproverLength"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"refinementType"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnRefinementLevel"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnExtraSettingsInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configure_improve_text_ai_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"tone"},"value":{"kind":"Variable","name":{"kind":"Name","value":"tone"}}},{"kind":"Argument","name":{"kind":"Name","value":"length"},"value":{"kind":"Variable","name":{"kind":"Name","value":"length"}}},{"kind":"Argument","name":{"kind":"Name","value":"refinement_type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"refinementType"}}},{"kind":"Argument","name":{"kind":"Name","value":"extra_settings"},"value":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}}]}}]}}]} as unknown as DocumentNode<ConfigureImproveTextAiColumnMutation, ConfigureImproveTextAiColumnMutationVariables>;
+export const ConfigureExtractAiColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"ConfigureExtractAiColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnSource"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"entityType"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnEntity"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"customInstructions"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"additionalInstructions"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnExtraSettingsInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configure_extract_ai_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"entity_type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"entityType"}}},{"kind":"Argument","name":{"kind":"Name","value":"custom_instructions"},"value":{"kind":"Variable","name":{"kind":"Name","value":"customInstructions"}}},{"kind":"Argument","name":{"kind":"Name","value":"additional_instructions"},"value":{"kind":"Variable","name":{"kind":"Name","value":"additionalInstructions"}}},{"kind":"Argument","name":{"kind":"Name","value":"extra_settings"},"value":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}}]}}]}}]} as unknown as DocumentNode<ConfigureExtractAiColumnMutation, ConfigureExtractAiColumnMutationVariables>;
+export const ConfigureOpenBlockAiColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"ConfigureOpenBlockAiColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"aiQuery"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnExtraSettingsInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configure_open_block_ai_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"ai_query"},"value":{"kind":"Variable","name":{"kind":"Name","value":"aiQuery"}}},{"kind":"Argument","name":{"kind":"Name","value":"extra_settings"},"value":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}}]}}]}}]} as unknown as DocumentNode<ConfigureOpenBlockAiColumnMutation, ConfigureOpenBlockAiColumnMutationVariables>;
+export const ConfigureWriteMeAiColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"ConfigureWriteMeAiColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"aiQuery"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"tone"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnTone"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"length"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnOutputLength"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnExtraSettingsInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configure_write_me_ai_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"ai_query"},"value":{"kind":"Variable","name":{"kind":"Name","value":"aiQuery"}}},{"kind":"Argument","name":{"kind":"Name","value":"tone"},"value":{"kind":"Variable","name":{"kind":"Name","value":"tone"}}},{"kind":"Argument","name":{"kind":"Name","value":"length"},"value":{"kind":"Variable","name":{"kind":"Name","value":"length"}}},{"kind":"Argument","name":{"kind":"Name","value":"extra_settings"},"value":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}}]}}]}}]} as unknown as DocumentNode<ConfigureWriteMeAiColumnMutation, ConfigureWriteMeAiColumnMutationVariables>;
+export const ConfigurePersonAssignmentAiColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"ConfigurePersonAssignmentAiColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnSource"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"groups"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnPersonGroupInput"}}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AiColumnExtraSettingsInput"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configure_person_assignment_ai_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceType"}}},{"kind":"Argument","name":{"kind":"Name","value":"source_column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"sourceColumnId"}}},{"kind":"Argument","name":{"kind":"Name","value":"groups"},"value":{"kind":"Variable","name":{"kind":"Name","value":"groups"}}},{"kind":"Argument","name":{"kind":"Name","value":"extra_settings"},"value":{"kind":"Variable","name":{"kind":"Name","value":"extraSettings"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}}]}}]}}]} as unknown as DocumentNode<ConfigurePersonAssignmentAiColumnMutation, ConfigurePersonAssignmentAiColumnMutationVariables>;
 export const DeleteObjectSchemaColumnsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"DeleteObjectSchemaColumns"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objectSchemaId"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"objectSchemaName"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnIds"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"delete_object_schema_columns"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"object_schema_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objectSchemaId"}}},{"kind":"Argument","name":{"kind":"Name","value":"object_schema_name"},"value":{"kind":"Variable","name":{"kind":"Name","value":"objectSchemaName"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnIds"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"parent_id"}},{"kind":"Field","name":{"kind":"Name","value":"revision"}}]}}]}}]} as unknown as DocumentNode<DeleteObjectSchemaColumnsMutation, DeleteObjectSchemaColumnsMutationVariables>;
+export const CompleteUploadDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"CompleteUpload"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"CompleteUploadInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"complete_upload"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"filename"}},{"kind":"Field","name":{"kind":"Name","value":"content_type"}},{"kind":"Field","name":{"kind":"Name","value":"file_size"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"created_at"}},{"kind":"Field","name":{"kind":"Name","value":"filelink"}}]}}]}}]} as unknown as DocumentNode<CompleteUploadMutation, CompleteUploadMutationVariables>;
+export const CreateUploadDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"CreateUpload"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"CreateUploadInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"create_upload"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"upload_id"}},{"kind":"Field","name":{"kind":"Name","value":"parts"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"part_number"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"size_range_start"}},{"kind":"Field","name":{"kind":"Name","value":"size_range_end"}}]}},{"kind":"Field","name":{"kind":"Name","value":"part_size"}},{"kind":"Field","name":{"kind":"Name","value":"expires_at"}}]}}]}}]} as unknown as DocumentNode<CreateUploadMutation, CreateUploadMutationVariables>;
+export const GetBoardKnowledgeDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"GetBoardKnowledge"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"entity_knowledge"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"entity_type"},"value":{"kind":"EnumValue","value":"BOARD"}},{"kind":"Argument","name":{"kind":"Name","value":"entity_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"status"}},{"kind":"Field","name":{"kind":"Name","value":"age_seconds"}},{"kind":"Field","name":{"kind":"Name","value":"sections"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"key"}},{"kind":"Field","name":{"kind":"Name","value":"title"}},{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"confidence"}},{"kind":"Field","name":{"kind":"Name","value":"body_markdown"}},{"kind":"Field","alias":{"kind":"Name","value":"data"},"name":{"kind":"Name","value":"data_json"}}]}}]}}]}}]} as unknown as DocumentNode<GetBoardKnowledgeQuery, GetBoardKnowledgeQueryVariables>;
+export const GetBoardInfoV2Document = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"GetBoardInfoV2"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnIds"}},"type":{"kind":"ListType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"viewIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"includeColumns"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Boolean"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"includeViews"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Boolean"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"includeSubscribers"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Boolean"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"boards"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"ids"},"value":{"kind":"ListValue","values":[{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}]}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"IntValue","value":"1"}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"state"}},{"kind":"Field","name":{"kind":"Name","value":"board_kind"}},{"kind":"Field","name":{"kind":"Name","value":"permissions"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"updated_at"}},{"kind":"Field","name":{"kind":"Name","value":"hierarchy_type"}},{"kind":"Field","name":{"kind":"Name","value":"item_terminology"}},{"kind":"Field","name":{"kind":"Name","value":"items_count"}},{"kind":"Field","name":{"kind":"Name","value":"items_limit"}},{"kind":"Field","name":{"kind":"Name","value":"creator"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"email"}}]}},{"kind":"Field","name":{"kind":"Name","value":"workspace"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"description"}}]}},{"kind":"Field","name":{"kind":"Name","value":"board_folder_id"}},{"kind":"Field","name":{"kind":"Name","value":"columns"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnIds"}}}],"directives":[{"kind":"Directive","name":{"kind":"Name","value":"include"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"if"},"value":{"kind":"Variable","name":{"kind":"Name","value":"includeColumns"}}}]}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"title"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"settings"}},{"kind":"Field","name":{"kind":"Name","value":"revision"}}]}},{"kind":"Field","name":{"kind":"Name","value":"subitem_columns"},"directives":[{"kind":"Directive","name":{"kind":"Name","value":"include"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"if"},"value":{"kind":"Variable","name":{"kind":"Name","value":"includeColumns"}}}]}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"title"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"settings"}},{"kind":"Field","name":{"kind":"Name","value":"revision"}}]}},{"kind":"Field","name":{"kind":"Name","value":"groups"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"title"}}]}},{"kind":"Field","name":{"kind":"Name","value":"owners"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}}]}},{"kind":"Field","name":{"kind":"Name","value":"team_owners"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"picture_url"}}]}},{"kind":"Field","name":{"kind":"Name","value":"subscribers"},"directives":[{"kind":"Directive","name":{"kind":"Name","value":"include"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"if"},"value":{"kind":"Variable","name":{"kind":"Name","value":"includeSubscribers"}}}]}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}}]}},{"kind":"Field","name":{"kind":"Name","value":"team_subscribers"},"directives":[{"kind":"Directive","name":{"kind":"Name","value":"include"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"if"},"value":{"kind":"Variable","name":{"kind":"Name","value":"includeSubscribers"}}}]}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}}]}},{"kind":"Field","name":{"kind":"Name","value":"tags"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}}]}},{"kind":"Field","name":{"kind":"Name","value":"top_group"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}},{"kind":"Field","name":{"kind":"Name","value":"views"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"viewIds"}}}],"directives":[{"kind":"Directive","name":{"kind":"Name","value":"include"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"if"},"value":{"kind":"Variable","name":{"kind":"Name","value":"includeViews"}}}]}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"settings"}},{"kind":"Field","name":{"kind":"Name","value":"filter"}},{"kind":"Field","name":{"kind":"Name","value":"sort"}},{"kind":"Field","name":{"kind":"Name","value":"view_specific_data_str"}}]}}]}}]}}]} as unknown as DocumentNode<GetBoardInfoV2Query, GetBoardInfoV2QueryVariables>;
 export const SearchItemsDevDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SearchItemsDev"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"query"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"limit"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"search"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"items"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"query"},"value":{"kind":"Variable","name":{"kind":"Name","value":"query"}}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"limit"}}},{"kind":"Argument","name":{"kind":"Name","value":"board_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardIds"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"results"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]}}]}}]} as unknown as DocumentNode<SearchItemsDevQuery, SearchItemsDevQueryVariables>;
-export const SearchBoardsDevDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SearchBoardsDev"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"query"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"limit"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"workspaceIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"search"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"boards"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"query"},"value":{"kind":"Variable","name":{"kind":"Name","value":"query"}}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"limit"}}},{"kind":"Argument","name":{"kind":"Name","value":"workspace_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"workspaceIds"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"results"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"indexed_data"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"url"}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<SearchBoardsDevQuery, SearchBoardsDevQueryVariables>;
-export const SearchDocsDevDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SearchDocsDev"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"query"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"limit"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"workspaceIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"search"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"docs"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"query"},"value":{"kind":"Variable","name":{"kind":"Name","value":"query"}}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"limit"}}},{"kind":"Argument","name":{"kind":"Name","value":"workspace_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"workspaceIds"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"results"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"indexed_data"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<SearchDocsDevQuery, SearchDocsDevQueryVariables>;
+export const RemoveAiFromColumnDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"RemoveAiFromColumn"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"remove_ai_from_column"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"column_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"columnId"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"column_id"}},{"kind":"Field","name":{"kind":"Name","value":"success"}}]}}]}}]} as unknown as DocumentNode<RemoveAiFromColumnMutation, RemoveAiFromColumnMutationVariables>;
+export const SearchItemsByCreatorDevDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SearchItemsByCreatorDev"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"query"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"limit"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"workspaceIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"creatorIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"search"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"items"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"query"},"value":{"kind":"Variable","name":{"kind":"Name","value":"query"}}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"limit"}}},{"kind":"Argument","name":{"kind":"Name","value":"workspace_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"workspaceIds"}}},{"kind":"Argument","name":{"kind":"Name","value":"board_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardIds"}}},{"kind":"Argument","name":{"kind":"Name","value":"creator_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"creatorIds"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"results"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"indexed_data"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"board_id"}},{"kind":"Field","name":{"kind":"Name","value":"workspace_id"}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<SearchItemsByCreatorDevQuery, SearchItemsByCreatorDevQueryVariables>;
+export const SearchOverviewsDevDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SearchOverviewsDev"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"query"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"limit"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"workspaceIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"creatorIds"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"search"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"overviews"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"query"},"value":{"kind":"Variable","name":{"kind":"Name","value":"query"}}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"limit"}}},{"kind":"Argument","name":{"kind":"Name","value":"workspace_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"workspaceIds"}}},{"kind":"Argument","name":{"kind":"Name","value":"creator_ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"creatorIds"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"results"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"indexed_data"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"workspace_id"}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<SearchOverviewsDevQuery, SearchOverviewsDevQueryVariables>;
 export const BatchUndoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"BatchUndo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"undoRecordId"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"batch_undo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"board_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"boardId"}}},{"kind":"Argument","name":{"kind":"Name","value":"undo_record_id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"undoRecordId"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"success"}}]}}]}}]} as unknown as DocumentNode<BatchUndoMutation, BatchUndoMutationVariables>;
-export const GetUserContextDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getUserContext"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"me"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"title"}},{"kind":"Field","name":{"kind":"Name","value":"account"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"tier"}},{"kind":"Field","name":{"kind":"Name","value":"active_members_count"}},{"kind":"Field","name":{"kind":"Name","value":"is_during_trial"}},{"kind":"Field","name":{"kind":"Name","value":"products"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"tier"}}]}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"favorites"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"object"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"type"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"intelligence"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"relevant_boards"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"IntValue","value":"10"}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"board"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"relevant_people"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"IntValue","value":"10"}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}}]}}]}}]}}]}}]} as unknown as DocumentNode<GetUserContextQuery, GetUserContextQueryVariables>;
-export const CreateFormSubmissionDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"CreateFormSubmission"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"form_token"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"answers"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"FormAnswerInput"}}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"form_timezone_offset"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"password"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"tags"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"TagInput"}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"create_form_submission"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"form_token"},"value":{"kind":"Variable","name":{"kind":"Name","value":"form_token"}}},{"kind":"Argument","name":{"kind":"Name","value":"answers"},"value":{"kind":"Variable","name":{"kind":"Name","value":"answers"}}},{"kind":"Argument","name":{"kind":"Name","value":"form_timezone_offset"},"value":{"kind":"Variable","name":{"kind":"Name","value":"form_timezone_offset"}}},{"kind":"Argument","name":{"kind":"Name","value":"password"},"value":{"kind":"Variable","name":{"kind":"Name","value":"password"}}},{"kind":"Argument","name":{"kind":"Name","value":"tags"},"value":{"kind":"Variable","name":{"kind":"Name","value":"tags"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]} as unknown as DocumentNode<CreateFormSubmissionMutation, CreateFormSubmissionMutationVariables>;
+export const GetUserContextDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"getUserContext"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"me"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"title"}},{"kind":"Field","name":{"kind":"Name","value":"account"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"tier"}},{"kind":"Field","name":{"kind":"Name","value":"active_members_count"}},{"kind":"Field","name":{"kind":"Name","value":"is_during_trial"}},{"kind":"Field","name":{"kind":"Name","value":"products"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"kind"}},{"kind":"Field","name":{"kind":"Name","value":"tier"}}]}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"favorites"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"object"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"type"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"intelligence"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"relevant_boards"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"IntValue","value":"10"}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"board"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"relevant_docs"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"IntValue","value":"10"}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"object_id"}},{"kind":"Field","name":{"kind":"Name","value":"document"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"relevant_people"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"IntValue","value":"10"}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}}]}}]}}]}}]}}]} as unknown as DocumentNode<GetUserContextQuery, GetUserContextQueryVariables>;
+export const CreateFormSubmissionDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"CreateFormSubmission"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"form_token"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"answers"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"FormAnswerInput"}}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"form_timezone_offset"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"tags"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"TagInput"}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"create_form_submission"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"form_token"},"value":{"kind":"Variable","name":{"kind":"Name","value":"form_token"}}},{"kind":"Argument","name":{"kind":"Name","value":"answers"},"value":{"kind":"Variable","name":{"kind":"Name","value":"answers"}}},{"kind":"Argument","name":{"kind":"Name","value":"form_timezone_offset"},"value":{"kind":"Variable","name":{"kind":"Name","value":"form_timezone_offset"}}},{"kind":"Argument","name":{"kind":"Name","value":"tags"},"value":{"kind":"Variable","name":{"kind":"Name","value":"tags"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]} as unknown as DocumentNode<CreateFormSubmissionMutation, CreateFormSubmissionMutationVariables>;

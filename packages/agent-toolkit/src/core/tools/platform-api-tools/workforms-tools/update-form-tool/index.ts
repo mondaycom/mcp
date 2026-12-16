@@ -9,14 +9,14 @@ export class UpdateFormTool extends BaseMondayApiTool<typeof updateFormToolSchem
   annotations = createMondayApiAnnotations({
     title: 'Update Form',
     readOnlyHint: false,
-    destructiveHint: false,
+    destructiveHint: true,
     idempotentHint: true,
   });
 
-  private helpers = new UpdateFormToolHelpers(this.mondayApi);
+  private helpers = new UpdateFormToolHelpers(() => this.mondayApi);
 
   getDescription(): string {
-    return 'Update a monday.com form. Use the action field to specify the operation.';
+    return 'Update a monday.com form. Use the action field to specify the operation. [REQUIRED PRECONDITION]: Call get_form first to read the current form state — you need it to resolve the formToken, and for actions that reference existing entities (updateQuestionOrder needs the question ids, deleteTag needs the tag id) or that overwrite existing settings (updateAppearance, updateAccessibility, updateFeatures, updateFormHeader).';
   }
 
   getInputSchema(): typeof updateFormToolSchema {
@@ -27,13 +27,11 @@ export class UpdateFormTool extends BaseMondayApiTool<typeof updateFormToolSchem
     FormActions,
     (input: ToolInputType<typeof updateFormToolSchema>) => Promise<ToolOutputType<never>>
   >([
-    [FormActions.setFormPassword, this.helpers.setFormPassword.bind(this.helpers)],
     [FormActions.shortenFormUrl, this.helpers.shortenFormUrl.bind(this.helpers)],
     [FormActions.deactivate, this.helpers.deactivateForm.bind(this.helpers)],
     [FormActions.activate, this.helpers.activateForm.bind(this.helpers)],
     [FormActions.createTag, this.helpers.createTag.bind(this.helpers)],
     [FormActions.deleteTag, this.helpers.deleteTag.bind(this.helpers)],
-    [FormActions.updateTag, this.helpers.updateTag.bind(this.helpers)],
     [FormActions.updateAppearance, this.helpers.updateAppearance.bind(this.helpers)],
     [FormActions.updateAccessibility, this.helpers.updateAccessibility.bind(this.helpers)],
     [FormActions.updateFeatures, this.helpers.updateFeatures.bind(this.helpers)],

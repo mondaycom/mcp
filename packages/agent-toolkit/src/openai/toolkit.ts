@@ -13,22 +13,16 @@ import { API_VERSION } from 'src/utils/version.utils';
 import { stringifyIfObject } from 'src/utils/object.utils';
 
 export class MondayAgentToolkit {
-  private readonly mondayApi: ApiClient;
-  private readonly mondayApiToken: string;
+  private readonly mondayApiToken: string | (() => string);
   private readonly context?: MondayAgentToolkitConfig['context'];
   tools: Tool<any, any>[];
 
   constructor(config: MondayAgentToolkitConfig) {
-    this.mondayApi = new ApiClient({
-      token: config.mondayApiToken,
-      apiVersion: config.mondayApiVersion ?? API_VERSION,
-      endpoint: config.mondayApiEndpoint,
-      requestConfig: config.mondayApiRequestConfig,
-    });
     this.mondayApiToken = config.mondayApiToken;
     this.context = {
       ...config.context,
       apiVersion: config.mondayApiVersion ?? API_VERSION,
+      ...(config.deps ? { deps: { ...config.context?.deps, ...config.deps } } : {}),
     };
 
     this.tools = this.initializeTools(config);
@@ -39,8 +33,23 @@ export class MondayAgentToolkit {
    */
   private initializeTools(config: MondayAgentToolkitConfig): Tool<any, any>[] {
     const tools: Tool<any, any>[] = [];
+    const apiClient: ApiClient | (() => ApiClient) =
+      typeof config.mondayApiToken === 'function'
+        ? () =>
+            new ApiClient({
+              token: (config.mondayApiToken as () => string)(),
+              apiVersion: config.mondayApiVersion ?? API_VERSION,
+              endpoint: config.mondayApiEndpoint,
+              requestConfig: config.mondayApiRequestConfig,
+            })
+        : new ApiClient({
+            token: config.mondayApiToken as string,
+            apiVersion: config.mondayApiVersion ?? API_VERSION,
+            endpoint: config.mondayApiEndpoint,
+            requestConfig: config.mondayApiRequestConfig,
+          });
     const instanceOptions = {
-      apiClient: this.mondayApi,
+      apiClient,
       apiToken: this.mondayApiToken,
       context: this.context,
     };

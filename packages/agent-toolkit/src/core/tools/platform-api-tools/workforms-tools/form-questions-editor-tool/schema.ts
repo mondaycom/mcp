@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formTokenSchema } from '../form-token.schema';
 import { GraphQLDescriptions } from '../workforms.consts';
 import { FormQuestionActions } from '../workforms.types';
 import {
@@ -111,7 +112,7 @@ const questionSchema = z.object({
 
 export const formQuestionsEditorToolSchema = {
   action: z.nativeEnum(FormQuestionActions).describe(GraphQLDescriptions.question.actions.type),
-  formToken: z.string(),
+  formToken: formTokenSchema,
   questionId: z.string().describe(GraphQLDescriptions.commonArgs.questionId).optional(),
   question: questionSchema.describe(GraphQLDescriptions.question.actions.question).optional(),
 };

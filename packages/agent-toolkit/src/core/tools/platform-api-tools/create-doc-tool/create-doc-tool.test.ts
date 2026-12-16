@@ -190,6 +190,89 @@ describe('CreateDocTool', () => {
       });
     });
 
+    describe('docOwnerIds', () => {
+      it('includes docOwnerIds in variables when provided', async () => {
+        const createDocResponse = {
+          create_doc: { id: 'doc_owners', object_id: 'obj_owners', url: 'https://monday.com/docs/obj_owners', name: 'Owners Doc' },
+        };
+        const addContentResponse = { add_content_to_doc_from_markdown: { success: true, block_ids: [] } };
+
+        jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+          if (query.includes('mutation createDoc')) return Promise.resolve(createDocResponse);
+          if (query.includes('mutation addContentToDocFromMarkdown')) return Promise.resolve(addContentResponse);
+          return Promise.resolve({});
+        });
+
+        const args: inputType = {
+          location: 'workspace',
+          workspace_id: 12345,
+          doc_name: 'Owners Doc',
+          markdown: '# Test',
+          docOwnerIds: ['111', '222'],
+        };
+
+        await callToolByNameRawAsync('create_doc', args);
+
+        const createDocCall = mocks.getMockRequest().mock.calls.find((c) => c[0].includes('mutation createDoc'));
+        expect(createDocCall).toBeDefined();
+        expect(createDocCall[1]).toEqual(expect.objectContaining({ docOwnerIds: ['111', '222'] }));
+      });
+
+      it('does not include docOwnerIds in variables when not provided', async () => {
+        const createDocResponse = {
+          create_doc: { id: 'doc_no_owners', object_id: 'obj_no_owners', url: 'https://monday.com/docs/obj_no_owners', name: 'No Owners Doc' },
+        };
+        const addContentResponse = { add_content_to_doc_from_markdown: { success: true, block_ids: [] } };
+
+        jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+          if (query.includes('mutation createDoc')) return Promise.resolve(createDocResponse);
+          if (query.includes('mutation addContentToDocFromMarkdown')) return Promise.resolve(addContentResponse);
+          return Promise.resolve({});
+        });
+
+        const args: inputType = {
+          location: 'workspace',
+          workspace_id: 12345,
+          doc_name: 'No Owners Doc',
+          markdown: '# Test',
+        };
+
+        await callToolByNameRawAsync('create_doc', args);
+
+        const createDocCall = mocks.getMockRequest().mock.calls.find((c) => c[0].includes('mutation createDoc'));
+        expect(createDocCall).toBeDefined();
+        expect(createDocCall[1]).not.toHaveProperty('docOwnerIds');
+      });
+
+      it('rejects docOwnerIds as empty array (min 1 required)', async () => {
+        const args = {
+          location: 'workspace',
+          workspace_id: 12345,
+          doc_name: 'Empty Owners Doc',
+          markdown: '# Test',
+          docOwnerIds: [],
+        };
+
+        const result = await callToolByNameRawAsync('create_doc', args);
+        expect(result.content[0].text).toContain('Invalid arguments');
+        expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+      });
+
+      it('rejects more than 50 docOwnerIds', async () => {
+        const args = {
+          location: 'workspace',
+          workspace_id: 12345,
+          doc_name: 'Too Many Owners Doc',
+          markdown: '# Test',
+          docOwnerIds: Array.from({ length: 51 }, (_, i) => String(i + 1)),
+        };
+
+        const result = await callToolByNameRawAsync('create_doc', args);
+        expect(result.content[0].text).toContain('Invalid arguments');
+        expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+      });
+    });
+
     describe('Validation Errors', () => {
       it('should return error when workspace_id is missing', async () => {
         const args: Partial<inputType> = {
@@ -260,7 +343,13 @@ describe('CreateDocTool', () => {
 
         const result = await callToolByNameRawAsync('create_doc', args);
 
-        expect(result.content[0].text).toBe('Error: Failed to create document.');
+        expect(result.isError).toBe(true);
+        expect(result.structuredContent).toEqual(
+          expect.objectContaining({
+            errors: [expect.objectContaining({ code: 'EMPTY_API_RESPONSE' })],
+          }),
+        );
+        expect(result.content[0].text).toContain('Failed to create document.');
         expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
       });
 
@@ -301,9 +390,65 @@ describe('CreateDocTool', () => {
 
         const result = await callToolByNameRawAsync('create_doc', args);
 
-        expect(result.content[0].text).toContain('Document doc_789 created');
-        expect(result.content[0].text).toContain('failed to add markdown content');
-        expect(result.content[0].text).toContain('Invalid markdown format');
+        expect(result.isError).toBeUndefined();
+        expect(result.structuredContent).toEqual(
+          expect.objectContaining({
+            doc_id: 'doc_789',
+            is_partial_success: true,
+            errors: [expect.objectContaining({ code: 'TOOL_EXECUTION_FAILED' })],
+          }),
+        );
+      });
+
+      it('returns a structured partial failure when the created doc is at the block limit', async () => {
+        jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+          if (query.includes('mutation createDoc')) {
+            return Promise.resolve({
+              create_doc: {
+                id: 'doc_789',
+                object_id: 'obj_789',
+                url: 'https://monday.com/docs/obj_789',
+                name: 'Test Document',
+              },
+            });
+          }
+          if (query.includes('mutation addContentToDocFromMarkdown')) {
+            return Promise.reject(
+              Object.assign(new Error('Document cannot grow beyond 12000 active blocks'), {
+                response: {
+                  errors: [
+                    {
+                      message: 'Document cannot grow beyond 12000 active blocks',
+                      extensions: { code: 'ACTIVE_BLOCKS_PER_DOC' },
+                    },
+                  ],
+                },
+              }),
+            );
+          }
+          return Promise.resolve({});
+        });
+
+        const result = await callToolByNameRawAsync('create_doc', {
+          location: 'workspace',
+          workspace_id: 12345,
+          doc_name: 'Test Document',
+          markdown: 'Content',
+        });
+
+        expect(result.isError).toBeUndefined();
+        expect(result.structuredContent).toEqual(
+          expect.objectContaining({
+            doc_id: 'doc_789',
+            is_partial_success: true,
+            errors: [
+              expect.objectContaining({
+                code: 'ACTIVE_BLOCKS_PER_DOC',
+                path: ['markdown'],
+              }),
+            ],
+          }),
+        );
       });
 
       it('should handle GraphQL request exception', async () => {
@@ -319,7 +464,8 @@ describe('CreateDocTool', () => {
 
         const result = await callToolByNameRawAsync('create_doc', args);
 
-        expect(result.content[0].text).toContain('Error creating document');
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain('Failed to create document');
         expect(result.content[0].text).toContain(errorMessage);
       });
     });
@@ -418,6 +564,137 @@ describe('CreateDocTool', () => {
 
         const addContentCall = mockCalls.find((call) => call[0].includes('mutation addContentToDocFromMarkdown'));
         expect(addContentCall).toBeDefined();
+      });
+
+      it.each(['CellLimitExceededException', 'CellLimitExceeded'])(
+        'returns an existing item doc when creation fails with %s',
+        async (code) => {
+          let docReads = 0;
+          jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+            if (query.includes('query getItemBoard')) {
+              return Promise.resolve({
+                items: [
+                  {
+                    id: 'item_123',
+                    board: {
+                      id: 'board_456',
+                      columns: [{ id: 'doc_col_1', type: NonDeprecatedColumnType.Doc }],
+                    },
+                  },
+                ],
+              });
+            }
+            if (query.includes('query getItemDocColumnValue')) {
+              docReads++;
+              return Promise.resolve({
+                items: [
+                  {
+                    column_values: [
+                      {
+                        __typename: 'DocValue',
+                        id: 'doc_col_1',
+                        type: NonDeprecatedColumnType.Doc,
+                        file: {
+                          doc: {
+                            id: 'existing_doc',
+                            object_id: 'existing_object',
+                            url: 'https://monday.com/docs/existing_object',
+                            name: 'Existing doc',
+                          },
+                        },
+                      },
+                    ],
+                  },
+                ],
+              });
+            }
+            if (query.includes('mutation createDoc')) {
+              const error = new Error('Cell limit exceeded') as Error & {
+                response: { errors: Array<{ message: string; extensions: { code: string } }> };
+              };
+              error.response = {
+                errors: [{ message: 'The cell has reached the doc limit', extensions: { code } }],
+              };
+              return Promise.reject(error);
+            }
+            return Promise.resolve({});
+          });
+
+          const result = await callToolByNameRawAsync('create_doc', {
+            location: 'item',
+            item_id: 123,
+            column_id: 'doc_col_1',
+            doc_name: 'Requested name',
+            markdown: 'Requested content',
+          });
+
+          expect(result.structuredContent).toEqual({
+            message:
+              'The item already has a document in this column. The existing document was returned unchanged. The requested doc_name and markdown were not applied. Call add_content_to_doc with this doc_id to add the markdown, and update_doc to set the name.',
+            doc_id: 'existing_doc',
+            object_id: 'existing_object',
+            doc_url: 'https://monday.com/docs/existing_object',
+            doc_name: 'Existing doc',
+            existing_doc_found: true,
+          });
+          expect(mocks.getMockRequest()).toHaveBeenCalledWith(
+            expect.stringContaining('mutation createDoc'),
+            expect.anything(),
+          );
+          expect(mocks.getMockRequest()).not.toHaveBeenCalledWith(
+            expect.stringContaining('mutation addContentToDocFromMarkdown'),
+            expect.anything(),
+          );
+          expect(docReads).toBe(1);
+        },
+      );
+
+      it('preserves CellLimitExceededException when the item doc cell is still empty', async () => {
+        jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+          if (query.includes('query getItemBoard')) {
+            return Promise.resolve({
+              items: [
+                {
+                  id: 'item_123',
+                  board: {
+                    id: 'board_456',
+                    columns: [{ id: 'doc_col_1', type: NonDeprecatedColumnType.Doc }],
+                  },
+                },
+              ],
+            });
+          }
+          if (query.includes('query getItemDocColumnValue')) {
+            return Promise.resolve({ items: [{ column_values: [] }] });
+          }
+          if (query.includes('mutation createDoc')) {
+            const error = new Error('CellLimitExceededException') as Error & {
+              response: { errors: Array<{ message: string; extensions: { code: string } }> };
+            };
+            error.response = {
+              errors: [
+                { message: 'The cell has reached the doc limit', extensions: { code: 'CellLimitExceededException' } },
+              ],
+            };
+            return Promise.reject(error);
+          }
+          return Promise.resolve({});
+        });
+
+        const result = await callToolByNameRawAsync('create_doc', {
+          location: 'item',
+          item_id: 123,
+          column_id: 'doc_col_1',
+          doc_name: 'Requested name',
+          markdown: 'Requested content',
+        });
+
+        expect(result.isError).toBe(true);
+        expect(result.structuredContent).toEqual(
+          expect.objectContaining({
+            errors: [expect.objectContaining({ code: 'CellLimitExceededException' })],
+          }),
+        );
       });
 
       it('should create item doc without column_id when existing doc column found', async () => {
@@ -583,6 +860,69 @@ describe('CreateDocTool', () => {
       });
     });
 
+    describe('docOwnerIds', () => {
+      it('includes docOwnerIds in item doc variables when provided', async () => {
+        const getItemBoardResponse = {
+          items: [{ id: 'item_99', board: { id: 'board_99', columns: [{ id: 'doc_col_99', type: NonDeprecatedColumnType.Doc }] } }],
+        };
+        const createDocResponse = { create_doc: { id: 'doc_owners_item', object_id: 'obj_owners_item', url: 'https://monday.com/docs/obj_owners_item', name: null } };
+        const addContentResponse = { add_content_to_doc_from_markdown: { success: true, block_ids: [] } };
+
+        jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+          if (query.includes('query getItemBoard')) return Promise.resolve(getItemBoardResponse);
+          if (query.includes('mutation createDoc')) return Promise.resolve(createDocResponse);
+          if (query.includes('mutation updateDocName')) return Promise.resolve({ update_doc_name: true });
+          if (query.includes('mutation addContentToDocFromMarkdown')) return Promise.resolve(addContentResponse);
+          return Promise.resolve({});
+        });
+
+        const args: inputType = {
+          location: 'item',
+          item_id: 99,
+          column_id: 'doc_col_99',
+          doc_name: 'Owners Item Doc',
+          markdown: '# Test',
+          docOwnerIds: ['555', '666'],
+        };
+
+        await callToolByNameRawAsync('create_doc', args);
+
+        const createDocCall = mocks.getMockRequest().mock.calls.find((c) => c[0].includes('mutation createDoc'));
+        expect(createDocCall).toBeDefined();
+        expect(createDocCall[1]).toEqual(expect.objectContaining({ docOwnerIds: ['555', '666'] }));
+      });
+
+      it('does not include docOwnerIds in item doc variables when not provided', async () => {
+        const getItemBoardResponse = {
+          items: [{ id: 'item_77', board: { id: 'board_77', columns: [{ id: 'doc_col_77', type: NonDeprecatedColumnType.Doc }] } }],
+        };
+        const createDocResponse = { create_doc: { id: 'doc_no_owners_item', object_id: 'obj_no_owners_item', url: 'https://monday.com/docs/obj_no_owners_item', name: null } };
+        const addContentResponse = { add_content_to_doc_from_markdown: { success: true, block_ids: [] } };
+
+        jest.spyOn(mocks, 'mockRequest').mockImplementation((query: string) => {
+          if (query.includes('query getItemBoard')) return Promise.resolve(getItemBoardResponse);
+          if (query.includes('mutation createDoc')) return Promise.resolve(createDocResponse);
+          if (query.includes('mutation updateDocName')) return Promise.resolve({ update_doc_name: true });
+          if (query.includes('mutation addContentToDocFromMarkdown')) return Promise.resolve(addContentResponse);
+          return Promise.resolve({});
+        });
+
+        const args: inputType = {
+          location: 'item',
+          item_id: 77,
+          column_id: 'doc_col_77',
+          doc_name: 'No Owners Item Doc',
+          markdown: '# Test',
+        };
+
+        await callToolByNameRawAsync('create_doc', args);
+
+        const createDocCall = mocks.getMockRequest().mock.calls.find((c) => c[0].includes('mutation createDoc'));
+        expect(createDocCall).toBeDefined();
+        expect(createDocCall[1]).not.toHaveProperty('docOwnerIds');
+      });
+    });
+
     describe('Validation Errors', () => {
       it('should return error when item_id is missing', async () => {
         const args: Partial<inputType> = {
@@ -598,6 +938,37 @@ describe('CreateDocTool', () => {
           'Required parameters were not provided for location parameter of item',
         );
         expect(mocks.getMockRequest()).not.toHaveBeenCalled();
+      });
+
+      it('should reject a supplied column that is not a doc column', async () => {
+        jest.spyOn(mocks, 'mockRequest').mockResolvedValue({
+          items: [
+            {
+              id: 'item_123',
+              board: {
+                id: 'board_456',
+                columns: [{ id: 'text_col', type: NonDeprecatedColumnType.Text }],
+              },
+            },
+          ],
+        });
+
+        const result = await callToolByNameRawAsync('create_doc', {
+          location: 'item',
+          item_id: 123,
+          column_id: 'text_col',
+          doc_name: 'Test Document',
+          markdown: 'Content',
+        });
+
+        expect(result.content[0].text).toContain('Column text_col is not a doc column');
+        expect(result.isError).toBe(true);
+        expect(result.structuredContent).toEqual(
+          expect.objectContaining({
+            errors: [expect.objectContaining({ code: 'INVALID_TOOL_ARGS' })],
+          }),
+        );
+        expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -623,7 +994,8 @@ describe('CreateDocTool', () => {
 
         const result = await callToolByNameRawAsync('create_doc', args);
 
-        expect(result.content[0].text).toBe('Error: Item with id 999 not found.');
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain('Item with id 999 not found.');
         expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
       });
 
@@ -663,7 +1035,8 @@ describe('CreateDocTool', () => {
 
         const result = await callToolByNameRawAsync('create_doc', args);
 
-        expect(result.content[0].text).toBe('Error: Failed to create doc column.');
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain('Failed to create doc column.');
       });
 
       it('should handle updateDocName failure as non-fatal and continue', async () => {
@@ -768,7 +1141,8 @@ describe('CreateDocTool', () => {
 
         const result = await callToolByNameRawAsync('create_doc', args);
 
-        expect(result.content[0].text).toBe('Error: Failed to create document.');
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain('Failed to create document.');
       });
 
       it('should return error when addContentToDocFromMarkdown fails for item', async () => {
@@ -829,9 +1203,14 @@ describe('CreateDocTool', () => {
 
         const result = await callToolByNameRawAsync('create_doc', args);
 
-        expect(result.content[0].text).toContain('Document doc_item_333 created');
-        expect(result.content[0].text).toContain('failed to add markdown content');
-        expect(result.content[0].text).toContain('Markdown parsing error');
+        expect(result.isError).toBeUndefined();
+        expect(result.structuredContent).toEqual(
+          expect.objectContaining({
+            doc_id: 'doc_item_333',
+            is_partial_success: true,
+            errors: [expect.objectContaining({ code: 'TOOL_EXECUTION_FAILED' })],
+          }),
+        );
       });
     });
   });
