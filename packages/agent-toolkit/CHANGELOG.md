@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.80.11
+
+### Status `index` is explained in the column values format guide
+
+- The guide shared by `create_item`, `create_items`, `change_item_column_values` and `update_items` now says that a status `index` is the id of an existing label, not its position, and that `index` 5 clears the status.
+
+No schema, annotation or behavior changes.
+
 ## 5.80.10
 
 ### Tool descriptions no longer point to tools the MCP server doesn't publish
