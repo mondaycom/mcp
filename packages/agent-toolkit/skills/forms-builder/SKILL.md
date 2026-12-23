@@ -14,7 +14,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.1.4"
+  version: "0.1.5"
 ---
 # Forms Builder
 
@@ -109,7 +109,6 @@ Include both the form URL and the backing board URL (`get_board_info` with the `
 End with 2-3 next-step suggestions:
 
 - **"Want the form on a single scrolling page (Classic) instead of one question per screen (OneByOne)?"** - Classic is the better default for most operational and internal forms. Surface this choice every time. The MCP tools cannot change it (see below); the suggestion points the user to Form Settings -> Layout in the monday UI.
-- "Should I set a password on the form?"
 - "Should I set a submission limit or close date?"
 - "Want to remove the WorkForms branding? (Pro+ only.)"
 
@@ -121,7 +120,7 @@ End with 2-3 next-step suggestions:
 
 If the user pastes a form URL, extract the token: `https://forms.monday.com/forms/{TOKEN}?r=...` -> `{TOKEN}` is the alphanumeric string between `/forms/` and `?` (or the end of the URL).
 
-If the user names the form, call `search` with `searchType: "BOARD"` and `searchTerm: "<form or board name>"` to find the backing board. The results carry the board's `id` and `url`, not a formToken, and the MCP has no form-search tool: ask the user for the form URL and mark this as a known gap if it blocks them.
+If the user names the form, call `search` with `searchType: "BOARD"` and `searchTerm: "<form or board name>"` to find the backing board, then `get_board_info` with that `board_id` and `filters.views.only: true`. The board's FORM view carries the `formToken`. If the board has several FORM views, ask the user which one they mean. Ask for the form URL only if no board matches.
 
 ### Step 2: Fetch current state
 
@@ -136,7 +135,7 @@ Pick the right tool:
 - **Header (title and description):** `update_form` with `action: "updateFormHeader"` (`form.title`, `form.description`, or both; at least one is required, and a field you omit keeps its current value).
 - **Branding, layout, colors, logo:** `update_form` with `action: "updateAppearance"`.
 - **Submission rules (anonymous, response limit, close date, login required, captcha):** `update_form` with `action: "updateFeatures"`.
-- **Activate / deactivate / shorten URL / set password:** corresponding actions.
+- **Activate / deactivate / shorten URL:** `action: "activate"`, `"deactivate"` or `"shortenFormUrl"`.
 
 ### Step 4: Confirm
 
@@ -162,7 +161,7 @@ Plain-language summary: what changed, what stayed the same, and the form URL. Do
 
 **Close the form to new responses:** `update_form` with `action: "deactivate"`. Reactivate with `action: "activate"`. To close on a date, use `updateFeatures` with `form.features.closeDate.enabled: true` and `form.features.closeDate.date: "<ISO timestamp>"`.
 
-**Password-protect the form:** `update_form` with `action: "setFormPassword"` and `formPassword: "<password>"`. Communicate the password separately - it does not appear in the form URL. To remove it, `updateFeatures` with `form.features.password.enabled: false`.
+**Password protection:** the tools can't set a password: passwords must not be typed into a chat. If the user wants one, point them to the form's settings in the monday UI. To turn an existing password off, `update_form` with `action: "updateFeatures"` and `form.features.password.enabled: false`.
 
 ## Smart defaults
 
@@ -208,10 +207,10 @@ Single-question creates and non-destructive edits do not need extra confirmation
 - `list_workspaces` - locate the destination workspace if not provided
 - `create_form` - create the form and its backing board (returns `form_token` and `board_id`)
 - `get_form` - read current form state by formToken (always before editing)
-- `update_form` - 11 actions covering header, appearance, accessibility, features, question order, tags, activation, password, URL shortening
+- `update_form` - 10 actions covering header, appearance, accessibility, features (including turning a password off), question order, tags, activation and URL shortening
 - `form_questions_editor` - create / update / delete a single question
 - `search` - find a backing board by name (`searchType: "BOARD"`, `searchTerm`) when only the form's purpose is known
-- `get_board_info` - read the backing board's `url`
+- `get_board_info` - read the backing board's `url`, and the `formToken` of its FORM view (`filters.views.only: true`)
 - `get_board_items_page` - read submissions from the backing board to summarize responses
 - `get_user_context` - favorite workspaces, and `account.tier` for the branding plan check
 - `show-table` (when available) - show the backing board for question-set review or response browsing

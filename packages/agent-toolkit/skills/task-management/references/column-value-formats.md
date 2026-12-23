@@ -14,10 +14,12 @@ Sets the status label. Use the exact label string from the board's status column
 
 Common labels: "Working on it", "Done", "Stuck", "Not Started". Labels are case-sensitive and board-specific.
 
-By label index instead of text:
+By label id instead of text:
 ```json
 {"status_column_id": {"index": 1}}
 ```
+
+Despite the key's name, `index` takes the label's **id** (the `id` of the label in `get_board_info`), not its position in the list. The two often differ: a label can have `id: 17` and sit at position 5. `{"index": 5}` clears the status.
 
 The label must already exist on the column. To add a missing label while writing, set `createLabelsIfMissing: true` on the `create_item` / `change_item_column_values` call or on the `create_items` / `update_items` entry.
 
@@ -81,7 +83,7 @@ Plain string value.
 
 ## Long Text
 
-Rich text content. Supports basic HTML.
+Rich text content. Supports basic HTML. Keep it within 2,000 characters; for longer content, use an update (`create_update`) or a doc.
 
 ```json
 {"long_text_column_id": {"text": "Detailed description with <b>bold</b> and <i>italic</i>"}}

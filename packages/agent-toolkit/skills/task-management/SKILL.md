@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.2.3"
+  version: "0.2.4"
 ---
 # Task Management
 
@@ -22,7 +22,7 @@ Create, update, assign, and manage items on monday.com boards. In monday.com, ev
 **Before creating or updating any item, ALWAYS call `get_board_info` first** to retrieve the board's column definitions. You need:
 - Column IDs (e.g., `status`, `date4`, `person`)
 - Column types (e.g., `status`, `date`, `people`)
-- Status label mappings (e.g., which index maps to "Done")
+- Status label mappings (e.g., which label id is "Done"; a label's id is not its position)
 - Allowed values for dropdown columns
 
 Without this step, column value writes will fail silently or set incorrect values.
@@ -197,7 +197,7 @@ To add a comment or update to an item, call `create_update` with:
 
 **Assign or reassign:** Look up the person's user ID via `list_users_and_teams` (passing `name` or `userIds` to scope the query), confirm if multiple candidates match, and write with `change_item_column_values` using the people column format.
 
-**Batch creates and updates:** Use `create_items` (up to 20 items per call; each item picks its own group, parent, or template item) and `update_items` (up to 40 updates per call, can span boards). Each entry succeeds or fails on its own, so read the per-item results and retry only the failed entries. Use `create_item` / `change_item_column_values` for single items.
+**Batch creates and updates:** Use `create_items` (up to 20 items per call; each item picks its own group, parent, or template item) and `update_items` (up to 40 updates per call, can span boards). To update a subitem with `update_items`, use the subitems board's id, not the parent board's: `get_board_info` on the parent board shows it in the subitems column's settings. Each entry succeeds or fails on its own, so read the per-item results and retry only the failed entries. Use `create_item` / `change_item_column_values` for single items.
 
 **Move to group:** `move_object` is for boards/folders/overviews, not items. If a `move_item_to_group` tool is in your tool list, call it with `itemId` and `groupId` (same board only). Otherwise use `all_monday_api` with the `move_item_to_group` mutation: `mutation { move_item_to_group (item_id: <ID>, group_id: "<GROUP_ID>") { id } }`. If a mutation is rejected, check the live GraphQL schema (`get_graphql_schema` / `get_type_details` if available) before retrying. Do not use `create_item` with `duplicateFromItemId` for moves - that creates a copy and leaves the original in place.
 

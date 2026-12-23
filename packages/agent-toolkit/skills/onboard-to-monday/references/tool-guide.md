@@ -12,7 +12,7 @@ Ask one question per message (the step 2 intake may ask up to three together), a
    - "items": each with a "name" and "values" keyed by column id. A status takes one label, a dropdown an array of labels, a date "YYYY-MM-DD", and people an array of names.
 
    Use a text proposal only if show-table-preview is not in the tool list or fails. Under the preview, ask one question: build it, or change something? A yes covers the automation too.
-4. **Create.** Run search (searchType "BOARD") to check for a name clash. Then call create_board with boardName, boardKind, workspaceId (as a string), and a creationPrompt that describes what the board tracks, its stages, fields, and starter items. If create_board fails or times out, search again before retrying, to avoid duplicate boards.
+4. **Create.** Run search (searchType "BOARD") to check for a name clash. Then call create_board with boardName, boardKind, workspaceId (as a string), and a creationPrompt that describes what the board tracks, its stages, fields, and starter items. If create_board has no creationPrompt parameter, create the board without it and add the groups, columns and starter items yourself (create_group, create_column, create_items). If create_board fails or times out, search again before retrying, to avoid duplicate boards.
 5. **Verify and show.** Compare get_board_info, get_board_items_page (includeColumns: true), and list_automations with the proposal, and fix the gaps:
    - If a terminal group is on top, move the first stage up with all_monday_api: update_group with relative_position_before.
    - Add missing columns with create_column.

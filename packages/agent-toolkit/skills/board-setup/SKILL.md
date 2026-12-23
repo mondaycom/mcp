@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.2.4"
+  version: "0.2.5"
 ---
 # Board Setup
 
@@ -40,12 +40,12 @@ Based on requirements, plan:
 
 ### Step 3: Create the board
 
-**Strongly recommended: build the board in one call with `creationPrompt`.** `create_board` accepts a free-text `creationPrompt`, and monday designs the groups, columns, and labels from it. This is faster and more reliable than building the structure call by call, and avoids the partial boards and duplicate columns that long build sequences leave behind when a call fails midway. Use it for every new board unless the user needs an exact structure the prompt cannot express.
+**Strongly recommended, when `create_board` has a `creationPrompt` parameter: build the board in one call with it.** The hosted monday MCP server's `create_board` accepts a free-text `creationPrompt`, and monday designs the groups, columns, and labels from it. This is faster and more reliable than building the structure call by call, and avoids the partial boards and duplicate columns that long build sequences leave behind when a call fails midway. Use it for every new board unless the user needs an exact structure the prompt cannot express.
 
 Call `create_board` with:
 - `boardName`: descriptive name
 - `boardKind`: `"public"` (visible to all team members) or `"private"` (visible only to subscribers)
-- `workspaceId` (and `folderId` if the user named one)
+- `workspaceId` (and `folderId` if the user named one and `create_board` has that parameter)
 - `creationPrompt`: the design from Step 2 in plain language - what the board tracks, the workflow stages, the fields each item needs (with label sets for Priority, Stage, etc.), and any starter items. **Leave automations out of the prompt** - they are not created from it. Add each one afterwards with `create_automation` and verify it with `list_automations`. For example:
 
   > A bug tracker for a mobile team. Bugs move through New, Triaged, In Progress, Fixed, Verified. Each bug needs an assignee, a severity (Low, Medium, High, Critical), a due date, steps to reproduce, and the affected platform (iOS, Android, Web). Starter items: Login button unresponsive on Android, Crash when uploading a photo.
@@ -63,7 +63,7 @@ Fill only the gaps with Steps 4-6. Do not rebuild the board. Tell the user in on
 
 **If `create_board` fails or times out, do not call it again straight away** - the board may already exist. Call `search` with `searchType: "BOARD"` and `searchTerm: "<board name>"` first and only retry if it is not there; re-sending creates duplicate boards.
 
-Without `creationPrompt` you get an empty board; build it with Steps 4-6.
+**If `create_board` has no `creationPrompt` parameter** (some MCP servers, such as a self-hosted one built on `@mondaydotcomorg/agent-toolkit`, don't), call it with the other parameters only. You get an empty board: build it with Steps 4-6, and skip the checklist above.
 
 ### Step 4: Create groups
 
@@ -255,7 +255,7 @@ For common workflows (project tracker, bug tracker, CRM pipeline, content calend
 
 - `search` - preflight check for board name collisions before `create_board`, and checking whether a failed `create_board` created the board anyway
 - `get_column_type_info` - understand available column types and their schemas (including the `columnSettings` shape for status columns)
-- `create_board` - create the board, preferably with `creationPrompt` so monday builds the structure in one call
+- `create_board` - create the board, with `creationPrompt` when the tool has it so monday builds the structure in one call
 - `create_group` - add groups to the board
 - `create_column` - add columns with `columnTitle`, `columnType`, and custom `columnSettings` for Priority / Severity / Stage / Risk / etc.
 - `update_column` - change labels on an existing status column (`columnType`, `revision`, full label list with existing ids)

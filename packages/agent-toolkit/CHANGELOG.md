@@ -4,8 +4,12 @@
 
 ### First skills: six general monday skills
 
-- `skills/` now holds the six general skills from `mondaycom/skills` (main at `811894dc`), each keeping its own version: board-setup 0.2.4, docs-collaborator 0.2.4, forms-builder 0.1.4, project-status-report 0.1.5, task-management 0.2.3, and onboard-to-monday.
-- **onboard-to-monday 0.2.0** merges in the hosted MCP server's version of the flow, so one copy serves every client:
+- `skills/` now holds the six general skills from `mondaycom/skills` (main at `811894dc`), each keeping its own version: board-setup, docs-collaborator 0.2.4, forms-builder, project-status-report 0.1.5, task-management, and onboard-to-monday.
+- Fixes found by checking the skills against the current tools:
+  - **forms-builder 0.1.5:** setting a form password is gone (`setFormPassword` / `formPassword` were removed in 5.80.5); the skill points the user to the monday UI and still turns a password off through `updateFeatures`. `update_form` has 10 actions, not 11. A named form's `formToken` now comes from the FORM view in `get_board_info` instead of asking the user for the URL.
+  - **board-setup 0.2.5** and **onboard-to-monday 0.2.1:** `creationPrompt` is used only when `create_board` has it. This package's own `create_board` doesn't, so on such a server the skills create an empty board and build its groups, columns and items step by step. board-setup passes `folderId` only when the tool has it.
+  - **task-management 0.2.4:** a status `{"index": N}` takes the label's id, not its position, and `{"index": 5}` clears the status. `update_items` on a subitem takes the subitems board's id. `long_text` stays within 2,000 characters.
+- **onboard-to-monday** merges in the hosted MCP server's version of the flow, so one copy serves every client:
   - the proposal is shown with `show-table-preview` when the client has it, with the text proposal as the fallback;
   - an optional dashboard step (`create_dashboard`, `create_widget`, previews with `show-chart` and `show-battery`);
   - a closing step that invites the user's teammates with `invite_users`, or suggests sharing the board link without it;

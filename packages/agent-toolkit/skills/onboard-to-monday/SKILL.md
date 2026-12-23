@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 # Onboard to monday.com
 
@@ -19,7 +19,7 @@ Get a brand-new monday.com user from "just connected" to a working board they re
 
 If the user asked for something else, help with that first and offer onboarding once.
 
-The board itself is built by `create_board` with a `creationPrompt` - monday designs the groups and columns from a free-text description. This skill decides *what* to ask for, then checks the result and fills any gaps. Use the **task-management** skill for column value formats and write-failure handling.
+The board itself is built by `create_board` with a `creationPrompt` when the tool has that parameter - monday designs the groups and columns from a free-text description. This skill decides *what* to ask for, then checks the result and fills any gaps. Use the **task-management** skill for column value formats and write-failure handling.
 
 ## Principles
 
@@ -82,11 +82,13 @@ A yes covers the automation too. If they change something, adjust and build. Do 
 
    > A launch tracker for a marketing team planning a Q4 product launch. Work moves through To Do, In Progress, In Review, Done. Each task needs an owner, a due date, and a priority (Low, Medium, High, Critical). Starter tasks: Finalize messaging, Launch landing page, Partner email, Launch day checklist.
 
+   If `create_board` has no `creationPrompt` parameter (some MCP servers don't), call it without one. The board comes back empty: add the groups with `create_group`, the columns with `create_column` and the starter items in one `create_items` call, all from the agreed proposal (the board-setup skill, Steps 4-6, has the details). Then go to "Show the board right away" in Step 5.
+
 3. **If `create_board` fails or times out, do not call it again straight away** - the board may have been created. Call `search` with `searchType: "BOARD"` and `searchTerm: "<board name>"` first, and only retry if it does not exist. Re-sending creates duplicate boards.
 
 ### Step 5: Check the result, fill gaps, and show the board
 
-`creationPrompt` gets most of the board right but not all. Call `get_board_info`, `get_board_items_page` (`includeColumns: true`), and `list_automations`, and compare with what you proposed:
+If you used `creationPrompt`, it gets most of the board right but not all. Call `get_board_info`, `get_board_items_page` (`includeColumns: true`), and `list_automations`, and compare with what you proposed:
 
 - **Group order** - if a later or terminal group (e.g. "Done") is on top, new items land there. Move the first workflow stage to the top with `all_monday_api`: `update_group(board_id, group_id, group_attribute: relative_position_before, new_value: "<current top group id>") { id }` (if a GraphQL mutation is rejected, check the live schema with `get_graphql_schema` / `get_type_details` if available).
 - **Columns** - if a key field is missing or has the wrong type (e.g. a website as `text` instead of `link`), add it with `create_column`. Do not rebuild the board.
@@ -159,7 +161,7 @@ Pick the one that fits the board, using its real column, label, and group names:
 - `list_workspaces` - pick the workspace to build the board in
 - `workspace_info` - list all boards in a workspace by `workspace_id` when checking full board coverage
 - `search` - board name collision check (`searchType: "BOARD"`, `searchTerm`), and checking whether a failed `create_board` actually created the board
-- `create_board` - build the board from a `creationPrompt`
+- `create_board` - build the board, from a `creationPrompt` when the tool has it
 - `get_board_info` - read back the generated columns, groups, and labels
 - `get_board_items_page` - check starter items and confirm updates after the user's first change
 - `all_monday_api` - reorder groups (`update_group`) when the first stage is not on top
