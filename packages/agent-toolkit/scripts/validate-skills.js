@@ -19,6 +19,11 @@ const MAX_FILES = 512;
 const MAX_BYTES = 16 * 1024 * 1024;
 const MAX_NAME_LENGTH = 64;
 const MAX_DESCRIPTION_LENGTH = 1024;
+// Host limits on SKILL.md itself: Gemini's partner rules (at most 500 lines, a body under 3,000 words) and
+// Antigravity, which truncates a SKILL.md at 24,000 bytes. Longer material belongs in references/.
+const MAX_SKILL_FILE_BYTES = 24000;
+const MAX_SKILL_FILE_LINES = 500;
+const MAX_BODY_WORDS = 3000;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const URI_SEGMENT = /^[A-Za-z0-9._~-]+$/;
 const ROOT_FILES = new Set(['README.md']);
@@ -27,7 +32,8 @@ const NPM_EXCLUDED = /^(\.npmrc|package-lock\.json|npm-debug\.log|config\.gypi|C
 
 const CONTENT_CHECKS = [
   [/mcp__/, "contains 'mcp__'; use plain tool names (host-specific ids are added at build time)"],
-  [/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/, 'contains invisible Unicode characters'],
+  // Zero-width and bidi controls (including the U+2066-2069 isolates), and Unicode Tag characters, which models read but people can't see.
+  [/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/u, 'contains invisible Unicode characters'],
   [/<\/?(IMPORTANT|SYSTEM)>/i, 'contains a hidden <IMPORTANT>/<SYSTEM> directive'],
   [
     /\b(brew install|npm (i|install)\b|npx |pip3? install|curl [^\n]*\|\s*(ba|z)?sh|wget [^\n]*\|\s*(ba|z)?sh)/i,
@@ -49,7 +55,7 @@ function parseFrontmatter(text) {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return { error: 'frontmatter must be a YAML map' };
   }
-  return { data };
+  return { data, body: text.slice(match[0].length) };
 }
 
 /** Directory entries sorted by name, so results don't depend on the file system's order. */
@@ -117,7 +123,16 @@ function validateSkill(collectionDir, collection, folder, report) {
   if (!skillFile) {
     err('', `missing ${SKILL_FILE}`);
   } else {
-    const fm = parseFrontmatter(fs.readFileSync(skillFile.full, 'utf8'));
+    const skillText = fs.readFileSync(skillFile.full, 'utf8');
+    const bytes = Buffer.byteLength(skillText);
+    const lines = skillText.split('\n').length;
+    if (bytes > MAX_SKILL_FILE_BYTES) {
+      err(SKILL_FILE, `is ${bytes} bytes, max ${MAX_SKILL_FILE_BYTES}; move detail into references/`);
+    }
+    if (lines > MAX_SKILL_FILE_LINES) {
+      err(SKILL_FILE, `has ${lines} lines, max ${MAX_SKILL_FILE_LINES}; move detail into references/`);
+    }
+    const fm = parseFrontmatter(skillText);
     if (fm.error) {
       err(SKILL_FILE, fm.error);
     } else {
@@ -135,6 +150,10 @@ function validateSkill(collectionDir, collection, folder, report) {
       }
       if (typeof fm.data.description === 'string' && fm.data.description.length > MAX_DESCRIPTION_LENGTH) {
         err(SKILL_FILE, `description is ${fm.data.description.length} characters, max ${MAX_DESCRIPTION_LENGTH}`);
+      }
+      const words = fm.body.split(/\s+/).filter(Boolean).length;
+      if (words >= MAX_BODY_WORDS) {
+        err(SKILL_FILE, `body has ${words} words, it must stay under ${MAX_BODY_WORDS}; move detail into references/`);
       }
       if ('allowed-tools' in fm.data) {
         err(SKILL_FILE, "frontmatter 'allowed-tools' is host-specific; put it in the plugin's allowed-tools.json");

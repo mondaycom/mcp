@@ -5,8 +5,8 @@
 ### The package can carry skills
 
 - `skills/` is now in the published files, and `@mondaydotcomorg/agent-toolkit/package.json` is exported, so a consumer can find the package folder with `require.resolve`. There are no skills in it yet.
-- `npm run validate:skills` checks every skill under `skills/<collection>/<skill>/` against the rules of the MCP server's skill loader (frontmatter, folder name, no symlinks, file limits), plus unique names, no `mcp__` tool ids or `allowed-tools`, and the security checks from the Gemini partner rules. It runs on every pull request and as the `prepack` hook, so `npm publish` fails on a broken skill.
-- A pull request that changes `skills/` must bump this package's version and add a CHANGELOG entry for it.
+- `npm run validate:skills` checks every skill under `skills/<collection>/<skill>/` against the rules of the MCP server's skill loader (frontmatter, folder name, no symlinks, file limits), plus unique names, no `mcp__` tool ids or `allowed-tools`, the host size limits on `SKILL.md` (24,000 bytes, 500 lines, a body under 3,000 words), and the security checks from the Gemini partner rules, extended to Unicode Tag characters and bidi isolates. It runs on every pull request and as the `prepack` hook, so `npm publish` fails on a broken skill.
+- A pull request that changes anything under `packages/agent-toolkit/` must bump this package's version and add a CHANGELOG entry for it, because every such merge publishes.
 
 No tool, schema, annotation or behavior changes.
 
