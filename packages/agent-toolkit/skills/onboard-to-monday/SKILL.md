@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 # Onboard to monday.com
 
@@ -64,7 +64,7 @@ Decide on:
 **Show it as a preview** if `show-table-preview` is in your tool list. It renders the proposed board as an interactive table with mock data and creates nothing. Pass one board object:
 
 - `name`: the board name.
-- `columns`: each with `id`, `title`, and `type` (`text`, `numbers`, `date`, `status`, `dropdown`, `timeline`, `checkbox`, or `people`), plus `labels` for status and dropdown columns. Leave out the Name column.
+- `columns`: each with `id`, `title`, and `type` (`text`, `numbers`, `date`, `status`, `dropdown`, `timeline`, `checkbox`, or `people`), plus `labels` for status and dropdown columns. Leave out the Name column. At most 20 columns and 50 items.
 - `items`: each with a `name` and `values` keyed by column id. A status takes one label, a dropdown an array of labels, a date `"YYYY-MM-DD"`, and people an array of names.
 
 Under the preview, say in one line what you based it on and which automation you would add, then ask one question: build it, or change something?
@@ -88,7 +88,7 @@ A yes covers the automation too. If they change something, adjust and build. Do 
 
 ### Step 5: Check the result, fill gaps, and show the board
 
-If you used `creationPrompt`, it gets most of the board right but not all. Call `get_board_info`, `get_board_items_page` (`includeColumns: true`), and `list_automations`, and compare with what you proposed:
+If you used `creationPrompt`, it gets most of the board right but not all. Call `get_board_info` (with `filters: {"columns": {"only": true}}`, which returns the columns and groups without the views), `get_board_items_page` (`includeColumns: true`), and `list_automations`, and compare with what you proposed:
 
 - **Group order** - if a later or terminal group (e.g. "Done") is on top, new items land there. Move the first workflow stage to the top with `all_monday_api`: `update_group(board_id, group_id, group_attribute: relative_position_before, new_value: "<current top group id>") { id }` (if a GraphQL mutation is rejected, check the live schema with `get_graphql_schema` / `get_type_details` if available).
 - **Columns** - if a key field is missing or has the wrong type (e.g. a website as `text` instead of `link`), add it with `create_column`. Do not rebuild the board.

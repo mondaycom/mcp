@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.2.5"
+  version: "0.3.0"
 ---
 # Board Setup
 
@@ -26,9 +26,10 @@ Before creating anything, clarify with the user:
 1. **What are you tracking?** (tasks, projects, bugs, leads, requests, events, etc.)
 2. **What stages does work go through?** (e.g., To Do > In Progress > Review > Done)
 3. **What information do you need per item?** (owner, deadline, priority, status, budget, etc.)
-4. **How many people will use this board?**
+4. **How many people will use this board?** Anyone outside the account?
+5. **Does work nest?** A hierarchy such as epics > stories > tasks calls for a multi-level board (see `references/board-options.md`, including the 5,000-item warning).
 
-If the user gives a brief request like "create a project board", use reasonable defaults based on the use case and confirm the structure before creating.
+If the user gives a brief request like "create a project board", use reasonable defaults based on the use case and confirm the structure before creating. Show the proposal with `show-table-preview` if it is in your tool list, otherwise as text (see `references/board-options.md`).
 
 ### Step 2: Design the board structure
 
@@ -44,7 +45,8 @@ Based on requirements, plan:
 
 Call `create_board` with:
 - `boardName`: descriptive name
-- `boardKind`: `"public"` (visible to all team members) or `"private"` (visible only to subscribers)
+- `boardKind`: `"public"` (visible to all team members), `"private"` (visible only to subscribers), or `"share"` (can include guests from outside the account)
+- `boardDescription`, `boardOwnerIds`, and `useMlsTemplate` for a multi-level board, when they apply (see `references/board-options.md`)
 - `workspaceId` (and `folderId` if the user named one and `create_board` has that parameter)
 - `creationPrompt`: the design from Step 2 in plain language - what the board tracks, the workflow stages, the fields each item needs (with label sets for Priority, Stage, etc.), and any starter items. **Leave automations out of the prompt** - they are not created from it. Add each one afterwards with `create_automation` and verify it with `list_automations`. For example:
 
@@ -86,22 +88,7 @@ Renaming the default `topics` group into your first workflow group is an alterna
 
 `create_group` only accepts the exact hex values listed in its `groupColor` enum - a similar shade is rejected.
 
-Common group patterns:
-
-**By workflow stage** (most common):
-- "To Do", "In Progress", "In Review", "Done"
-
-**By priority:**
-- "Critical", "High Priority", "Medium", "Low Priority"
-
-**By time period:**
-- "This Week", "Next Week", "Backlog"
-
-**By team/department:**
-- "Engineering", "Design", "Product", "QA"
-
-**By category:**
-- "Bugs", "Features", "Improvements", "Technical Debt"
+For common group patterns (by stage, priority, time period, team, or category), see `references/board-templates.md`.
 
 ### Step 5: Add columns
 
@@ -138,12 +125,7 @@ Each entry needs `label`, `color`, and `index` (other fields are optional). The 
 - Critical / blocked: `stuck_red`, `dark_red`, `bright_green` (only for "approved")
 - Done / success: `done_green`, `grass_green`
 
-**Reference label sets to use in the templates below:**
-
-- **Priority:** `[{"label":"Low","color":"sky","index":0},{"label":"Medium","color":"working_orange","index":1},{"label":"High","color":"dark_orange","index":2},{"label":"Critical","color":"stuck_red","index":3}]`
-- **Severity:** same as Priority.
-- **Pipeline stage (CRM):** label set should match the named groups (Lead, Qualified, Proposal, Negotiation, Closed Won, Closed Lost) so item-status and group can stay in sync.
-- **Risk:** `[{"label":"Low","color":"saladish","index":0},{"label":"Medium","color":"egg_yolk","index":1},{"label":"High","color":"dark_orange","index":2}]`
+**Reference label sets** for Priority, Severity, Pipeline stage and Risk are in `references/board-templates.md`.
 
 If the user requests a status column whose meaning is not workflow ("Priority", "Severity", "Risk", "Stage", "Health", "Confidence", etc.), default to a Low/Medium/High/Critical scale unless they tell you the labels they want. State the defaults you used so they can override.
 
@@ -250,6 +232,7 @@ For common workflows (project tracker, bug tracker, CRM pipeline, content calend
 - **Detect name collisions before creating.** monday allows two boards with the same name in the same workspace, which is a usability trap. Before calling `create_board`, call `search` with `searchType: "BOARD"` and `searchTerm: "<requested board name>"`, scoped with `workspaceIds: [<target workspace id>]`. If a board with that name already exists, ask the user: use the existing one, create with a suffix (e.g., "Board Name (2)"), or pick a different name. Skipping this check and creating a duplicate is a fail.
 - If `columnSettings` JSON is malformed, `create_column` returns an error. The label format requires an array of `{label, color, index}` objects, not a name->color map. See "Custom labels for status columns" above.
 - **Date filters in saved views** (`create_view_table`, and `update_view_table` when it is listed) take different values from item filters. Use `between` with two plain `YYYY-MM-DD` dates, `greater_than` / `lower_than` with `"TODAY"`, or `within_the_next` / `within_the_last` with `["DAYS", 7]`. `any_of` with `["EXACT", "<date>"]` is rejected in views, even though `get_column_type_info` guidelines list it - those guidelines are for `get_board_items_page` filters.
+- **Highlighting in saved views.** To color rows or cells by value (stuck items in red), use `settings.conditional_coloring` on `create_view_table` / `update_view_table` when they have it; it replaces the view's existing rules (see `references/board-options.md`).
 
 ## Tools Used
 
@@ -258,10 +241,11 @@ For common workflows (project tracker, bug tracker, CRM pipeline, content calend
 - `create_board` - create the board, with `creationPrompt` when the tool has it so monday builds the structure in one call
 - `create_group` - add groups to the board
 - `create_column` - add columns with `columnTitle`, `columnType`, and custom `columnSettings` for Priority / Severity / Stage / Risk / etc.
-- `update_column` - change labels on an existing status column (`columnType`, `revision`, full label list with existing ids)
+- `update_column` - change labels on an existing status column (`columnType`, `revision`, full label list with existing ids), or set `rollupFunction` on a multi-level board
 - `get_board_info` - read a column's `revision`, `type`, and current labels before `update_column`
 - `create_items` - seed initial items in one call (optional)
-- `create_view_table` - saved table views with filters (optional)
+- `show-table-preview` (when in the tool list) - preview the proposed board before creating it
+- `create_view_table` - saved table views with filters and `conditional_coloring` (optional)
 - `get_board_items_page` - check starter-item values after `creationPrompt`
 - `update_items` - fill starter-item values the generated board left blank
 - `create_automation` - add each requested automation after the board exists
@@ -272,4 +256,5 @@ For common workflows (project tracker, bug tracker, CRM pipeline, content calend
 ## Additional Resources
 
 - **`references/board-templates.md`** - Starting groups and columns for common workflows
+- **`references/board-options.md`** - Previewing the proposal, `create_board` options, multi-level boards and rollups, conditional coloring in views
 - **`references/column-types-guide.md`** - Complete guide to all monday.com column types, when to use each, and configuration options

@@ -8,6 +8,7 @@ The `table` block type is supported but constrained:
 
 - **Pre-filled tables**: only via `add_markdown_content` or the initial `create_doc` markdown body. Markdown table syntax populates cells in one shot.
 - **Empty tables via `create_block`**: possible, but cells cannot be populated via the API after creation. The user has to fill cells from the monday UI.
+- **Size limits on `create_block`**: 1-10 columns and 1-25 rows; `column_style` widths must sum to 100.
 - **Restructuring (changing row / column count or widths)**: `replace_block` - the new table can be pre-filled if you replace it via `add_markdown_content` instead, by deleting the old table (`delete_blocks`) and appending a new markdown table after the deletion target.
 
 When the user asks to "edit cell B2", explain the constraint and offer the closest workaround: rewrite the whole table via markdown.

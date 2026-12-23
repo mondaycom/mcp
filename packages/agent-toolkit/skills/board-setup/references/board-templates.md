@@ -29,3 +29,20 @@ Starting structures for common workflows. Adjust groups and columns to what the 
 ### Request/Intake
 - **Groups:** New Requests, Under Review, Approved, In Progress, Completed
 - **Columns:** Status, Requester (people), Assigned To (people), Priority (status), Due Date (date), Request Type (dropdown), Description (long_text)
+
+## Common group patterns
+
+- **By workflow stage** (most common): To Do, In Progress, In Review, Done
+- **By priority:** Critical, High Priority, Medium, Low Priority
+- **By time period:** This Week, Next Week, Backlog
+- **By team/department:** Engineering, Design, Product, QA
+- **By category:** Bugs, Features, Improvements, Technical Debt
+
+## Reference label sets
+
+Pass each as the `labels` array of `columnSettings` (`{"labels": [...]}`) on `create_column` for the non-workflow status columns in the templates above:
+
+- **Priority:** `[{"label":"Low","color":"sky","index":0},{"label":"Medium","color":"working_orange","index":1},{"label":"High","color":"dark_orange","index":2},{"label":"Critical","color":"stuck_red","index":3}]`
+- **Severity:** same as Priority.
+- **Pipeline stage (CRM):** label set should match the named groups (Lead, Qualified, Proposal, Negotiation, Closed Won, Closed Lost) so item-status and group can stay in sync.
+- **Risk:** `[{"label":"Low","color":"saladish","index":0},{"label":"Medium","color":"egg_yolk","index":1},{"label":"High","color":"dark_orange","index":2}]`

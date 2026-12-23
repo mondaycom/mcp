@@ -12,7 +12,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.1.5"
+  version: "0.2.0"
 ---
 # Project Status Report
 
@@ -41,7 +41,7 @@ Format the fallback as a tight bulleted list of at most 10 rows, each showing it
 
 ## Precondition
 
-Before starting, always call `get_board_info` for every board included in the report. This retrieves column IDs, column types, status label mappings, and group structure - all required to correctly interpret item data.
+Before starting, always call `get_board_info` with `filters: {"columns": {"only": true}}` (columns and groups, without the views) for every board included in the report. This retrieves column IDs, column types, status label mappings, and group structure - all required to correctly interpret item data.
 
 ## Workflow
 
@@ -49,13 +49,13 @@ Before starting, always call `get_board_info` for every board included in the re
 
 If the user specifies a board by name or ID, use it directly (use `search` with `searchType: "BOARD"` and `searchTerm: "<board name>"` when given a name; it returns each board's id, title, url and workspaceId). Otherwise:
 
-1. Call `get_user_context` to retrieve the user's favorites (boards, folders, workspaces, dashboards), most relevant boards, and account (note: `get_user_context` does not return every board in a workspace — call `workspace_info` with `workspace_id` to list a workspace's boards; `search` needs a non-empty `searchTerm` and cannot list everything)
+1. Call `get_user_context` to retrieve the user's favorites (boards, folders, workspaces, dashboards), most relevant boards, and account (note: `get_user_context` does not return every board in a workspace — call `workspace_info` with `workspace_id` to list a workspace's boards; `search` returns at most 20 results and needs a search term or at least one filter, so it cannot list everything)
 2. If ambiguous, ask the user which board(s) to report on
 3. For multi-board reports, collect all board IDs
 
 ### Step 2: Fetch board structure
 
-For each board, call `get_board_info` with the board ID. Extract:
+For each board, call `get_board_info` with the board ID and `filters.columns.only`. Extract:
 
 - **Column definitions** - IDs, types, and allowed values (especially status label mappings)
 - **Groups** - group IDs and names (these represent workflow stages like "To Do", "In Progress", "Done")
@@ -66,7 +66,7 @@ Identify which columns represent:
 - **Status** - the primary workflow state (usually a `status` type column)
 - **Date/Timeline** - deadlines or date ranges (columns of type `date` or `timeline`)
 - **Person** - assignment (columns of type `people`)
-- **Priority** - importance level (usually a `status` or `color` type column labeled "Priority")
+- **Priority** - importance level (usually a `status` type column labeled "Priority")
 
 ### Step 3: Retrieve items
 
@@ -85,7 +85,16 @@ An item is **overdue** when ALL of these are true:
 1. It has a date or timeline column with a value in the past (before today, using the user's timezone context)
 2. Its status column is NOT set to a "done" label
 
-**Determining "done" labels.** Each label in the board's status column has an `is_done` flag. In practice this flag is often unset on user-created or default boards (observed: false on every label including "Done" on real test boards). Treat `is_done: true` as the primary signal when set; otherwise fall back to label-name matching against the conventional set: `Done`, `Completed`, `Closed`, `Resolved`, `Verified`, `Fixed`, `Won`, `Approved`. If neither signal applies, ask the user which label means "complete" on this board.
+**Determining "done" labels.** Each label in the board's status column has an `is_done` flag. In practice this flag is often unset on user-created or default boards (observed: false on every label including "Done" on real test boards). Treat `is_done: true` as the primary signal when set; otherwise fall back to label-name matching against the conventional set: `Done`, `Completed`, `Closed`, `Resolved`, `Verified`, `Fixed`, `Won`, `Approved`. If neither signal applies, call `get_board_info` again with `includeKnowledge: true`, which describes what each status means on this board (it may be null while it is being generated); if that doesn't settle it, ask the user which label means "complete" on this board.
+
+**Filter on the server.** Rather than paging the whole board, ask `get_board_items_page` for overdue items only:
+```json
+"filters": [
+  {"columnId": "<date_col_id>", "operator": "lower_than", "compareValue": "TODAY"},
+  {"columnId": "<status_col_id>", "operator": "not_any_of", "compareValue": [<done_label_ids>]}
+]
+```
+Status filters take the label **ids** from `get_board_info` (`settings.labels[].id`), not label text, and the id is not the label's position. Check `get_column_type_info` with `fetchMode: "guidelines"` for the date and status types before sending. For a `timeline` column, read the items and compare the end date by hand. The same filter can feed `show-table`.
 
 Also flag items due within 24 hours as "due soon" to give the user advance warning.
 
@@ -96,6 +105,8 @@ Collect overdue items with: item name, owner, due date, current status, and grou
 An item is **blocked** when ANY of these are true:
 1. Its status is "Stuck", "Blocked", or a similar label (check the board's status labels)
 2. It has recent updates/comments flagging a blocker
+
+To find blocked items across many boards at once, call `search` with `searchType: "ITEMS"`, `searchTerm: ""`, `statusLabels: ["Stuck", "Blocked"]` (whole-label text, ignoring case) and `boardIds` or `workspaceIds`. It returns at most 20 items and can't be paged, so use it to find blockers, not to count them; count with `board_insights` or `get_board_items_page`. Add `personIds` or `teamIds` for "my team's blockers".
 
 For items with "Stuck" or blocked status, call `get_updates` once with `objectType: "Item"` and `objectIds: ["<stuck_item_id_1>", ...]` (string IDs, up to 25 per call; batch beyond 25) to fetch the latest comments explaining why they are stuck.
 
@@ -117,13 +128,19 @@ Example call for status distribution (`boardId` is a number):
 }
 ```
 
-Each row in `data` holds the raw value under `<status_col_id>`, the human-readable label under `LABEL_<status_col_id>_0`, and the count under `COUNT_ITEMS_0`. Run analogous `groupBy` queries for group distribution or person workload when needed. This provides the high-level numbers without re-processing all items.
+Each row in `data` holds the raw value under `<status_col_id>` (the label's hex color, which `show-battery` can use as `color`), the human-readable label under `LABEL_<status_col_id>_0`, and the count under `COUNT_ITEMS_0`. Run analogous `groupBy` queries for group distribution or person workload when needed. This provides the high-level numbers without re-processing all items.
 
 **Use the exact status column ID from Step 2.** Pass the column ID exactly as `get_board_info` returns it (for example, `status` on older boards or `color_mk...` on newer ones) — never guess `"status"` without checking `get_board_info` first. Passing a nonexistent column ID surfaces as a 403 INTERNAL_SERVER_ERROR from `board_insights`. If a 403 fires here, re-read `get_board_info`, locate the column whose `type` is `status`, and retry with that exact ID. The same rule applies to Priority / Severity / Workflow status columns on dev / CRM / service boards.
 
 ### Step 7: Get recent activity
 
-Call `get_board_activity` with an explicit time range. The MCP tool's own default is 30 days, but this skill's default is 7 days - so you MUST pass `fromDate` (ISO 8601, and optionally `toDate`) to enforce the 7-day window unless the user asks for a different period. The tool reaches back at most 90 days and clamps older dates. Each entry has `created_at`, `event`, `entity` and `user_id`. This surfaces:
+This skill's default window is 7 days unless the user asks for a different period.
+
+If `get_activity_logs` is in your tool list, prefer it, especially for multi-board reports: one call covers up to 100 boards. Pass `board_ids`, `last_hours: 168`, and `event_types` to narrow it (for example `update_column_value` for changes, `create_pulse` for new items). Results come newest first, up to `limit` (max 200) per page; pass the returned `cursor` with the same filters for the next page. Set `include_data: true` only when you need before and after values. An empty page means no activity the user can see, not that nothing happened, so say so.
+
+Otherwise call `get_board_activity` per board with an explicit time range. The MCP tool's own default is 30 days, so you MUST pass `fromDate` (ISO 8601, and optionally `toDate`) to enforce the 7-day window. The tool reaches back at most 90 days and clamps older dates. Each entry has `created_at`, `event`, `entity` and `user_id`.
+
+Either tool surfaces:
 - Items created, updated, or moved
 - Status changes
 - Assignment changes
@@ -182,7 +199,7 @@ End with 2-3 logical next steps:
 When the user asks for a report across multiple boards or a workspace:
 
 1. Call `workspace_info` (with `workspace_id`) to list the boards in scope; it returns up to 100 boards, so if you get 100, assume there are more. Use `search` (`searchType: "BOARD"`) only to find boards by name, and `get_user_context` only for favorite/relevant boards
-2. Run Steps 2-7 for each board
+2. Run Steps 2-6 for each board, and Step 7 once for all of them with `get_activity_logs` when you have it
 3. Present a combined summary at the top, followed by per-board sections
 4. Highlight cross-board patterns (e.g., "3 of 5 boards have overdue items")
 
@@ -194,7 +211,7 @@ Adjust the report based on user requests:
 - **"Just the blockers"** - Skip to Step 5, show only blockers section
 - **"Overdue items only"** - Skip to Step 4, show only the overdue section (`show-table` when available, otherwise the Markdown table)
 - **"Last 30 days"** - Adjust the time range in Step 7
-- **"For my team"** - Filter items by person assignment in Step 3
+- **"For my team"** - Filter items by person assignment in Step 3; across boards, `search` ITEMS with `personIds` / `teamIds` finds up to 20 of their items
 - **"As a doc"** - Widgets cannot go into a doc, so build every section as plain text and Markdown tables (no `show-chart`, `show-battery` or `show-table`), then hand the result to the `docs-collaborator` skill to write
 
 ## Error Prevention and Remediation
@@ -209,12 +226,13 @@ Adjust the report based on user requests:
 
 - `get_user_context` - identify the user's favorite/relevant boards, favorite workspaces, and plan
 - `workspace_info` - list a workspace's boards by `workspace_id` (up to 100)
-- `search` - find boards by name (`searchType: "BOARD"`, `searchTerm`)
+- `search` - find boards by name (`searchType: "BOARD"`), or blocked and assigned items across boards (`searchType: "ITEMS"`, filter-only with `searchTerm: ""`; at most 20)
 - `get_board_info` - board structure, column definitions, status labels
 - `get_column_type_info` - grouping/filter guidelines (`fetchMode: "guidelines"`)
 - `get_board_items_page` - item data with column values (paged with `cursor`)
 - `board_insights` - aggregated counts and distributions (`groupBy`, `aggregations`)
-- `get_board_activity` - recent changes and timeline
+- `get_activity_logs` (when in the tool list) - recent changes across up to 100 boards (`board_ids`, `last_hours`, `event_types`)
+- `get_board_activity` - recent changes on one board
 - `get_updates` - comments on blocked/flagged items (`objectType: "Item"`, `objectIds` up to 25)
 - `show-chart` - status / workload distribution widget (when in the tool list)
 - `show-battery` - completion widget (when in the tool list)

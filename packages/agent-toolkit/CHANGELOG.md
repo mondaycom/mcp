@@ -1,5 +1,39 @@
 # Changelog
 
+## 5.81.2
+
+### The skills use newer tools and parameters
+
+Each skill keeps working on a server without the newer tools: the skills say "if X is in your tool list" for tools that may be missing.
+
+- **task-management 0.3.0:**
+  - `get_board_info` with `filters.columns.only` before writes, and `includeKnowledge` when the user names a status by intent ("mark it blocked") rather than by its exact label.
+  - Finding an item by its exact name uses a `name` filter (`any_of` for whole names, `contains_text` / `starts_with` for part of one). `searchTerm` is for vague wording: it is capped at 20 items and can't be paged. `search` ITEMS with `boardIds` / `workspaceIds` finds items when the board is unknown.
+  - Comments on several items go through `create_updates` (up to 40 per call), and `create_update` / `create_updates` take `parentId` for replies.
+  - Multi-level boards: `hierarchy_type`, `hierarchyScope`, `parent_item_id` and `includeIsLeaf`.
+  - `update_items` can rename items. `search` works with filters and an empty `searchTerm`; it still returns at most 20 results.
+- **project-status-report 0.2.0:**
+  - Recent activity comes from `get_activity_logs` when it is available: one call for up to 100 boards, with `last_hours` and `event_types`. `get_board_activity` stays as the fallback.
+  - Overdue items are filtered on the server: date `lower_than` `"TODAY"` plus status `not_any_of` the done label **ids**. The label-name fallback for "done" stays, because `is_done` is often unset, and `includeKnowledge` comes before asking the user.
+  - Blockers and a team's items across boards come from a filter-only `search` ITEMS (`statusLabels`, `personIds`, `teamIds`). It returns at most 20 items, so it finds items but doesn't count them.
+  - `get_board_info` with `filters.columns.only`; `board_insights` returns the label color that `show-battery` needs.
+- **board-setup 0.3.0:**
+  - `create_board` options: `boardKind: "share"`, `boardDescription`, `boardOwnerIds`, and `useMlsTemplate` for hierarchies such as epics > stories > tasks, with the required warning that multi-level boards are limited to 5,000 items. Also `update_column` `rollupFunction` on those boards.
+  - The proposal is shown with `show-table-preview` when the client has it, with the text proposal as the fallback (the same flow as onboard-to-monday Step 3).
+  - `conditional_coloring` on `create_view_table` / `update_view_table`.
+  - The new detail is in `references/board-options.md`. The group patterns and reference label sets moved to `references/board-templates.md` to keep `SKILL.md` under the word limit.
+- **docs-collaborator 0.3.0:**
+  - Docs that live as a board view are read and edited with `board_id` + `view_id`.
+  - A doc URL is read with `type: "object_ids"` first. `update_doc` takes `object_id` as well as `doc_id`. `workspace_info` lists a workspace's docs.
+  - `page_break` can be created with `create_block`; `create_block` tables take 1-10 columns and 1-25 rows; `create_doc` takes `docOwnerIds`.
+- **forms-builder 0.2.0:**
+  - The `HOUR` and `Subitems` question types.
+  - `updateFeatures` settings: the after-submission view (thank-you text, resubmit, edit, https-only redirect), a welcome screen (`preSubmissionView`), drafts, response limit, login with redirect, and the `monday` settings (`itemGroupId`, `allow_create_item`, `includeNameQuestion`, `includeUpdateQuestion`).
+  - `updateAppearance` settings: progress bar, submit button text, background, logo and text.
+- **onboard-to-monday 0.2.2:** `get_board_info` with `filters.columns.only` in Step 5 (also in `references/tool-guide.md`), and the `show-table-preview` limits (20 columns, 50 items).
+
+No tool, schema, annotation or behavior changes.
+
 ## 5.81.1
 
 ### First skills: six general monday skills

@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.2.4"
+  version: "0.3.0"
 ---
 # Docs Collaborator
 
@@ -89,7 +89,7 @@ create_doc({
 })
 ```
 
-Capture the returned `doc_id`, `object_id`, and `doc_url`. The user wants the URL to share or open; the `doc_id` is the primary key for every subsequent edit.
+Capture the returned `doc_id`, `object_id`, and `doc_url`. The user wants the URL to share or open; `update_doc` takes either `doc_id` (preferred) or `object_id`. Add `docOwnerIds` (up to 50 user ids, workspace docs only) when the user names co-owners.
 
 ### Step 5: Layer in the rich-content extras
 
@@ -107,13 +107,12 @@ Plain-language confirmation: name, workspace, doc URL. State the mode used (pass
 
 ### Step 1: Resolve the doc identifier
 
-Three ways the user might point at a doc:
+Four ways the user might point at a doc:
 
-- **doc_id** (e.g., `12345678`) - the API's primary key, returned by `create_doc` and `read_docs`.
-- **object_id** (e.g., `9876543210`) - the numeric segment of the doc URL: `https://<account>.monday.com/docs/{object_id}`.
-- **doc name or fuzzy reference** ("the Q3 retro doc") - resolve via `read_docs` with `type: "workspace_ids"` to list docs in a workspace, or `search` with `searchType: "DOCUMENTS"` and `searchTerm: "<doc name>"`, then match by name.
-
-`read_docs` is forgiving: if you call it with `type: "ids"` and the value is actually an `object_id`, it auto-retries as `object_ids`. Lean on this rather than guessing.
+- **A doc URL** (`https://<account>.monday.com/docs/{object_id}`) - its number is an `object_id`. Default to `read_docs` with `type: "object_ids"`.
+- **doc_id** (e.g., `12345678`) - the internal `id` that `create_doc` and `read_docs` return. Use `type: "ids"` only for this; it retries as `object_ids` when nothing matches.
+- **A board view URL** (`https://<account>.monday.com/boards/{board_id}/views/{view_id}`) - a doc that lives as a board view. Pass `board_id` and `view_id` to `read_docs` and `update_doc` instead of `type` / `ids`; such docs can't be found by id. Omit `view_id` to read every doc view on the board.
+- **doc name or fuzzy reference** ("the Q3 retro doc") - resolve via `search` with `searchType: "DOCUMENTS"` and `searchTerm: "<doc name>"`, or list a workspace's docs with `workspace_info` or `read_docs` with `type: "workspace_ids"`, then match by name.
 
 ### Step 2: Decide what to read
 
@@ -227,19 +226,16 @@ Single block edits, single block creates, and single comments need no extra conf
 
 ## Output format
 
-The doc is the UI. Even when `show-table` or `show-chart` widgets are available, do not use them for doc content; present confirmations and summaries in plain text and Markdown.
-
-## Plain language over raw JSON
-
-Never tell the user "I called `read_docs` then `update_doc` with an `update_block` operation." Tell them what changed in human terms: "Updated the second paragraph of your runbook with the new escalation contact." Always include the doc URL.
+The doc is the UI: do not use `show-table` or `show-chart` for doc content. Confirm in plain language, not API calls ("Updated the second paragraph of your runbook with the new escalation contact."), and always include the doc URL.
 
 ## Tools used
 
 - `get_user_context` - favorite workspaces and plan tier
 - `list_workspaces` - list workspaces when the user names none
+- `workspace_info` - list a workspace's boards, docs and folders (up to 100 of each)
 - `create_doc` - create a doc in a workspace or attached to an item; markdown body imported as blocks on creation
-- `read_docs` - fetch one or more docs (content mode) or version history; `include_blocks: true` is mandatory before any edit; `include_comments: true` for comment threads
-- `update_doc` - sequential operations: `set_name`, `add_markdown_content`, `update_block`, `create_block`, `delete_blocks`, `replace_block`, `add_comment`
+- `read_docs` - fetch docs (`object_ids` for a doc URL, `board_id` + `view_id` for a board-view doc) or version history; `include_blocks: true` is mandatory before any edit; `include_comments: true` for comment threads
+- `update_doc` - by `doc_id`, `object_id`, or `board_id` + `view_id`; sequential operations: `set_name`, `add_markdown_content`, `update_block`, `create_block`, `delete_blocks`, `replace_block`, `add_comment`
 - `list_users_and_teams` - resolve user IDs for mentions and `mentions_list` (always pass `name` or `userIds` to scope)
 - `get_board_info` - validate column IDs before writing live column-value embeds; preflight board structure for active-mode embed wiring
 - `get_board_items_page` - validate item IDs before writing live column-value embeds; preflight doc-column cells for item-attached create; resolve item names to IDs in active mode
