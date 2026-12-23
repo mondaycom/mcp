@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.2.4"
+  version: "0.3.0"
 ---
 # Task Management
 
@@ -19,13 +19,15 @@ Create, update, assign, and manage items on monday.com boards. In monday.com, ev
 
 ## Critical Precondition
 
-**Before creating or updating any item, ALWAYS call `get_board_info` first** to retrieve the board's column definitions. You need:
+**Before creating or updating any item, ALWAYS call `get_board_info` first** with `filters: {"columns": {"only": true}}`, which returns the columns and groups without the board's views. You need:
 - Column IDs (e.g., `status`, `date4`, `person`)
 - Column types (e.g., `status`, `date`, `people`)
 - Status label mappings (e.g., which label id is "Done"; a label's id is not its position)
 - Allowed values for dropdown columns
 
 Without this step, column value writes will fail silently or set incorrect values.
+
+When the user names a status by intent rather than by an exact label ("mark it blocked", "close it out"), also pass `includeKnowledge: true`: it returns what each status means on this board. It adds latency and may be null while it is being generated; then ask the user which label they mean.
 
 ## Workflow: Create an Item
 
@@ -36,12 +38,12 @@ If the user specifies a board name:
 2. Confirm the match with the user if multiple results
 
 If the user doesn't specify:
-1. Call `get_user_context` to list their recent and favorite boards (for the boards in a workspace, call `workspace_info` with `workspace_id` from `list_workspaces`; it returns up to 100 boards). `search` needs a non-empty `searchTerm` and cannot list everything
+1. Call `get_user_context` to list their recent and favorite boards (for the boards in a workspace, call `workspace_info` with `workspace_id` from `list_workspaces`; it returns up to 100 boards). `search` returns at most 20 results and needs a search term or at least one filter, so it cannot list everything
 2. Ask which board to use
 
 ### Step 2: Get board structure
 
-Call `get_board_info` with the board ID. Note:
+Call `get_board_info` with the board ID and `filters.columns.only`. Note:
 - All column IDs and their types
 - Group IDs and names (to know where to place the item)
 - Status label options (the exact label strings like "Working on it", "Done")
@@ -75,10 +77,11 @@ After creation:
 
 If the user provides an item name but not an ID:
 1. Call `get_board_info` to understand the board structure
-2. Call `get_board_items_page` with a search query to find the item
-3. **Cross-check returned names against the user's target name.** `get_board_items_page` with `searchTerm` behaves as a relevance sort, not a strict name filter - when no true match exists, it still returns items, ranked by partial overlap. Before writing, scan the returned list for an exact (case-insensitive) or near-exact name match. If none of the returned items name-match the target, treat the search as a no-match result and route to step 4, even though the response was non-empty.
-4. If multiple results match, confirm the match with the user before writing
-5. If no results name-match, do not silently fail and do not write to the closest-ranked but wrong-name item. Ask the user to confirm the name, suggest the closest matches you saw, or offer to list the board's items
+2. Call `get_board_items_page`. When the user gives the exact name, filter on the `name` column: `{"columnId": "name", "operator": "any_of", "compareValue": ["Q3 Launch"]}` matches whole names, ignoring case; `contains_text` or `starts_with` take part of a name as a single string. Use `searchTerm` only for vague wording. A `searchTerm` result is capped at 20 items and cannot be paged: `has_more: true` with `nextCursor: null` means it was capped, so don't repeat the call; use filters instead
+3. If you don't know the board, call `search` with `searchType: "ITEMS"`, the name as `searchTerm`, and `boardIds` or `workspaceIds` to narrow it. Each result has its `boardId`. Its `url` is relative, so take the item link from `get_board_items_page` or the write tool's response
+4. **Cross-check returned names against the user's target name.** `get_board_items_page` with `searchTerm` behaves as a relevance sort, not a strict name filter - when no true match exists, it still returns items, ranked by partial overlap. Before writing, scan the returned list for an exact (case-insensitive) or near-exact name match. If none of the returned items name-match the target, treat the search as a no-match result and route to step 6, even though the response was non-empty.
+5. If multiple results match, confirm the match with the user before writing
+6. If no results name-match, do not silently fail and do not write to the closest-ranked but wrong-name item. Ask the user to confirm the name, suggest the closest matches you saw, or offer to list the board's items
 
 ### Step 2: Get board structure
 
@@ -184,12 +187,19 @@ To create a subitem, call `create_item` with the `parentItemId` parameter set to
 
 Note: Subitem boards have their own column structure. `get_board_info` on the parent board returns them as `subItemColumns` (null on multi-level boards, where subitems share the parent's columns). Use those column IDs for subitem values.
 
+### Multi-level boards
+
+`get_board_info` returns `hierarchy_type: "multi_level"` for a board whose items nest up to 5 levels deep on the same board. There, child items use the board's own id and columns. When reading, if `get_board_items_page` has a `hierarchyScope` parameter, use it: `"allItems"` returns every matching item at any level as its own row, and `"parentItems"` (the default) returns matches as their top-level item. Each item carries `parent_item_id`; where the tool has `includeIsLeaf`, set it to `true` to find the bottom-level tasks (`is_leaf: true`).
+
 ## Adding Comments
 
 To add a comment or update to an item, call `create_update` with:
 - `itemId`: the item ID
 - `body`: the comment text (supports basic HTML: `<b>`, `<i>`, `<a>`, `<ul>`, `<li>`; not markdown)
 - `mentionsList` (optional): a JSON string such as `[{"id": "123", "type": "User"}]` to mention people or teams - do not type `@name` in the body
+- `parentId` (optional): the update to reply to. Replies can't be nested: a reply to a reply goes on its parent update
+
+To comment on several items, or post several replies, use `create_updates` if it is in your tool list: up to 40 entries per call, each with its own `itemId`, `body`, `mentionsList` and `parentId`. Each entry succeeds or fails on its own, so read the per-entry results.
 
 ## Common Patterns
 
@@ -197,7 +207,7 @@ To add a comment or update to an item, call `create_update` with:
 
 **Assign or reassign:** Look up the person's user ID via `list_users_and_teams` (passing `name` or `userIds` to scope the query), confirm if multiple candidates match, and write with `change_item_column_values` using the people column format.
 
-**Batch creates and updates:** Use `create_items` (up to 20 items per call; each item picks its own group, parent, or template item) and `update_items` (up to 40 updates per call, can span boards). To update a subitem with `update_items`, use the subitems board's id, not the parent board's: `get_board_info` on the parent board shows it in the subitems column's settings. Each entry succeeds or fails on its own, so read the per-item results and retry only the failed entries. Use `create_item` / `change_item_column_values` for single items.
+**Batch creates and updates:** Use `create_items` (up to 20 items per call; each item picks its own group, parent, or template item) and `update_items` (up to 40 updates per call, can span boards). To update a subitem with `update_items`, use the subitems board's id, not the parent board's: `get_board_info` on the parent board shows it in the subitems column's settings. Each entry succeeds or fails on its own, so read the per-item results and retry only the failed entries. To rename items in a batch, include a `"name"` key in an entry's values. Use `create_item` / `change_item_column_values` for single items.
 
 **Move to group:** `move_object` is for boards/folders/overviews, not items. If a `move_item_to_group` tool is in your tool list, call it with `itemId` and `groupId` (same board only). Otherwise use `all_monday_api` with the `move_item_to_group` mutation: `mutation { move_item_to_group (item_id: <ID>, group_id: "<GROUP_ID>") { id } }`. If a mutation is rejected, check the live GraphQL schema (`get_graphql_schema` / `get_type_details` if available) before retrying. Do not use `create_item` with `duplicateFromItemId` for moves - that creates a copy and leaves the original in place.
 
@@ -228,7 +238,7 @@ For bulk **destructive** operations (3+ updates that could be hard to reverse), 
 
 1. **Always call `get_board_info` first** - never guess column IDs or status labels
 2. **Use exact status label strings** - "Working on it" not "working on it" (case-sensitive)
-3. **Check column type before writing** - a `status` column and a `color` column use different formats
+3. **Check column type before writing** - a `status` column and a `dropdown` column use different formats
 4. **Stringify the columnValues** - the parameter expects a JSON string, not a JSON object
 5. **Validate person IDs** - use `list_users_and_teams` to get valid user IDs before assigning. Always pass the `name` parameter (or `userIds` if known) to scope the query. Calling `list_users_and_teams` with no parameters returns the entire account user list and will exceed token limits on large tenants. If the user provides an email, search by the local-part as a name first (e.g. "alex.po" for `alex.po@example.com`); if no match, ask the user to provide the person's display name
 
@@ -246,15 +256,16 @@ When an MCP call fails, do not pass the raw error through. Diagnose and propose 
 
 - `get_user_context` - the user's recent and favorite boards, favorite workspaces, and plan tier
 - `list_workspaces` / `workspace_info` - find a workspace ID, then list up to 100 of its boards
-- `search` - find boards by name (`searchType: "BOARD"`, `searchTerm`)
+- `search` - find boards by name (`searchType: "BOARD"`), or items across boards (`searchType: "ITEMS"` with `boardIds` / `workspaceIds`); at most 20 results
 - `get_board_info` - board structure, column IDs, status labels (REQUIRED before writes)
 - `get_column_type_info` - column settings schema, or filter guidelines (`fetchMode: "guidelines"`)
-- `get_board_items_page` - find items by name or filter
+- `get_board_items_page` - find items by name filter or `searchTerm`; `hierarchyScope` on multi-level boards when the tool has it
 - `create_item` - create new items or subitems (`boardId`, `name`, `columnValues`)
 - `create_items` - create up to 20 items or subitems in one call
 - `change_item_column_values` - update column values on existing items
 - `update_items` - update up to 40 items in one call, across boards
-- `create_update` - add comments to items
+- `create_update` - add a comment or reply (`parentId`) to an item
+- `create_updates` (only when in the tool list) - up to 40 comments or replies in one call
 - `move_item_to_group` (only when in the tool list) or `all_monday_api` with the `move_item_to_group` mutation - move items between groups
 - `list_users_and_teams` - look up user IDs for people columns; `getMe: true` for the connected user and account
 - `show-assign` / `show-table` (only when in the tool list) - interactive assignment and table widgets

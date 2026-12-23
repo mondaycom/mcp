@@ -14,7 +14,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.1.5"
+  version: "0.2.0"
 ---
 # Forms Builder
 
@@ -69,6 +69,7 @@ Use `form_questions_editor` with `action: "create"` for each question. Decide qu
 | Money / quantity / score | `Number` |
 | Date | `Date` |
 | Date range | `DateRange` |
+| Time of day | `HOUR` (when `form_questions_editor` lists it) |
 | Email | `Email` |
 | Phone | `Phone` |
 | Web URL | `Link` |
@@ -80,6 +81,7 @@ Use `form_questions_editor` with `action: "create"` for each question. Decide qu
 | Static instructions | `DISPLAY_TEXT` |
 | Section heading | `PAGE_BLOCK` |
 | Linked existing item | `ConnectedBoards` |
+| Subitems of the item the submission creates | `Subitems` |
 | Submitter name | `Name` |
 | Comment / update field | `Updates` |
 | E-signature | `Signature` |
@@ -134,7 +136,7 @@ Pick the right tool:
 - **Reorder questions:** `update_form` with `action: "updateQuestionOrder"` and `form: {questions: [{"id": "<q1>"}, {"id": "<q2>"}, ...]}` (objects with required `id` and optional `page_block_id`, with every existing question included).
 - **Header (title and description):** `update_form` with `action: "updateFormHeader"` (`form.title`, `form.description`, or both; at least one is required, and a field you omit keeps its current value).
 - **Branding, layout, colors, logo:** `update_form` with `action: "updateAppearance"`.
-- **Submission rules (anonymous, response limit, close date, login required, captcha):** `update_form` with `action: "updateFeatures"`.
+- **Submission rules (anonymous, response limit, close date, login required, captcha, redirect, welcome screen, target group):** `update_form` with `action: "updateFeatures"` (see "Submission behavior" below).
 - **Activate / deactivate / shorten URL:** `action: "activate"`, `"deactivate"` or `"shortenFormUrl"`.
 
 ### Step 4: Confirm
@@ -158,6 +160,15 @@ Plain-language summary: what changed, what stayed the same, and the form URL. Do
 **Sync question titles with column names:** `update_form` with `action: "updateFeatures"` and `form.features.monday.syncQuestionAndColumnsTitles: true`. Useful when the user is editing the backing board and wants the form to follow.
 
 **Drop the WorkForms branding (Pro+):** `update_form` with `action: "updateAppearance"` and `form.appearance.hideBranding: true`.
+
+**Submission behavior** (`update_form` `action: "updateFeatures"`, patching `form.features`; read `get_form` first):
+
+- After submitting: `afterSubmissionView` sets the thank-you `title` and `description`, `allowResubmit`, `allowViewSubmission` and `allowEditSubmission` (the respondent changes their own answers; it still never updates other items), and `redirectAfterSubmission: {enabled: true, redirectUrl: "https://..."}`. The redirect URL must start with `https://`.
+- Before the first question: `preSubmissionView` with `enabled`, `title`, `description` and `startButton.text` adds a welcome screen.
+- `draftSubmission.enabled` lets respondents save and finish later; `responseLimit: {enabled: true, limit: <n>}` caps responses; `requireLogin: {enabled: true, redirectToLogin: true}` limits the form to logged-in monday users.
+- Under `monday`: `itemGroupId` puts new submissions in a specific board group, `allow_create_item` adds a button on the board that opens the form, and `includeNameQuestion` / `includeUpdateQuestion` add the item name or an update field as questions.
+
+**Look** (`action: "updateAppearance"`, patching `form.appearance`): `showProgressBar`, `submitButton.text`, `primaryColor`, `background` (`{type: "Color" | "Image" | "None", value}`), `logo` (`position`, `size`) and `text` (`font`, `color`, `size`).
 
 **Close the form to new responses:** `update_form` with `action: "deactivate"`. Reactivate with `action: "activate"`. To close on a date, use `updateFeatures` with `form.features.closeDate.enabled: true` and `form.features.closeDate.date: "<ISO timestamp>"`.
 
