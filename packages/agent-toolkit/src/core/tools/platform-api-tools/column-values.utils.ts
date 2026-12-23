@@ -3,7 +3,7 @@ export const COLUMN_VALUES_FORMAT_GUIDE =
   'Column ids and labels must come from get_board_info for this board, people ids from list_users_and_teams, never guessed. ' +
   'Formats by column type: text and numbers: "value". ' +
   'long_text: {"text": "..."}. Keep text within 2,000 characters. For longer content, consider an item update or a doc. ' +
-  'status: {"label": "Done"} or {"index": 1}, where index is the id of an existing label (not its position) and index 5 clears the status, and the label must already exist unless createLabelsIfMissing is true. ' +
+  'status: {"label": "Done"} or {"index": 1}. index is an existing label\'s id, not its position; index 5 clears the status. The label must already exist unless createLabelsIfMissing is true. ' +
   'dropdown: {"labels": ["A"]} or {"ids": [1]} — always an array, even for one value. ' +
   'date: {"date": "YYYY-MM-DD"}. timeline: {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD"}. ' +
   'people: {"personsAndTeams": [{"id": 123, "kind": "person"}]}, where kind is "person", "team" or "agent". An AI agent takes kind "agent" with its user id from list_users_and_teams, never "person". ' +
