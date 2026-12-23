@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.81.1
+
+### First skills: six general monday skills
+
+- `skills/` now holds the six general skills from `mondaycom/skills` (main at `811894dc`), each keeping its own version: board-setup 0.2.4, docs-collaborator 0.2.4, forms-builder 0.1.4, project-status-report 0.1.5, task-management 0.2.3, and onboard-to-monday.
+- **onboard-to-monday 0.2.0** merges in the hosted MCP server's version of the flow, so one copy serves every client:
+  - the proposal is shown with `show-table-preview` when the client has it, with the text proposal as the fallback;
+  - an optional dashboard step (`create_dashboard`, `create_widget`, previews with `show-chart` and `show-battery`);
+  - a closing step that invites the user's teammates with `invite_users`, or suggests sharing the board link without it;
+  - one question per message, nothing created before the user confirms, and signup's sample boards don't count as the user's own;
+  - `references/tool-guide.md`, the compact version of the flow that the MCP server's `onboard_to_monday` tool returns. It starts from the server's current guide, with the same fallbacks as the skill and one correction: value formats come from the write tools' `columnValues` description, not from `get_column_type_info`;
+  - an existing user is asked whether they want a new board instead of being turned away, unrequested automations are mentioned rather than asked about, and the dashboard and invite questions never share a message with another question.
+
+No tool, schema, annotation or behavior changes.
+
 ## 5.81.0
 
 ### `get_type_details` and `get_graphql_schema` can filter by name
