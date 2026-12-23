@@ -10,6 +10,7 @@ npm test               # Run all tests with Jest
 npx jest path/to/file  # Run a single test file
 npm run lint           # ESLint with auto-fix
 npm run prettier       # Format with Prettier
+npm run validate:skills  # Check every skill under skills/ (also runs before npm publish)
 
 # GraphQL codegen pipeline (fetches monday.com schema + generates TS types)
 npm run fetch:generate          # Fetch schema + codegen (both default and dev)
@@ -18,6 +19,16 @@ npm run fetch:generate dev      # Fetch + codegen for dev schema only
 npm run fetch:schema            # Fetch schema only
 npm run codegen                 # Run codegen only (assumes schema files exist)
 ```
+
+## Skills
+
+`skills/<collection>/<skill>/SKILL.md` holds the skills this package ships. They are the only copy anyone edits; plugin copies elsewhere in the repo are generated from them.
+
+- The folder name must equal the frontmatter `name`, and names must be unique across collections.
+- Use plain tool names (`get_board_info`). No `mcp__` ids and no `allowed-tools` in frontmatter: those are host-specific and added when a plugin copy is built.
+- The security checks reject install commands (`npm install`, `npx`, `curl | sh`), hidden `<IMPORTANT>`/`<SYSTEM>` tags and invisible characters, including the zero-width joiner some emoji use.
+- Any change under `skills/` bumps this package's version and adds a CHANGELOG entry; CI checks both.
+- Run `npm run validate:skills` before opening a PR.
 
 ## Architecture
 

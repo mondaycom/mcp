@@ -1,0 +1,19 @@
+on: pull_request
+name: Agent toolkit skills
+jobs:
+  version-bump:
+    name: Skill changes bump agent-toolkit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.18.1'
+      - name: Check the version and CHANGELOG
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node packages/agent-toolkit/scripts/check-skills-version-bump.js "origin/$BASE_REF"

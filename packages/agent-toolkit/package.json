@@ -1,6 +1,6 @@
 {
   "name": "@mondaydotcomorg/agent-toolkit",
-  "version": "5.80.11",
+  "version": "5.80.12",
   "description": "monday.com agent toolkit",
   "exports": {
     "./mcp": {
@@ -17,10 +17,12 @@
       "types": "./dist/esm/openai/index.d.ts",
       "import": "./dist/esm/openai/index.js",
       "require": "./dist/cjs/openai/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "skills",
     "LICENSE"
   ],
   "scripts": {
@@ -28,6 +30,8 @@
     "prettier": "prettier --write \"src/**/*.ts\" --ignore-path \"../../.prettierignore\"",
     "lint": "eslint --fix \"src/**/*.ts\" --ignore-path \"../../.eslintignore\"",
     "test": "jest -c",
+    "validate:skills": "node scripts/validate-skills.js",
+    "prepack": "node scripts/validate-skills.js",
     "watch": "rollup -c -w",
     "fetch:schema": "bash fetch-schema.sh",
     "codegen": "bash codegen.sh",
@@ -77,7 +81,8 @@
     "rollup-plugin-delete": "^2.0.0",
     "rollup-plugin-dts": "^4.2.3",
     "ts-jest": "^29.1.2",
-    "typescript": "^4.9.5"
+    "typescript": "^4.9.5",
+    "yaml": "^2.3.1"
   },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": "^1.13.2",

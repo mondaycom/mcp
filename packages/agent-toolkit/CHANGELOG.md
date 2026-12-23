@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.80.12
+
+### The package can carry skills
+
+- `skills/` is now in the published files, and `@mondaydotcomorg/agent-toolkit/package.json` is exported, so a consumer can find the package folder with `require.resolve`. There are no skills in it yet.
+- `npm run validate:skills` checks every skill under `skills/<collection>/<skill>/` against the rules of the MCP server's skill loader (frontmatter, folder name, no symlinks, file limits), plus unique names, no `mcp__` tool ids or `allowed-tools`, and the security checks from the Gemini partner rules. It runs on every pull request and as the `prepack` hook, so `npm publish` fails on a broken skill.
+- A pull request that changes `skills/` must bump this package's version and add a CHANGELOG entry for it.
+
+No tool, schema, annotation or behavior changes.
+
 ## 5.80.11
 
 ### Status `index` is explained in the column values format guide

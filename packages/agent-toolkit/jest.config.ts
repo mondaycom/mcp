@@ -7,8 +7,8 @@ const config: Config.InitialOptions = {
   moduleNameMapper: {
     '^src/(.*)$': '<rootDir>/src/$1'
   },
-  roots: ['<rootDir>/src'],
-  testMatch: ['**/__tests__/**/*.ts', '**/?(*.)+(spec|test).ts']
+  roots: ['<rootDir>/src', '<rootDir>/scripts'],
+  testMatch: ['**/__tests__/**/*.ts', '**/?(*.)+(spec|test).ts', '<rootDir>/scripts/**/*.test.js']
 };
 
 export default config;
