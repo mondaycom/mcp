@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Validates the skills shipped in this package (skills/<collection>/<skill>/).
+// Validates the skills shipped in this package (skills/<skill>/).
 //
 // The structural rules match the loader the hosted MCP server uses (createSkillsFromDirectory in
 // @mondaydotcomorg/mcp), so a skill that passes here also loads there. The content checks come from the
@@ -97,16 +97,15 @@ function walkSkill(dir, rel, err, out) {
   }
 }
 
-function validateSkill(collectionDir, collection, folder, report) {
-  const where = `${collection}/${folder}`;
-  const err = (rel, msg) => report(rel ? `${where}/${rel}` : where, msg);
+function validateSkill(root, folder, report) {
+  const err = (rel, msg) => report(rel ? `${folder}/${rel}` : folder, msg);
 
   if (!NAME.test(folder) || folder.length > MAX_NAME_LENGTH) {
     err('', `folder name must be lowercase letters, digits and single hyphens, at most ${MAX_NAME_LENGTH} characters`);
   }
 
   const files = [];
-  walkSkill(path.join(collectionDir, folder), '', err, files);
+  walkSkill(path.join(root, folder), '', err, files);
   if (files.length > MAX_FILES) {
     err('', `has ${files.length} files, more than ${MAX_FILES}`);
   }
@@ -174,11 +173,10 @@ function validateSkill(collectionDir, collection, folder, report) {
       }
     }
   }
-  return name ?? folder;
 }
 
 /**
- * Validates every skill under `root` (skills/<collection>/<skill>/SKILL.md).
+ * Validates every skill under `root` (skills/<skill>/SKILL.md).
  * Returns the problems found and the number of skills checked. A missing root is not an error.
  */
 function validateSkills(root) {
@@ -188,7 +186,6 @@ function validateSkills(root) {
     return { errors, skillCount: 0 };
   }
 
-  const seen = new Map();
   let skillCount = 0;
   for (const entry of listDir(root)) {
     // Like the MCP server's loader, ignore dot-entries (.DS_Store and the like) outside skill folders.
@@ -201,38 +198,12 @@ function validateSkills(root) {
     }
     if (!entry.isDirectory()) {
       if (!(entry.isFile() && ROOT_FILES.has(entry.name))) {
-        report(entry.name, 'only collection folders (and README.md) belong in the skills root');
+        report(entry.name, 'only skill folders (and README.md) belong in the skills root');
       }
       continue;
     }
-    if (!NAME.test(entry.name)) {
-      report(entry.name, 'collection folder name must be lowercase letters, digits and single hyphens');
-    }
-    const collectionDir = path.join(root, entry.name);
-    for (const skill of listDir(collectionDir)) {
-      if (skill.name.startsWith('.')) {
-        continue;
-      }
-      if (skill.isSymbolicLink()) {
-        report(`${entry.name}/${skill.name}`, 'is a symlink, which is not allowed');
-        continue;
-      }
-      if (!skill.isDirectory()) {
-        report(`${entry.name}/${skill.name}`, 'only skill folders belong in a collection');
-        continue;
-      }
-      skillCount++;
-      const name = validateSkill(collectionDir, entry.name, skill.name, report);
-      const other = seen.get(name);
-      if (other) {
-        report(
-          `${entry.name}/${skill.name}`,
-          `skill name '${name}' is also used by ${other}; names must be unique across collections`,
-        );
-      } else {
-        seen.set(name, `${entry.name}/${skill.name}`);
-      }
-    }
+    skillCount++;
+    validateSkill(root, entry.name, report);
   }
   return { errors, skillCount };
 }
