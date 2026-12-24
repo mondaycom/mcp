@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.81.0
+
+### `get_type_details` and `get_graphql_schema` can filter by name
+
+- Both tools take an optional `search`. `get_type_details` returns only the fields, input fields and enum values whose name contains it, and `get_graphql_schema` only the matching queries, mutations and types. Case and underscores are ignored.
+- Before, looking up one mutation through `get_type_details` with `typeName: "Mutation"` returned every mutation with all its arguments.
+- Without `search`, the results are unchanged.
+
 ## 5.80.11
 
 ### Status `index` is explained in the column values format guide
