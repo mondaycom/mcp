@@ -105,6 +105,19 @@ describe('validateSkills', () => {
     ]);
   });
 
+  it('rejects files that are not valid UTF-8, unless they are images or PDFs', () => {
+    const invalid = Buffer.from([0x6d, 0x63, 0x70, 0x5f, 0x5f, 0xff, 0x0a]);
+    fs.mkdirSync(path.join(root, 'forecast/assets'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'forecast/SKILL.md'), Buffer.concat([Buffer.from(skillMd('forecast')), invalid]));
+    fs.writeFileSync(path.join(root, 'forecast/assets/notes.md'), invalid);
+    fs.writeFileSync(path.join(root, 'forecast/assets/diagram.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff]));
+
+    expect(validateSkills(root).errors).toEqual([
+      'forecast/SKILL.md: is not valid UTF-8 text; only images (png, jpg, gif, webp, ico) and PDFs may be binary',
+      'forecast/assets/notes.md: is not valid UTF-8 text; only images (png, jpg, gif, webp, ico) and PDFs may be binary',
+    ]);
+  });
+
   it('rejects stray files in the skills root', () => {
     write('notes.txt', 'x');
 

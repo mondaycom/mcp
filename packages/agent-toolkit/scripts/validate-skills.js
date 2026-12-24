@@ -29,6 +29,8 @@ const URI_SEGMENT = /^[A-Za-z0-9._~-]+$/;
 const ROOT_FILES = new Set(['README.md']);
 // npm always leaves these out of the tarball, so the published skill would be missing them.
 const NPM_EXCLUDED = /^(\.npmrc|package-lock\.json|npm-debug\.log|config\.gypi|CVS|.*\.orig)$/;
+// The only files that may be binary. Every other file must be valid UTF-8, so the content checks can read it.
+const BINARY_FILES = /\.(png|jpe?g|gif|webp|ico|pdf)$/i;
 
 const CONTENT_CHECKS = [
   [/mcp__/, "contains 'mcp__'; use plain tool names (host-specific ids are added at build time)"],
@@ -163,6 +165,10 @@ function validateSkill(root, folder, report) {
   for (const file of files) {
     const decoded = decodeUtf8(fs.readFileSync(file.full));
     if (decoded === undefined) {
+      // An invalid byte would otherwise hide the whole file from the content checks.
+      if (!BINARY_FILES.test(file.rel)) {
+        err(file.rel, 'is not valid UTF-8 text; only images (png, jpg, gif, webp, ico) and PDFs may be binary');
+      }
       continue;
     }
     // A leading byte-order mark is allowed (the frontmatter parser accepts it); only invisible characters inside the text count.
