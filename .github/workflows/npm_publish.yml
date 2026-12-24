@@ -1,60 +1,109 @@
+# Versions and publishes the packages a merge changed. See docs/version-bumping.md.
+# npm's trusted publishing is tied to this file's name and to the `prod` environment. Keep both.
 name: Publish Package to NPM
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only show what would be released, and test the key for pushing to master
+        type: boolean
+        default: false
   push:
-    tags:
-      - 'v*.*.*'
     branches:
       - master
 
+# One release at a time. A waiting run can be replaced by a newer one: each run releases everything on master
+# that isn't released yet. A dry run releases nothing, so it must not replace one.
+concurrency:
+  group: npm-publish${{ inputs.dry_run && '-dry-run' || '' }}
+  cancel-in-progress: false
+
 jobs:
-  publish-npm:
+  version:
+    name: Bump versions
+    environment: prod
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.18.1'
+
+      # This job installs nothing: no third-party package may run next to the key that can push to master.
+      - name: Commit new versions to master
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: bash scripts/release/push-versions.sh
+
+  publish:
+    name: Publish to npm
+    needs: version
+    if: ${{ !inputs.dry_run }}
     environment: prod
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v3
-        with:
-          fetch-depth: 0
+      # Without this, checkout would quietly take the commit from before the bump.
+      - name: Require the commit to publish
+        if: needs.version.outputs.sha == ''
+        run: |
+          echo "::error::The version job gave no commit"
+          exit 1
 
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+
+      - uses: actions/setup-node@v4
         with:
           node-version: '20.18.1'
           registry-url: https://registry.npmjs.org/
 
+      - name: Find packages that are newer than on npm
+        id: unpublished
+        run: |
+          DIRS=$(node scripts/release/release.js unpublished)
+          echo "To publish: ${DIRS:-nothing}"
+          echo "dirs=$(echo $DIRS)" >> "$GITHUB_OUTPUT"
+
       - name: Update npm for OIDC trusted publishing support
-        run: npm install -g npm@11
+        if: steps.unpublished.outputs.dirs != ''
+        run: npm install -g npm@11 yarn@1.22.21
 
-      - name: Install Yarn
-        run: npm install -g yarn@1.22.21
-
-      - run: yarn install
+      - name: Install dependencies
+        if: steps.unpublished.outputs.dirs != ''
+        run: yarn install
 
       # Build packages using Turborepo
       - name: Build packages
+        if: steps.unpublished.outputs.dirs != ''
         run: yarn build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
 
-      - name: Get changed packages
-        id: changed
+      - name: Publish
+        if: steps.unpublished.outputs.dirs != ''
+        env:
+          DIRS: ${{ steps.unpublished.outputs.dirs }}
         run: |
-          CHANGED=$(git diff --name-only HEAD^ HEAD | grep "^packages/" | cut -d/ -f2 | sort -u | jq -R -s -c 'split("\n")[:-1]')
-          echo "packages=$CHANGED" >> $GITHUB_OUTPUT
-
-      - name: Configure Git
-        run: |
-          git config --global user.email "github-actions@github.com"
-          git config --global user.name "GitHub Actions"
-
-      - name: Publish changed packages
-        if: steps.changed.outputs.packages != '[]'
-        run: |
-          PACKAGES=$(echo '${{ steps.changed.outputs.packages }}' | jq -r '.[]')
-          for PKG in $PACKAGES; do
-            cd packages/$PKG
-            npm publish --access public --provenance
-            cd ../..
+          FAILED=
+          for DIR in $DIRS; do
+            (cd "$DIR" && npm publish --access public --provenance) || FAILED="$FAILED $DIR"
           done
+          if [ -n "$FAILED" ]; then
+            echo "::error::Not published:$FAILED"
+            exit 1
+          fi

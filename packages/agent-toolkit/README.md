@@ -60,6 +60,6 @@ The toolkit includes several pre-built tools for common monday.com operations, o
 
 ## Development
 
-A Cursor skill is available at `.cursor/skills/agent-toolkit-api-tools/SKILL.md` with detailed guidance on creating and modifying platform API tools, including the GraphQL codegen pipeline, tool registration, and version bumping.
+A Cursor skill is available at `.cursor/skills/agent-toolkit-api-tools/SKILL.md` with detailed guidance on creating and modifying platform API tools, including the GraphQL codegen pipeline and tool registration. Versions are bumped on merge; see `docs/version-bumping.md`.
 
 ## Usage

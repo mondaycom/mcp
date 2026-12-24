@@ -1,98 +1,60 @@
-# Automated Version Bumping
+# Versions and releases
 
-This repository uses automated version bumping based on Pull Request labels. When you merge a PR, the version will be automatically bumped and a new release will be created.
+Nobody edits a version by hand. When a PR that changes something under `packages/` is merged, a workflow bumps the version of each package it changed, writes the CHANGELOG entry, commits both to `master` and publishes to npm.
 
-## How it Works
+## What a PR needs
 
-### Version Control with Labels
+1. **A `## Changelog` section in the description**, written for the package's users. It is copied into `CHANGELOG.md` as is, up to the next `##` heading. `###` headings and code blocks are fine.
+2. **The right level.** The title decides, and a label overrides it:
 
-Add one of these labels to your Pull Request to control the version bump:
+| Level | Title                       | Label        |
+| ----- | --------------------------- | ------------ |
+| major | needs the label             | `bump:major` |
+| minor | `feat: …`, `feat(scope): …` | `bump:minor` |
+| patch | anything else               | `bump:patch` |
 
-- **`bump:major`** - For breaking changes (1.0.0 → 2.0.0)
-- **`bump:minor`** - For new features (1.0.0 → 1.1.0)  
-- **`bump:patch`** - For bug fixes (1.0.0 → 1.0.1)
+A title such as `feat!: …` fails the check until the PR has a bump label. Only people with write access can add labels, so nobody can turn a release into a major by editing a title after approval.
 
-### Default Behavior
+Leave `version` in `package.json` alone, and don't add a version entry to `CHANGELOG.md`. Fixing an old entry is fine.
 
-If no bump label is added, the version will be bumped as a **patch** release by default.
+The required check **Package changes bump agent-toolkit** covers every package, despite its name. It fails when one of these is missing or done by hand, and otherwise shows the next version in its summary. It runs again when you edit the title, description or labels. Don't use "Re-run" after such an edit: a re-run reads the old description. On a PR from a fork, the new run can wait for a maintainer to approve it.
 
-### What Happens When You Work
+The check also rejects `[skip ci]` and its variants in the title and commit messages, because merging would copy them into the commit on `master` and skip the release. Update a branch with a normal merge or a rebase: `git merge --squash` would copy the bot's own `[skip ci]` message into it.
 
-#### 1. During PR Review (Preview)
+A PR that changes nothing under `packages/` needs none of this and releases nothing.
 
-- **Workflow**: "Version Check"
-- **Trigger**: When you add a bump label
-- **Action**: Shows a preview comment of what version will be bumped
-- **Note**: This is just a preview - nothing is actually changed!
+## What happens on merge
 
-#### 2. After PR Merge (Actual Release)
+`.github/workflows/npm_publish.yml` runs two jobs:
 
-- **Workflow**: "Release"
-- **Trigger**: When PR is merged to master
-- **Actions**:
-  - Updates all package.json files with new version
-  - Creates git tag (e.g., `v1.2.3`)
-  - Creates GitHub release
-  - Triggers NPM publish
+1. **Bump versions** finds what changed in each package since the commit that set its current version, looks up the PRs, and pushes one commit such as `chore(release): agent-toolkit 5.82.0 [skip ci]`.
+2. **Publish to npm** builds that commit and publishes each package whose version is newer than on npm.
 
-## Workflow Examples
+Good to know:
 
-### Adding a New Feature
+- Each package has its own version. One PR's level and changelog text apply to every package it changes.
+- Merges that land while a release is running go out together in the next one: one version, the highest level, all their changelog texts.
+- An `agent-toolkit` release doesn't release `monday-api-mcp`, which accepts any `agent-toolkit` version.
+- Every file in a package counts, including tests and docs.
+- Moving a package to another folder counts as a release, so don't merge a move while the package has unreleased changes.
+- The title, labels and description are read when the release runs, so an edit right after the merge can still count.
+- npm's provenance names the commit that started the workflow. The published code is the bot commit after it.
+- Publish the first version of a new package by hand and set up its trusted publishing on npm before merging it. npm can't trust a workflow for a package that doesn't exist yet.
 
-```
-1. Create PR with your feature
-2. Add label: `bump:minor`
-3. See preview comment: "1.0.0 → 1.1.0"
-4. Merge PR
-5. "Release" workflow runs automatically
-```
+## When a release fails
 
-### Fixing a Bug
+- **Bump versions failed:** nothing was published and no version was used. Fix the cause and re-run it, or merge the next PR, which includes the change.
+- **Publish to npm failed:** the version is on `master` but not on npm. Run the workflow by hand, or re-run the failed job when no newer run is waiting (a re-run can replace it). If another merge comes first, its version contains both changes and the skipped version stays in the CHANGELOG only.
 
-```
-1. Create PR with your fix
-2. Add label: `bump:patch` (or no label)
-3. See preview comment: "1.1.0 → 1.1.1"  
-4. Merge PR
-5. "Release" workflow runs automatically
-```
+Running it again is always safe: it never bumps twice for one change and never publishes a version older than npm's.
 
-### Breaking Change
+To run it by hand: Actions → **Publish Package to NPM** → Run workflow. Choose **dry_run** to only see what would be released and to test the push key. Locally, `GH_TOKEN=$(gh auth token) node scripts/release/release.js plan` prints the same, for commits that are already on GitHub.
 
-```
-1. Create PR with breaking change
-2. Add label: `bump:major`
-3. See preview comment: "1.1.1 → 2.0.0"
-4. Merge PR
-5. "Release" workflow runs automatically
-```
+## Setup
 
-## Manual Override
+- `RELEASE_KEY`, a secret in the `prod` environment, is the private half of the repository's `release` deploy key, which has write access. The bump commit is pushed with it.
+- The `prod` environment must allow only the `master` branch. If it also allows tags, anyone with write access can push a tag whose workflow reads `RELEASE_KEY`, without a review.
+- `master` requires PRs. A deploy key with write access counts as an admin, and admins are exempt as long as "Do not allow bypassing the above settings" is off. If that is turned on, or the protection moves to a ruleset, add deploy keys as a bypass actor or releases stop.
+- npm trusts this repository through `npm_publish.yml` and the `prod` environment. Renaming either breaks publishing.
 
-You can also manually trigger publishing by:
-
-1. Going to Actions → "Publish Package to NPM"
-2. Clicking "Run workflow"
-3. This will publish the current versions without bumping
-
-## Skipping Releases
-
-To merge changes without creating a release, don't add any bump labels and include `[skip ci]` in your commit message.
-
-## Monorepo Behavior
-
-This setup treats all packages as a unified version. When any package changes, all packages get the same new version number. This ensures consistency across the monorepo.
-
-### Current Packages
-
-- `@mondaydotcomorg/agent-toolkit`
-- `@mondaydotcomorg/monday-api-mcp`
-- Root package: `monday-ai`
-
-## Workflow Summary
-
-| Workflow Name | When It Runs | What It Does |
-|---------------|--------------|--------------|
-| **Version Check** | PR labeled with `bump:*` | Shows preview comment |
-| **Release** | PR merged to master | Actually bumps version & releases |
-| **Publish Package to NPM** | Tag created or manual trigger | Publishes to NPM |
+To rename the required check without blocking PRs: add a job with the new name, wait until open PRs have run it, require the new name in branch protection, stop requiring the old one, then delete the old job.

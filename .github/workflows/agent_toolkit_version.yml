@@ -1,7 +1,12 @@
-on: pull_request
-name: Agent toolkit version
+name: Package versions
+on:
+  pull_request:
+    # The title, description and labels decide the version, so the check follows changes to them too.
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
 jobs:
   version-bump:
+    # Branch protection requires this exact name. docs/version-bumping.md says how to rename it.
     name: Package changes bump agent-toolkit
     runs-on: ubuntu-latest
     permissions:
@@ -13,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20.18.1'
-      - name: Check the version and CHANGELOG
+      - name: Check the version, labels and changelog text
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: node packages/agent-toolkit/scripts/check-version-bump.js "origin/$BASE_REF"
+        run: node scripts/release/release.js check "origin/$BASE_REF"
