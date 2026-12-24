@@ -5,9 +5,16 @@ import { ToolInputType, ToolOutputType, ToolType } from '../../tool';
 import { BaseMondayApiTool, createMondayApiAnnotations, MondayApiToolContext } from './base-monday-api-tool';
 import { ApiClient } from '@mondaydotcomorg/api';
 import { withPublicSchemaHeader } from './utils/api-client.utils';
+import { filterByName, formatSearchMessage } from './utils/schema-search.utils';
 
 export const getTypeDetailsToolSchema = {
   typeName: z.string().describe('The name of the GraphQL type to get details for'),
+  search: z
+    .string()
+    .describe(
+      'Return only the fields, input fields and enum values whose name contains this text, for example "duplicate_board". Case and underscores are ignored. Pass this when typeName is Query or Mutation. If you do not know the operation name yet, call get_graphql_schema with search first.',
+    )
+    .optional(),
 };
 
 export class GetTypeDetailsTool extends BaseMondayApiTool<typeof getTypeDetailsToolSchema> {
@@ -25,7 +32,7 @@ export class GetTypeDetailsTool extends BaseMondayApiTool<typeof getTypeDetailsT
   }
 
   getDescription(): string {
-    return 'Get detailed information about a specific GraphQL type from the monday.com API schema, including its fields, input fields, and enum values. Call this with a known type name to confirm its exact fields, arguments, and enum values before referencing that type in an operation for all_monday_api, all_api_read, or all_api_write, so the fields and arguments you send actually exist.';
+    return 'Get detailed information about a specific GraphQL type from the monday.com API schema, including its fields, input fields, and enum values. Call this with a known type name to confirm its exact fields, arguments, and enum values before referencing that type in an operation for all_monday_api, all_api_read, or all_api_write, so the fields and arguments you send actually exist. Query and Mutation have hundreds of fields, so for those pass search with the operation name you need (or call get_graphql_schema with search first to find it).';
   }
 
   getInputSchema(): typeof getTypeDetailsToolSchema {
@@ -53,17 +60,26 @@ export class GetTypeDetailsTool extends BaseMondayApiTool<typeof getTypeDetailsT
         };
       }
 
+      const allFields = res.__type.fields ?? [];
+      const allInputFields = res.__type.inputFields ?? [];
+      const allEnumValues = res.__type.enumValues ?? [];
+      const fields = filterByName(allFields, input.search);
+      const inputFields = filterByName(allInputFields, input.search);
+      const enumValues = filterByName(allEnumValues, input.search);
+      const matched = fields.length + inputFields.length + enumValues.length;
+      const total = allFields.length + allInputFields.length + allEnumValues.length;
+
       return {
         content: {
-          message: 'Type details retrieved',
+          message: formatSearchMessage('Type details retrieved', input.search, matched, total),
           data: {
             name: res.__type.name,
             kind: res.__type.kind,
             description: res.__type.description ?? null,
-            fields: res.__type.fields ?? [],
-            inputFields: res.__type.inputFields ?? [],
+            fields,
+            inputFields,
             interfaces: res.__type.interfaces ?? [],
-            enumValues: res.__type.enumValues ?? [],
+            enumValues,
             possibleTypes: res.__type.possibleTypes ?? [],
           },
         },
