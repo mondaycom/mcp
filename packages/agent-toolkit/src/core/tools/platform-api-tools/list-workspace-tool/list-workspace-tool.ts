@@ -33,7 +33,7 @@ export class ListWorkspaceTool extends BaseMondayApiTool<typeof listWorkspaceToo
   });
 
   getDescription(): string {
-    return `List all workspaces available to the user, ordered by membership (user's workspaces first). Returns workspaces with their ID, name, and description.
+    return `List all workspaces available to the user. Returns workspaces with their ID, name, and description.
 [IMPORTANT] To search for workspaces by name, use the "search" tool with searchType WORKSPACES instead — it provides faster and more accurate results.`;
   }
 
@@ -44,29 +44,12 @@ export class ListWorkspaceTool extends BaseMondayApiTool<typeof listWorkspaceToo
   protected async executeInternal(
     input: ToolInputType<typeof listWorkspaceToolSchema>,
   ): Promise<ToolOutputType<never>> {
-    const createVariables = (membershipKind: WorkspaceMembershipKind) => ({
+    const response = await this.mondayApi.request<ListWorkspacesQuery>(listWorkspaces, {
       limit: input.limit,
       page: input.page,
-      membershipKind,
+      membershipKind: WorkspaceMembershipKind.All,
     });
-
-    // First, try to get workspaces where the user is a member (more relevant results)
-    const memberRes = await this.mondayApi.request<ListWorkspacesQuery>(
-      listWorkspaces,
-      createVariables(WorkspaceMembershipKind.Member),
-    );
-    const memberWorkspaces = filterNullWorkspaces(memberRes);
-
-    // Fetch all workspaces only if member workspaces are empty
-    let workspaces = memberWorkspaces;
-
-    if (!arrayHasElements(memberWorkspaces)) {
-      const allWorkspacesRes = await this.mondayApi.request<ListWorkspacesQuery>(
-        listWorkspaces,
-        createVariables(WorkspaceMembershipKind.All),
-      );
-      workspaces = filterNullWorkspaces(allWorkspacesRes);
-    }
+    const workspaces = filterNullWorkspaces(response);
 
     if (!arrayHasElements(workspaces)) {
       return {
