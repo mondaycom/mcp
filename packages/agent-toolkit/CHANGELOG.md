@@ -1,5 +1,40 @@
 # Changelog
 
+## 5.80.12
+
+### The package can carry skills
+
+- `skills/` is now in the published files, and `@mondaydotcomorg/agent-toolkit/package.json` is exported, so a consumer can find the package folder with `require.resolve`. There are no skills in it yet.
+- `npm run validate:skills` checks every skill under `skills/<skill>/` against the rules of the MCP server's skill loader (frontmatter, folder name, no symlinks, file limits), plus no `mcp__` tool ids or `allowed-tools`, the host size limits on `SKILL.md` (24,000 bytes, 500 lines, a body under 3,000 words), and the security checks from the Gemini partner rules, extended to Unicode Tag characters and bidi isolates. Every file must be valid UTF-8 (only images and PDFs may be binary), so no file can skip the content checks. It runs on every pull request and as the `prepack` hook, so `npm publish` fails on a broken skill.
+- A pull request that changes anything under `packages/agent-toolkit/` must bump this package's version and add a CHANGELOG entry for it, because every such merge publishes.
+
+No tool, schema, annotation or behavior changes.
+
+## 5.80.11
+
+### Status `index` is explained in the column values format guide
+
+- The guide shared by `create_item`, `create_items`, `change_item_column_values` and `update_items` now says that a status `index` is the id of an existing label, not its position, and that `index` 5 clears the status.
+
+No schema, annotation or behavior changes.
+
+## 5.80.10
+
+### Tool descriptions no longer point to tools the MCP server doesn't publish
+
+- `change_item_column_values` and `update_items`: dropped the instruction to call `link_board_items_workflow` first.
+- `update_column`: the column revision now comes from `get_board_info`; the `get_board_schema` reference is gone.
+- `create_column`: dropped the pointer to `configure_ai_column`.
+- `get_column_type_info`: the list of tools that write column settings no longer names `manage_object_schema_columns`.
+- `get_board_activity`: dropped the `undo_action` precondition.
+
+### `update_doc` no longer describes block operations it can't do
+
+- `create_block`: the tool description said `parent_block_id` nests into table and layout cells. Only a `notice_box` takes children, as the `parent_block_id` field already said.
+- `update_block`: the operations list included divider blocks. `update_block` takes text, code and list_item content only; a divider is changed with `replace_block`.
+
+No schema, annotation or behavior changes.
+
 ## 5.80.9
 
 ### `update_column` is marked destructive

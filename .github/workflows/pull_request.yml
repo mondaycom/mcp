@@ -17,6 +17,9 @@ jobs:
       - run: yarn install
       - run: yarn prettier
       - run: yarn lint
+      - name: Validate agent-toolkit skills
+        working-directory: packages/agent-toolkit
+        run: yarn validate:skills
 
       - name: Build packages
         run: yarn build

@@ -92,7 +92,7 @@ OPERATIONS:
 - set_name: Rename the document.
 - add_markdown_content: Append markdown as blocks (or insert after a block). Best for text, headings, lists, simple tables — no block IDs needed.
 - update_block: Update content of an existing text, code, or list_item block in-place.
-- create_block: Create a new block at a precise position. Use parent_block_id to nest inside notice_box, table cell, or layout cell.
+- create_block: Create a new block at a precise position. Use parent_block_id to nest inside a notice_box. Table and layout cells cannot be nested into.
 - delete_blocks: Permanently delete 1–100 blocks in one call. Provide all block IDs in the block_ids array. The ONLY option for BOARD, WIDGET, DOC embed, and GIPHY blocks.
 - replace_block: Delete a block and create a new one in its place (use when update_block is not supported).
 - add_comment: Create a new comment or reply on the document (doc-level, block-level, or text-selection).
