@@ -3,7 +3,7 @@ import { BaseMondayApiTool, createMondayApiAnnotations } from './base-monday-api
 import { getGraphQLSchema } from '../../../monday-graphql/queries.graphql';
 import { GetGraphQlSchemaQuery } from 'src/monday-graphql/generated/graphql/graphql';
 import { z } from 'zod';
-import { filterByName } from './utils/schema-search.utils';
+import { filterByName, formatSearchMessage } from './utils/schema-search.utils';
 
 export const getGraphQLSchemaToolSchema = {
   random_string: z.string().describe('Dummy parameter for no-parameter tools').optional(),
@@ -62,12 +62,18 @@ export class GetGraphQLSchemaTool extends BaseMondayApiTool<typeof getGraphQLSch
           ?.filter((type: any) => type.name && !type.name.startsWith('__'))
           .map((type: any) => ({ name: type.name, kind: type.kind ?? 'unknown' })) ?? [];
 
+      const queryFields = queryFieldsData !== undefined ? filterByName(queryFieldsData, search) : undefined;
+      const mutationFields = mutationFieldsData !== undefined ? filterByName(mutationFieldsData, search) : undefined;
+      const types = filterByName(typesData, search);
+      const matched = (queryFields?.length ?? 0) + (mutationFields?.length ?? 0) + types.length;
+      const total = (queryFieldsData?.length ?? 0) + (mutationFieldsData?.length ?? 0) + typesData.length;
+
       return {
         content: {
-          message: search ? `GraphQL schema retrieved: only names matching "${search}"` : 'GraphQL schema retrieved',
-          ...(queryFieldsData !== undefined && { query_fields: filterByName(queryFieldsData, search) }),
-          ...(mutationFieldsData !== undefined && { mutation_fields: filterByName(mutationFieldsData, search) }),
-          types: filterByName(typesData, search),
+          message: formatSearchMessage('GraphQL schema retrieved', search, matched, total),
+          ...(queryFields !== undefined && { query_fields: queryFields }),
+          ...(mutationFields !== undefined && { mutation_fields: mutationFields }),
+          types,
         },
       };
     } catch (error) {

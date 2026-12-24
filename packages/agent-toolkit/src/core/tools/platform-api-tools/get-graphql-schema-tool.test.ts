@@ -38,11 +38,39 @@ describe('GetGraphQLSchemaTool', () => {
     });
   });
 
-  it('returns only matching names, together with operationType', async () => {
+  it('returns only matching names, together with operationType write', async () => {
     expect(await run({ operationType: 'write', search: 'duplicate_board' })).toEqual({
-      message: 'GraphQL schema retrieved: only names matching "duplicate_board"',
+      message: 'GraphQL schema retrieved: 2 of 4 names match "duplicate_board"',
       mutation_fields: [{ name: 'duplicate_board', description: null }],
       types: [{ name: 'DuplicateBoardType', kind: 'ENUM' }],
+    });
+  });
+
+  it('returns only matching names, together with operationType read', async () => {
+    expect(await run({ operationType: 'read', search: 'board' })).toEqual({
+      message: 'GraphQL schema retrieved: 3 of 4 names match "board"',
+      query_fields: [{ name: 'boards', description: null }],
+      types: [
+        { name: 'Board', kind: 'OBJECT' },
+        { name: 'DuplicateBoardType', kind: 'ENUM' },
+      ],
+    });
+  });
+
+  it('says when nothing matches and suggests a shorter keyword', async () => {
+    expect(await run({ operationType: 'write', search: 'webhook' })).toEqual({
+      message:
+        'GraphQL schema retrieved: 0 of 4 names match "webhook". Try a shorter keyword (e.g. "item" or "board").',
+      mutation_fields: [],
+      types: [],
+    });
+  });
+
+  it.each(['*', '___'])('returns no matches for non-alphanumeric search %s', async (search) => {
+    expect(await run({ operationType: 'write', search })).toEqual({
+      message: `GraphQL schema retrieved: 0 of 4 names match "${search}". Try a shorter keyword (e.g. "item" or "board").`,
+      mutation_fields: [],
+      types: [],
     });
   });
 });

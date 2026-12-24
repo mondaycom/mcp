@@ -48,16 +48,28 @@ describe('GetTypeDetailsTool', () => {
     expect(enumType.data.enumValues).toEqual([{ name: 'private' }]);
   });
 
-  it('says when nothing matches', async () => {
+  it('says when nothing matches and suggests a shorter keyword', async () => {
     const { message, data } = await run(mutationType, { typeName: 'Mutation', search: 'webhook' });
 
-    expect(message).toBe('Type details retrieved: 0 of 3 names match "webhook"');
+    expect(message).toBe(
+      'Type details retrieved: 0 of 3 names match "webhook". Try a shorter keyword (e.g. "item" or "board").',
+    );
     expect(data.fields).toEqual([]);
   });
 
-  it('ignores an empty search', async () => {
-    const { data } = await run(mutationType, { typeName: 'Mutation', search: '' });
+  it.each(['*', '___'])('returns no matches for non-alphanumeric search %s', async (search) => {
+    const { message, data } = await run(mutationType, { typeName: 'Mutation', search });
 
+    expect(message).toBe(
+      `Type details retrieved: 0 of 3 names match "${search}". Try a shorter keyword (e.g. "item" or "board").`,
+    );
+    expect(data.fields).toEqual([]);
+  });
+
+  it.each(['', '   '])('ignores an empty or blank search %j', async (search) => {
+    const { message, data } = await run(mutationType, { typeName: 'Mutation', search });
+
+    expect(message).toBe('Type details retrieved');
     expect(data.fields).toHaveLength(3);
   });
 });
