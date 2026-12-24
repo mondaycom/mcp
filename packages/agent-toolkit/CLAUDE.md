@@ -28,7 +28,7 @@ npm run codegen                 # Run codegen only (assumes schema files exist)
 - Use plain tool names (`get_board_info`). No `mcp__` ids and no `allowed-tools` in frontmatter: those are host-specific.
 - `SKILL.md` stays under 24,000 bytes and 500 lines, with a body under 3,000 words; put longer material in `references/`.
 - The security checks reject install commands (`npm install`, `npx`, `curl | sh`), hidden `<IMPORTANT>`/`<SYSTEM>` tags and invisible characters, including the zero-width joiner some emoji use.
-- Any change under `packages/agent-toolkit/` bumps this package's version and adds a CHANGELOG entry, because every merge that touches it publishes; CI checks both.
+- Every merge that touches `packages/agent-toolkit/` publishes a new version, so a skill change ships on merge. See [Versions and releases](#versions-and-releases).
 - Run `npm run validate:skills` before opening a PR.
 
 ## Architecture
@@ -97,6 +97,13 @@ Rollup builds each subpath (`mcp`, `core`, `openai`) into both CJS and ESM forma
 
 When modifying an existing tool's behavior, review and update `getDescription()` to reflect the new capabilities. The description is what LLMs see when selecting tools — stale descriptions lead to incorrect tool usage.
 
-### Version Bumping
+### Versions and releases
 
-**The package version must be manually bumped** in `package.json` before publishing — there is no automatic versioning. Document changes in `CHANGELOG.md`.
+**Never edit `version` in `package.json` or add a version entry to `CHANGELOG.md`.** Merging a PR that touches this package bumps the version, writes the CHANGELOG entry and publishes to npm. CI rejects a PR that does either by hand.
+
+What the PR needs instead:
+
+- A `## Changelog` section in the PR description, written for the package's users. It becomes the CHANGELOG entry as is.
+- The right bump level. The PR title decides: `feat:` is minor, anything else is patch. A `bump:major`, `bump:minor` or `bump:patch` label overrides it, and a major always needs the label.
+
+The `Package changes bump agent-toolkit` check shows the version the merge will create. Details, failure handling and the manual run: `../../docs/version-bumping.md`.
