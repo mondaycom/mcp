@@ -35,6 +35,8 @@ jobs:
       # Build packages using Turborepo
       - name: Build packages
         run: yarn build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
       - name: Get changed packages
         id: changed
