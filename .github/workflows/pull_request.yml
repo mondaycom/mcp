@@ -20,6 +20,8 @@ jobs:
       - name: Validate agent-toolkit skills
         working-directory: packages/agent-toolkit
         run: yarn validate:skills
+      - name: Test the release script
+        run: node --test scripts/release
 
       - name: Build packages
         run: yarn build

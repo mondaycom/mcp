@@ -189,7 +189,7 @@ When modifying an existing tool's behavior, review and update `getDescription()`
 
 ## Version Bumping
 
-**The package version must be manually bumped** in `packages/agent-toolkit/package.json` before publishing. There is no automatic versioning — update the `"version"` field directly.
+Do not edit the version or add a version entry to `CHANGELOG.md`. Merging the PR bumps the version, writes the CHANGELOG entry and publishes. Put the CHANGELOG text in a `## Changelog` section of the PR description, and use a `feat:` title for a new tool (minor) or `fix:` for a fix (patch). See `docs/version-bumping.md`.
 
 ## Tool Discovery and Filtering
 
@@ -219,5 +219,5 @@ npx jest path/to/file       # Run a single test file
 - [ ] Set correct `ToolType` and `annotations`
 - [ ] Register in `platform-api-tools/index.ts` (import, array, re-export)
 - [ ] Add tests
-- [ ] Bump version in `package.json`
+- [ ] Describe the change under `## Changelog` in the PR description (the version is bumped on merge)
 - [ ] Build with `npm run build` to verify
