@@ -250,6 +250,7 @@ describe('Create Update Tool', () => {
     expect(tool.name).toBe('create_update');
     expect(tool.type).toBe('write');
     expect(tool.getDescription()).toContain('update');
+    expect(tool.getDescription()).toContain('create_updates');
 
     expect(() => schema.itemId.parse(123)).not.toThrow();
     expect(() => schema.body.parse('test')).not.toThrow();
