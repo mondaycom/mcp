@@ -8,6 +8,7 @@ The `table` block type is supported but constrained:
 
 - **Pre-filled tables**: only via `add_markdown_content` or the initial `create_doc` markdown body. Markdown table syntax populates cells in one shot.
 - **Empty tables via `create_block`**: possible, but cells cannot be populated via the API after creation. The user has to fill cells from the monday UI.
+- **Size limits on `create_block`**: 1-10 columns and 1-25 rows; `column_style` widths must sum to 100.
 - **Restructuring (changing row / column count or widths)**: `replace_block` - the new table can be pre-filled if you replace it via `add_markdown_content` instead, by deleting the old table (`delete_blocks`) and appending a new markdown table after the deletion target.
 
 When the user asks to "edit cell B2", explain the constraint and offer the closest workaround: rewrite the whole table via markdown.
@@ -73,4 +74,4 @@ Threading: pass `parent_update_id` (the comment's update ID, returned by `add_co
 
 Comment body uses HTML, not markdown. To tag a user in a comment, do not put `@` in the body - use `mentions_list` with a JSON array: `[{"id":"<user_id>","type":"User"}]`. Valid types: `User`, `Team`, `Board`, `Project`.
 
-Deleting a comment is not available through the typed tools; use `all_monday_api` with the `delete_update` mutation only if the user insists. Note that deleting a comment does not auto-clean its anchored reference on the host block; rewriting the block with `update_block` (without any `comments` attribute, which is ignored) clears the stale anchor.
+Deleting a comment is not available through the typed tools; use `all_api_write` or `all_monday_api` (whichever is in your tool list) with the `delete_update` mutation only if the user insists. Note that deleting a comment does not auto-clean its anchored reference on the host block; rewriting the block with `update_block` (without any `comments` attribute, which is ignored) clears the stale anchor.

@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 # Onboard to monday.com
 
@@ -64,7 +64,7 @@ Decide on:
 **Show it as a preview** if `show-table-preview` is in your tool list. It renders the proposed board as an interactive table with mock data and creates nothing. Pass one board object:
 
 - `name`: the board name.
-- `columns`: each with `id`, `title`, and `type` (`text`, `numbers`, `date`, `status`, `dropdown`, `timeline`, `checkbox`, or `people`), plus `labels` for status and dropdown columns. Leave out the Name column.
+- `columns`: each with `id`, `title`, and `type` (`text`, `numbers`, `date`, `status`, `dropdown`, `timeline`, `checkbox`, or `people`), plus `labels` for status and dropdown columns. Leave out the Name column. At most 20 columns and 50 items.
 - `items`: each with a `name` and `values` keyed by column id. A status takes one label, a dropdown an array of labels, a date `"YYYY-MM-DD"`, and people an array of names.
 
 Under the preview, say in one line what you based it on and which automation you would add, then ask one question: build it, or change something?
@@ -88,9 +88,9 @@ A yes covers the automation too. If they change something, adjust and build. Do 
 
 ### Step 5: Check the result, fill gaps, and show the board
 
-If you used `creationPrompt`, it gets most of the board right but not all. Call `get_board_info`, `get_board_items_page` (`includeColumns: true`), and `list_automations`, and compare with what you proposed:
+If you used `creationPrompt`, it gets most of the board right but not all. Call `get_board_info` (with `filters: {"columns": {"only": true}}`, which returns the columns and groups without the views), `get_board_items_page` (`includeColumns: true`), and `list_automations`, and compare with what you proposed:
 
-- **Group order** - if a later or terminal group (e.g. "Done") is on top, new items land there. Move the first workflow stage to the top with `all_monday_api`: `update_group(board_id, group_id, group_attribute: relative_position_before, new_value: "<current top group id>") { id }` (if a GraphQL mutation is rejected, check the live schema with `get_graphql_schema` / `get_type_details` if available).
+- **Group order** - if a later or terminal group (e.g. "Done") is on top, new items land there. Move the first workflow stage to the top with `all_api_write` or `all_monday_api` (whichever is in your tool list): `update_group(board_id, group_id, group_attribute: relative_position_before, new_value: "<current top group id>") { id }` (if a GraphQL mutation is rejected, check the live schema with `get_graphql_schema` / `get_type_details` if available).
 - **Columns** - if a key field is missing or has the wrong type (e.g. a website as `text` instead of `link`), add it with `create_column`. Do not rebuild the board.
 - **Items** - if starter items are missing, create them in one `create_items` call; if values you asked for are blank, fill them in one `update_items` call. Follow the task-management column formats. Assign items to the current user only if they agreed.
 - **Unrequested automations** - `create_board` can add automations nobody asked for (e.g. monday AI "categorize" rules that use AI credits). Name them in one line in the Step 6 report and say they can be turned off on request. If the user asks, deactivate them with `manage_automations` (`action: "deactivate"`, with the id from `list_automations`); if one cannot be changed there, point the user to the board's Automations panel.
@@ -164,7 +164,7 @@ Pick the one that fits the board, using its real column, label, and group names:
 - `create_board` - build the board, from a `creationPrompt` when the tool has it
 - `get_board_info` - read back the generated columns, groups, and labels
 - `get_board_items_page` - check starter items and confirm updates after the user's first change
-- `all_monday_api` - reorder groups (`update_group`) when the first stage is not on top
+- `all_api_write` or `all_monday_api` - reorder groups (`update_group`) when the first stage is not on top
 - `update_items` - fill starter-item values the generated board left blank
 - `create_column` - add a key column the generated board is missing
 - `create_items` - add the starter items if the generated board does not have them
