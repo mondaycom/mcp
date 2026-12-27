@@ -20,6 +20,14 @@ jobs:
       - name: Validate agent-toolkit skills
         working-directory: packages/agent-toolkit
         run: yarn validate:skills
+      - name: Test the plugin scripts
+        run: node --test scripts/plugins/plugins.test.js
+      - name: Check that plugin skills match their source
+        run: node scripts/plugins/build-plugins.js --check
+      - name: Check plugin versions
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/plugins/check-plugin-versions.js "origin/$BASE_REF"
 
       - name: Build packages
         run: yarn build
