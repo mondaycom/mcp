@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.81.3
+
+- No functional changes. Versions and CHANGELOG entries are now created automatically when a PR is merged.
+
 ## 5.81.2
 
 ### The skills use newer tools and parameters
