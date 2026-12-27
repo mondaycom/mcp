@@ -28,6 +28,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/plugins/check-plugin-versions.js "origin/$BASE_REF"
+      - name: Test the release script
+        run: node --test scripts/release
 
       - name: Build packages
         run: yarn build
