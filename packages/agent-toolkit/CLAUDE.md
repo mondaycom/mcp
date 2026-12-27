@@ -103,7 +103,7 @@ When modifying an existing tool's behavior, review and update `getDescription()`
 
 What the PR needs instead:
 
-- A `## Changelog` section in the PR description, written for the package's users. It becomes the CHANGELOG entry as is.
+- A `## Changelog` section in the PR description, written for the package's users. It becomes the CHANGELOG entry, up to the next `#` or `##` heading or `---` line. Anything after that is left out.
 - The right bump level. The PR title decides: `feat:` is minor, anything else is patch. A `bump:major`, `bump:minor` or `bump:patch` label overrides it, and a major always needs the label.
 
 The `Package changes bump agent-toolkit` check shows the version the merge will create. Details, failure handling and the manual run: `../../docs/version-bumping.md`.

@@ -21,8 +21,10 @@ const LABEL_PREFIX = 'bump:';
 // ---------------------------------------------------------------------------------------------------------
 // Versions
 
+const PLAIN_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+
 function parseVersion(version) {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  const match = PLAIN_VERSION.exec(version);
   if (!match) {
     throw new Error(`'${version}' is not a MAJOR.MINOR.PATCH version`);
   }
@@ -190,6 +192,10 @@ function openRepo(root) {
 
     /** The commits that touched a package since the commit that set its current version, oldest first. */
     unreleasedCommits(dir) {
+      // The oldest commit of a shallow clone looks like the one that added the package, which would hide changes.
+      if (git('rev-parse', '--is-shallow-repository').trim() === 'true') {
+        throw new Error('this is a shallow clone; the release needs the full history');
+      }
       const touching = (file) => lines(git('log', '--first-parent', '--format=%H', 'HEAD', '--', file));
       const parentOf = (sha) => git('rev-list', '--parents', '-n', '1', sha).trim().split(' ')[1];
       const current = versionAt('HEAD', dir);
@@ -203,7 +209,7 @@ function openRepo(root) {
         return before === undefined || (before !== null && compareVersions(current, before) > 0);
       });
       if (!released) {
-        throw new Error(`no commit sets the version of ${dir}; is this a shallow clone?`);
+        throw new Error(`no commit sets the version of ${dir}`);
       }
       return lines(git('log', '--first-parent', '--reverse', '--format=%H %s', `${released}..HEAD`, '--', dir)).map(
         (line) => ({ sha: line.slice(0, 40), subject: line.slice(41) }),
@@ -229,12 +235,16 @@ async function getJson(url, headers = {}) {
   return response.json();
 }
 
-/** The version `npm install` gives, or null for a package that was never published. */
-async function npmLatest(npmName) {
+/**
+ * The highest MAJOR.MINOR.PATCH version on npm, or null when there is none. The `latest` tag is not used: it can point
+ * at a Microsoft build published without `--tag`, or at an older version after a rollback.
+ */
+async function newestPublished(npmName) {
   const doc = await getJson(`https://registry.npmjs.org/${npmName.replace('/', '%2f')}`, {
     'cache-control': 'no-cache',
   });
-  return doc ? doc['dist-tags'].latest : null;
+  const versions = Object.keys((doc && doc.versions) || {}).filter((version) => PLAIN_VERSION.test(version));
+  return versions.sort(compareVersions).pop() || null;
 }
 
 /** The merged PR a commit on master came from, or null for a direct push. */
@@ -270,7 +280,7 @@ async function mergedPr({ sha, subject }) {
 // Commands
 
 /** One entry per package that changed since its last version: { name, dir, from, to, level, prs, text }. */
-async function planReleases(repo, services = { npmLatest, mergedPr }) {
+async function planReleases(repo, services = { newestPublished, mergedPr }) {
   const releases = [];
   for (const pkg of repo.packages()) {
     const changes = new Map();
@@ -283,8 +293,8 @@ async function planReleases(repo, services = { npmLatest, mergedPr }) {
     }
     const prs = [...changes.values()];
     const level = highestLevel(prs.map((pr) => pr.level || levelOf(pr)));
-    const latest = await services.npmLatest(pkg.npmName);
-    const base = latest && compareVersions(latest, pkg.version) > 0 ? latest : pkg.version;
+    const newest = await services.newestPublished(pkg.npmName);
+    const base = newest && compareVersions(newest, pkg.version) > 0 ? newest : pkg.version;
     releases.push({
       name: pkg.name,
       dir: pkg.dir,
@@ -322,11 +332,11 @@ function commitMessage(releases) {
 }
 
 /** Packages whose version is newer than npm's. Never an older one, so a re-run can't move `latest` back. */
-async function unpublishedPackages(repo, services = { npmLatest }) {
+async function unpublishedPackages(repo, services = { newestPublished }) {
   const unpublished = [];
   for (const pkg of repo.packages()) {
-    const latest = await services.npmLatest(pkg.npmName);
-    if (!latest || compareVersions(pkg.version, latest) > 0) {
+    const newest = await services.newestPublished(pkg.npmName);
+    if (!newest || compareVersions(pkg.version, newest) > 0) {
       unpublished.push(pkg);
     }
   }
@@ -476,6 +486,8 @@ module.exports = {
   commitMessage,
   compareVersions,
   levelOf,
+  mergedPr,
+  newestPublished,
   nextVersion,
   openRepo,
   planReleases,

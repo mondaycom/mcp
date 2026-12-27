@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { after, afterEach, before, beforeEach, describe, it } = require('node:test');
+// A run in a fork sets this to the fork, and the PRs below belong to mondaycom/mcp.
+process.env.GITHUB_REPOSITORY = 'mondaycom/mcp';
 const {
   addChangelogEntry,
   changelogSection,
@@ -12,6 +14,8 @@ const {
   commitMessage,
   compareVersions,
   levelOf,
+  mergedPr,
+  newestPublished,
   nextVersion,
   openRepo,
   planReleases,
@@ -126,6 +130,105 @@ describe('addChangelogEntry', () => {
   });
 });
 
+/** Answers fetch from a map of URL endings to JSON, with 404 for the rest. Returns the requested URLs. */
+const stubFetch = (t, answers) => {
+  const urls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    urls.push(url);
+    const key = Object.keys(answers).find((ending) => url.endsWith(ending));
+    const answer = typeof answers[key] === 'function' ? answers[key]() : answers[key];
+    return new Response(JSON.stringify(answer ?? {}), { status: answer === undefined ? 404 : 200 });
+  });
+  return urls;
+};
+
+describe('newestPublished', () => {
+  const published = (latest, ...versions) => ({
+    'dist-tags': { latest },
+    versions: Object.fromEntries(versions.map((version) => [version, {}])),
+  });
+
+  it('ignores Microsoft builds, even one that took the latest tag', async (t) => {
+    stubFetch(t, { '/@m%2fkit': published('5.90.0-msft-v6', '5.9.0', '5.81.2', '5.90.0-msft-v6', '5.80.0') });
+    assert.equal(await newestPublished('@m/kit'), '5.81.2');
+  });
+
+  it('stays at the highest version when latest was moved back', async (t) => {
+    stubFetch(t, { '/@m%2fkit': published('5.81.1', '5.81.1', '5.81.2') });
+    assert.equal(await newestPublished('@m/kit'), '5.81.2');
+  });
+
+  it('is null for a package without a plain version', async (t) => {
+    stubFetch(t, { '/@m%2fkit': published('1.0.0-beta.1', '1.0.0-beta.1') });
+    assert.equal(await newestPublished('@m/kit'), null);
+    assert.equal(await newestPublished('@m/missing'), null);
+  });
+});
+
+describe('mergedPr', () => {
+  const pull = (number, extra = {}) => ({
+    number,
+    title: `fix: ${number}`,
+    body: 'text',
+    labels: [{ name: 'bump:minor' }],
+    merged_at: '2026-01-01T00:00:00Z',
+    merge_commit_sha: `merge-${number}`,
+    base: { ref: 'master', repo: { full_name: 'mondaycom/mcp' } },
+    ...extra,
+  });
+  const skipWaits = (t) => t.mock.method(globalThis, 'setTimeout', (callback) => queueMicrotask(callback));
+
+  it('prefers the PR whose merge made the commit', async (t) => {
+    stubFetch(t, { '/commits/merge-2/pulls': [pull(1), pull(2)] });
+    assert.deepEqual(await mergedPr({ sha: 'merge-2', subject: 'x' }), {
+      number: 2,
+      title: 'fix: 2',
+      body: 'text',
+      labels: ['bump:minor'],
+    });
+  });
+
+  it('skips PRs that are not merged, or were merged elsewhere', async (t) => {
+    const fork = { ref: 'master', repo: { full_name: 'someone/mcp' } };
+    const branch = { ref: 'other', repo: { full_name: 'mondaycom/mcp' } };
+    stubFetch(t, {
+      '/commits/abc/pulls': [pull(1, { merged_at: null }), pull(2, { base: fork }), pull(3, { base: branch }), pull(4)],
+    });
+    assert.equal((await mergedPr({ sha: 'abc', subject: 'x' })).number, 4);
+  });
+
+  it('falls back to the number in a squash title', async (t) => {
+    stubFetch(t, { '/commits/abc/pulls': [], '/pulls/7': pull(7) });
+    assert.equal((await mergedPr({ sha: 'abc', subject: 'fix: x (#7)' })).number, 7);
+  });
+
+  it('does not take a PR that is not merged from the title', async (t) => {
+    skipWaits(t);
+    stubFetch(t, { '/commits/abc/pulls': [], '/pulls/7': pull(7, { merged_at: null }) });
+    assert.equal(await mergedPr({ sha: 'abc', subject: 'fix: x (#7)' }), null);
+  });
+
+  it('asks again when GitHub has not linked the commit yet', async (t) => {
+    const waits = skipWaits(t);
+    const answers = [[], [pull(1)]];
+    stubFetch(t, { '/commits/abc/pulls': () => answers.shift() });
+    assert.equal((await mergedPr({ sha: 'abc', subject: 'x' })).number, 1);
+    assert.equal(waits.mock.callCount(), 1);
+  });
+
+  it('gives up after three tries, for a direct push', async (t) => {
+    skipWaits(t);
+    const urls = stubFetch(t, { '/commits/abc/pulls': [] });
+    assert.equal(await mergedPr({ sha: 'abc', subject: 'x' }), null);
+    assert.equal(urls.length, 3);
+  });
+
+  it('fails, and does not guess a patch, when GitHub answers with an error', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 500 }));
+    await assert.rejects(mergedPr({ sha: 'abc', subject: 'x' }), /answered 500/);
+  });
+});
+
 describe('with a repository', () => {
   let root;
   let prs;
@@ -148,7 +251,7 @@ describe('with a repository', () => {
     }
   };
   const services = () => ({
-    npmLatest: async (name) => npm[name] || null,
+    newestPublished: async (name) => npm[name] || null,
     mergedPr: async ({ sha }) => prs[sha] || null,
   });
   const plan = () => planReleases(openRepo(root), services());
@@ -275,6 +378,36 @@ describe('with a repository', () => {
     write('packages/kit/a.js', '1');
     commit('fix: a', { number: 1 });
     assert.deepEqual(await summary(), ['kit 1.2.3 -> 1.4.1']);
+  });
+
+  it('releases and publishes when a Microsoft build took the latest tag', async (t) => {
+    const doc = { 'dist-tags': { latest: '1.9.0-msft-v1' }, versions: { '1.2.3': {}, '1.9.0-msft-v1': {} } };
+    stubFetch(t, { '/@m%2fkit': doc, '/@m%2fserver': { versions: { '3.0.0': {} } } });
+    write('packages/kit/a.js', '1');
+    commit('fix: a', { number: 1 });
+    const releases = await planReleases(openRepo(root), { ...services(), newestPublished });
+    assert.deepEqual(
+      releases.map(({ name, to }) => [name, to]),
+      [['kit', '1.2.4']],
+    );
+    writeReleases(openRepo(root), releases);
+    assert.deepEqual(
+      (await unpublishedPackages(openRepo(root), { newestPublished })).map(({ name }) => name),
+      ['kit'],
+    );
+  });
+
+  it('refuses a shallow clone, which would hide changes', async () => {
+    write('packages/kit/a.js', '1');
+    commit('fix: a', { number: 1 });
+    const clone = path.join(root, 'shallow');
+    git('clone', '-q', '--depth', '1', `file://${root}`, clone);
+    await assert.rejects(planReleases(openRepo(clone), services()), /shallow clone/);
+  });
+
+  it('fails for a package that was never committed', async () => {
+    manifest('extra', '0.1.0');
+    await assert.rejects(plan(), /no commit sets the version of packages\/extra/);
   });
 
   it('uses a patch and the subject for a commit without a PR', async () => {
