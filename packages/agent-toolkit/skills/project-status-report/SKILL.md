@@ -49,7 +49,7 @@ Before starting, always call `get_board_info` with `filters: {"columns": {"only"
 
 If the user specifies a board by name or ID, use it directly (use `search` with `searchType: "BOARD"` and `searchTerm: "<board name>"` when given a name; it returns each board's id, title, url and workspaceId). Otherwise:
 
-1. Call `get_user_context` to retrieve the user's favorites (boards, folders, workspaces, dashboards), most relevant boards, and account (note: `get_user_context` does not return every board in a workspace — call `workspace_info` with `workspace_id` to list a workspace's boards; `search` returns at most 20 results and needs a search term or at least one filter, so it cannot list everything)
+1. Call `get_user_context` to retrieve the user's favorites (boards, folders, workspaces, dashboards), most relevant boards, and account (note: `get_user_context` does not return every board in a workspace — call `workspace_info` with `workspace_id` to list a workspace's boards; `search` returns at most 20 results and needs a non-empty `searchTerm`, so it cannot list everything)
 2. If ambiguous, ask the user which board(s) to report on
 3. For multi-board reports, collect all board IDs
 
@@ -106,7 +106,9 @@ An item is **blocked** when ANY of these are true:
 1. Its status is "Stuck", "Blocked", or a similar label (check the board's status labels)
 2. It has recent updates/comments flagging a blocker
 
-To find blocked items across many boards at once, call `search` with `searchType: "ITEMS"`, `searchTerm: ""`, `statusLabels: ["Stuck", "Blocked"]` (whole-label text, ignoring case) and `boardIds` or `workspaceIds`. It returns at most 20 items and can't be paged, so use it to find blockers, not to count them; count with `board_insights` or `get_board_items_page`. Add `personIds` or `teamIds` for "my team's blockers".
+To find blocked items across many boards, go board by board: call `get_board_items_page` with a status filter, `any_of` the blocked label ids.
+
+If `search` has a `statusLabels` parameter, one call can cover all the boards: `searchType: "ITEMS"`, `searchTerm: ""`, `statusLabels: ["Stuck", "Blocked"]` (whole-label text, ignoring case) and `boardIds` or `workspaceIds`, plus `personIds` or `teamIds` for "my team's blockers". That call returns at most 20 items and can't be paged, so use it to find blockers, not to count them; count with `board_insights` or `get_board_items_page`. Without that parameter, don't try it: `search` rejects an empty `searchTerm`.
 
 For items with "Stuck" or blocked status, call `get_updates` once with `objectType: "Item"` and `objectIds: ["<stuck_item_id_1>", ...]` (string IDs, up to 25 per call; batch beyond 25) to fetch the latest comments explaining why they are stuck.
 
@@ -211,7 +213,7 @@ Adjust the report based on user requests:
 - **"Just the blockers"** - Skip to Step 5, show only blockers section
 - **"Overdue items only"** - Skip to Step 4, show only the overdue section (`show-table` when available, otherwise the Markdown table)
 - **"Last 30 days"** - Adjust the time range in Step 7
-- **"For my team"** - Filter items by person assignment in Step 3; across boards, `search` ITEMS with `personIds` / `teamIds` finds up to 20 of their items
+- **"For my team"** - Filter items by person assignment in Step 3; across boards, repeat that filter on each board, or, if `search` has `personIds` / `teamIds` parameters, use `search` ITEMS with them to find up to 20 of their items
 - **"As a doc"** - Widgets cannot go into a doc, so build every section as plain text and Markdown tables (no `show-chart`, `show-battery` or `show-table`), then hand the result to the `docs-collaborator` skill to write
 
 ## Error Prevention and Remediation
@@ -226,7 +228,7 @@ Adjust the report based on user requests:
 
 - `get_user_context` - identify the user's favorite/relevant boards, favorite workspaces, and plan
 - `workspace_info` - list a workspace's boards by `workspace_id` (up to 100)
-- `search` - find boards by name (`searchType: "BOARD"`), or blocked and assigned items across boards (`searchType: "ITEMS"`, filter-only with `searchTerm: ""`; at most 20)
+- `search` - find boards by name (`searchType: "BOARD"`), or, when it has `statusLabels` / `personIds` / `teamIds`, blocked and assigned items across boards (`searchType: "ITEMS"`); at most 20 results
 - `get_board_info` - board structure, column definitions, status labels
 - `get_column_type_info` - grouping/filter guidelines (`fetchMode: "guidelines"`)
 - `get_board_items_page` - item data with column values (paged with `cursor`)

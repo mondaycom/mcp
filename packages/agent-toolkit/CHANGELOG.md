@@ -11,11 +11,11 @@ Each skill keeps working on a server without the newer tools: the skills say "if
   - Finding an item by its exact name uses a `name` filter (`any_of` for whole names, `contains_text` / `starts_with` for part of one). `searchTerm` is for vague wording: it is capped at 20 items and can't be paged. `search` ITEMS with `boardIds` / `workspaceIds` finds items when the board is unknown.
   - Comments on several items go through `create_updates` (up to 40 per call), and `create_update` / `create_updates` take `parentId` for replies.
   - Multi-level boards: `hierarchy_type`, `hierarchyScope`, `parent_item_id` and `includeIsLeaf`.
-  - `update_items` can rename items. `search` works with filters and an empty `searchTerm`; it still returns at most 20 results.
+  - `update_items` can rename items.
 - **project-status-report 0.2.0:**
   - Recent activity comes from `get_activity_logs` when it is available: one call for up to 100 boards, with `last_hours` and `event_types`. `get_board_activity` stays as the fallback.
   - Overdue items are filtered on the server: date `lower_than` `"TODAY"` plus status `not_any_of` the done label **ids**. The label-name fallback for "done" stays, because `is_done` is often unset, and `includeKnowledge` comes before asking the user.
-  - Blockers and a team's items across boards come from a filter-only `search` ITEMS (`statusLabels`, `personIds`, `teamIds`). It returns at most 20 items, so it finds items but doesn't count them.
+  - Blockers and a team's items across boards come from `get_board_items_page` on each board, or from one filter-only `search` ITEMS call when `search` has `statusLabels` / `personIds` / `teamIds` (this package's `search` doesn't). That call returns at most 20 items, so it finds items but doesn't count them.
   - `get_board_info` with `filters.columns.only`; `board_insights` returns the label color that `show-battery` needs.
 - **board-setup 0.3.0:**
   - `create_board` options: `boardKind: "share"`, `boardDescription`, `boardOwnerIds`, and `useMlsTemplate` for hierarchies such as epics > stories > tasks, with the required warning that multi-level boards are limited to 5,000 items. Also `update_column` `rollupFunction` on those boards.

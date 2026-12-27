@@ -38,7 +38,7 @@ If the user specifies a board name:
 2. Confirm the match with the user if multiple results
 
 If the user doesn't specify:
-1. Call `get_user_context` to list their recent and favorite boards (for the boards in a workspace, call `workspace_info` with `workspace_id` from `list_workspaces`; it returns up to 100 boards). `search` returns at most 20 results and needs a search term or at least one filter, so it cannot list everything
+1. Call `get_user_context` to list their recent and favorite boards (for the boards in a workspace, call `workspace_info` with `workspace_id` from `list_workspaces`; it returns up to 100 boards). `search` returns at most 20 results and needs a non-empty `searchTerm`, so it cannot list everything
 2. Ask which board to use
 
 ### Step 2: Get board structure
