@@ -75,7 +75,7 @@ Call `get_board_items_page` with:
 - `includeColumns`: `true`
 - Use filtering/sorting as needed to focus on active items
 
-Results are paged (`limit` defaults to 25, up to 2000). While `pagination.has_more` is true, call again with `cursor` set to `pagination.nextCursor` until you have every item in scope.
+Results are paged (`limit` defaults to 25; raise it up to the tool's maximum). While `pagination.has_more` is true, call again with `cursor` set to `pagination.nextCursor` until you have every item in scope.
 
 Parse each item's column values using the column definitions from Step 2.
 
@@ -96,6 +96,8 @@ An item is **overdue** when ALL of these are true:
 ```
 Status filters take the label **ids** from `get_board_info` (`settings.labels[].id`), not label text, and the id is not the label's position. Check `get_column_type_info` with `fetchMode: "guidelines"` for the date and status types before sending. For a `timeline` column, read the items and compare the end date by hand. The same filter can feed `show-table`.
 
+**Multi-level boards.** When `get_board_info` returns `hierarchy_type: "multi_level"` and `get_board_items_page` has a `hierarchyScope` parameter, pass `hierarchyScope: "allItems"` here and in the blocker filter below. The default returns a matching nested item as its top-level parent, so the report would name the wrong item.
+
 Also flag items due within 24 hours as "due soon" to give the user advance warning.
 
 Collect overdue items with: item name, owner, due date, current status, and group name.
@@ -106,7 +108,7 @@ An item is **blocked** when ANY of these are true:
 1. Its status is "Stuck", "Blocked", or a similar label (check the board's status labels)
 2. It has recent updates/comments flagging a blocker
 
-To find blocked items across many boards, go board by board: call `get_board_items_page` with a status filter, `any_of` the blocked label ids.
+To find blocked items across many boards, go board by board: call `get_board_items_page` with a status filter, `any_of` the blocked label ids (plus `hierarchyScope: "allItems"` on multi-level boards, as in Step 4).
 
 If `search` has a `statusLabels` parameter, one call can cover all the boards: `searchType: "ITEMS"`, `searchTerm: ""`, `statusLabels: ["Stuck", "Blocked"]` (whole-label text, ignoring case) and `boardIds` or `workspaceIds`, plus `personIds` or `teamIds` for "my team's blockers". That call returns at most 20 items and can't be paged, so use it to find blockers, not to count them; count with `board_insights` or `get_board_items_page`. Without that parameter, don't try it: `search` rejects an empty `searchTerm`.
 

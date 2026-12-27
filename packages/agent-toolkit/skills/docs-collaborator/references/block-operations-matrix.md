@@ -69,7 +69,7 @@ Variants:
 
 Use when:
 
-- The block has no mutable properties (`divider`, `page break`).
+- The block has no mutable properties (`divider`). For a `page break`, use `delete_blocks` and `create_block` instead.
 - The block is structurally immutable (table, image source, video source, notice_box theme, layout).
 - The user wants to change a text block's subtype (paragraph -> H1) or list variant (bulleted -> numbered).
 

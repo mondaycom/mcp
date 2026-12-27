@@ -16,6 +16,7 @@ Each skill keeps working on a server without the newer tools: the skills say "if
   - Recent activity comes from `get_activity_logs` when it is available: one call for up to 100 boards, with `last_hours` and `event_types`. `get_board_activity` stays as the fallback.
   - Overdue items are filtered on the server: date `lower_than` `"TODAY"` plus status `not_any_of` the done label **ids**. The label-name fallback for "done" stays, because `is_done` is often unset, and `includeKnowledge` comes before asking the user.
   - Blockers and a team's items across boards come from `get_board_items_page` on each board, or from one filter-only `search` ITEMS call when `search` has `statusLabels` / `personIds` / `teamIds` (this package's `search` doesn't). That call returns at most 20 items, so it finds items but doesn't count them.
+  - On multi-level boards the overdue and blocker filters pass `hierarchyScope: "allItems"` when the tool has it, so a nested item is reported as itself and not as its top-level parent. The page size is "up to the tool's maximum" (500 in this package, not 2000).
   - `get_board_info` with `filters.columns.only`; `board_insights` returns the label color that `show-battery` needs.
 - **board-setup 0.3.0:**
   - `create_board` options: `boardKind: "share"`, `boardDescription`, `boardOwnerIds`, and `useMlsTemplate` for hierarchies such as epics > stories > tasks, with the required warning that multi-level boards are limited to 5,000 items. Also `update_column` `rollupFunction` on those boards.
@@ -25,12 +26,14 @@ Each skill keeps working on a server without the newer tools: the skills say "if
 - **docs-collaborator 0.3.0:**
   - Docs that live as a board view are read and edited with `board_id` + `view_id`.
   - A doc URL is read with `type: "object_ids"` first. `update_doc` takes `object_id` as well as `doc_id`. `workspace_info` lists a workspace's docs.
-  - `page_break` can be created with `create_block`; `create_block` tables take 1-10 columns and 1-25 rows; `create_doc` takes `docOwnerIds`.
+  - `page_break` can be created with `create_block`, and is changed with `delete_blocks` and `create_block`, not `replace_block`; `create_block` tables take 1-10 columns and 1-25 rows; `create_doc` takes `docOwnerIds`.
 - **forms-builder 0.2.0:**
   - The `HOUR` and `Subitems` question types.
   - `updateFeatures` settings: the after-submission view (thank-you text, resubmit, edit, https-only redirect), a welcome screen (`preSubmissionView`), drafts, response limit, login with redirect, and the `monday` settings (`itemGroupId`, `allow_create_item`, `includeNameQuestion`, `includeUpdateQuestion`).
   - `updateAppearance` settings: progress bar, submit button text, background, logo and text.
 - **onboard-to-monday 0.2.2:** `get_board_info` with `filters.columns.only` in Step 5 (also in `references/tool-guide.md`), and the `show-table-preview` limits (20 columns, 50 items).
+- **Raw GraphQL calls** name `all_api_write` (or `all_api_read`) next to `all_monday_api`, because a server may have only one of them.
+- **board-setup** lists `bright_green` under "Done / success", not "Critical / blocked".
 
 No tool, schema, annotation or behavior changes.
 

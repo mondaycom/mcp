@@ -75,14 +75,14 @@ Call `create_group` for each workflow stage or category.
 
 **Position the new groups above the default group.** A new monday board ships with a default empty group named "Group Title" (id `topics`). To put your workflow groups in the right order at the top of the board, pass `positionRelativeMethod: "before_at"` and `relativeTo: "topics"` on each `create_group` call. Create groups in workflow order (the first group you create becomes the first group on the board, and `top_group` - which is where new items will land by default).
 
-**Clean up the default group at the end.** Once your workflow groups exist, the default `topics` group is a leftover empty group that confuses users. Delete it by calling `all_monday_api` with the `delete_group` mutation: `mutation { delete_group(board_id: <id>, group_id: "topics") { id } }`. Skipping this leaves the board with a dangling empty group below the workflow.
+**Clean up the default group at the end.** Once your workflow groups exist, the default `topics` group is a leftover empty group that confuses users. Delete it with the `delete_group` mutation, through `all_api_write` or `all_monday_api` (whichever is in your tool list): `mutation { delete_group(board_id: <id>, group_id: "topics") { id } }`.
 
-**Rename or reorder groups** with the `update_group` mutation through `all_monday_api` (there is no `change_group_title` mutation, and `update_group` needs a selection set or it fails):
+**Rename or reorder groups** with the `update_group` mutation through the same tool (there is no `change_group_title` mutation, and `update_group` needs a selection set or it fails):
 
 - Rename: `mutation { update_group(board_id: <id>, group_id: "<group_id>", group_attribute: title, new_value: "New name") { id title } }`
 - Move above another group: `group_attribute: relative_position_before, new_value: "<other_group_id>"` (or `relative_position_after`), selecting `{ id position }`.
 
-If any raw GraphQL mutation via `all_monday_api` is rejected, inspect the live GraphQL schema (`get_graphql_schema` / `get_type_details` if available) before retrying.
+If a raw GraphQL mutation is rejected, inspect the live GraphQL schema (`get_graphql_schema` / `get_type_details` if available) before retrying.
 
 Renaming the default `topics` group into your first workflow group is an alternative to deleting it.
 
@@ -105,7 +105,7 @@ If you used `creationPrompt`, only add the columns `get_board_info` shows are mi
 4. Priority column (if needed)
 5. Additional data columns (text, numbers, links, etc.)
 
-**Renaming the Name (first) column.** `update_column` rejects title changes on the `name` column ("Name columns can only be updated with the width parameter"). Use `all_monday_api` instead: `mutation { change_column_title(board_id: <id>, column_id: "name", title: "Task") { id title } }`. This is how to label it "Deal", "Bug", "Request", etc. to match the template.
+**Renaming the Name (first) column.** `update_column` rejects title changes on the `name` column ("Name columns can only be updated with the width parameter"). Use `all_api_write` or `all_monday_api` instead: `mutation { change_column_title(board_id: <id>, column_id: "name", title: "Task") { id title } }`. This is how to label it "Deal", "Bug", "Request", etc. to match the template.
 
 #### Custom labels for status columns
 
@@ -122,8 +122,8 @@ Each entry needs `label`, `color`, and `index` (other fields are optional). The 
 - Calm / low: `sky`, `bright_blue`, `aquamarine`, `saladish`
 - Mid / progress: `working_orange`, `egg_yolk`, `purple`
 - High / warning: `dark_orange`, `sunset`, `lipstick`
-- Critical / blocked: `stuck_red`, `dark_red`, `bright_green` (only for "approved")
-- Done / success: `done_green`, `grass_green`
+- Critical / blocked: `stuck_red`, `dark_red`
+- Done / success: `done_green`, `grass_green`, `bright_green`
 
 **Reference label sets** for Priority, Severity, Pipeline stage and Risk are in `references/board-templates.md`.
 
@@ -251,7 +251,7 @@ For common workflows (project tracker, bug tracker, CRM pipeline, content calend
 - `create_automation` - add each requested automation after the board exists
 - `list_automations` - verify new automations and spot unrequested ones `create_board` added
 - `manage_automations` - deactivate an unrequested or wrong automation
-- `all_monday_api` - delete the default `topics` group, rename or reorder groups (`update_group`), and rename the Name column (`change_column_title`)
+- `all_api_write` or `all_monday_api` - delete the default `topics` group, rename or reorder groups (`update_group`), and rename the Name column (`change_column_title`)
 
 ## Additional Resources
 

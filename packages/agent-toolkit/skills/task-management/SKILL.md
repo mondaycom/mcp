@@ -209,7 +209,7 @@ To comment on several items, or post several replies, use `create_updates` if it
 
 **Batch creates and updates:** Use `create_items` (up to 20 items per call; each item picks its own group, parent, or template item) and `update_items` (up to 40 updates per call, can span boards). To update a subitem with `update_items`, use the subitems board's id, not the parent board's: `get_board_info` on the parent board shows it in the subitems column's settings. Each entry succeeds or fails on its own, so read the per-item results and retry only the failed entries. To rename items in a batch, include a `"name"` key in an entry's values. Use `create_item` / `change_item_column_values` for single items.
 
-**Move to group:** `move_object` is for boards/folders/overviews, not items. If a `move_item_to_group` tool is in your tool list, call it with `itemId` and `groupId` (same board only). Otherwise use `all_monday_api` with the `move_item_to_group` mutation: `mutation { move_item_to_group (item_id: <ID>, group_id: "<GROUP_ID>") { id } }`. If a mutation is rejected, check the live GraphQL schema (`get_graphql_schema` / `get_type_details` if available) before retrying. Do not use `create_item` with `duplicateFromItemId` for moves - that creates a copy and leaves the original in place.
+**Move to group:** `move_object` is for boards/folders/overviews, not items. If a `move_item_to_group` tool is in your tool list, call it with `itemId` and `groupId` (same board only). Otherwise use `all_api_write` or `all_monday_api` (whichever is in your tool list) with the `move_item_to_group` mutation: `mutation { move_item_to_group (item_id: <ID>, group_id: "<GROUP_ID>") { id } }`. If a mutation is rejected, check the live GraphQL schema (`get_graphql_schema` / `get_type_details` if available) before retrying. Do not use `create_item` with `duplicateFromItemId` for moves - that creates a copy and leaves the original in place.
 
 **Duplicate items into another group:** `create_item` / `create_items` with `duplicateFromItemId` place the copy in `groupId` when you pass it (not supported when the source is a subitem) and apply your `name`. `duplicateFromItemId` and `parentItemId` cannot be combined.
 
@@ -266,7 +266,7 @@ When an MCP call fails, do not pass the raw error through. Diagnose and propose 
 - `update_items` - update up to 40 items in one call, across boards
 - `create_update` - add a comment or reply (`parentId`) to an item
 - `create_updates` (only when in the tool list) - up to 40 comments or replies in one call
-- `move_item_to_group` (only when in the tool list) or `all_monday_api` with the `move_item_to_group` mutation - move items between groups
+- `move_item_to_group` (only when in the tool list), or `all_api_write` / `all_monday_api` with the `move_item_to_group` mutation - move items between groups
 - `list_users_and_teams` - look up user IDs for people columns; `getMe: true` for the connected user and account
 - `show-assign` / `show-table` (only when in the tool list) - interactive assignment and table widgets
 - `submit_bug_or_feature_request` (only when in the tool list) - report a write tool that keeps failing

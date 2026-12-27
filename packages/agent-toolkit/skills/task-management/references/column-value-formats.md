@@ -159,7 +159,7 @@ IDs of the linked items on the connected board.
 
 Some tool descriptions say to call `link_board_items_workflow` first. If that tool is not in your tool list, write `item_ids` directly as above.
 
-**Verify with `linked_item_ids`, not `text` / `value`.** The raw `text` / `value` fields show `null` for a board relation even when the link saved. The `change_item_column_values` and `update_items` responses return `linked_item_ids` for the column (a count instead above 1,000 links). To re-check later, use `get_board_items_page` with `includeColumns: true` (which lists the linked items) or `all_monday_api`: `items(ids: [<id>]) { column_values(ids: ["<col>"]) { ... on BoardRelationValue { linked_item_ids } } }` (if a GraphQL query is rejected, check the live schema with `get_graphql_schema` / `get_type_details` if available). Do not rewrite a relation because it reads back as `null`.
+**Verify with `linked_item_ids`, not `text` / `value`.** The raw `text` / `value` fields show `null` for a board relation even when the link saved. The `change_item_column_values` and `update_items` responses return `linked_item_ids` for the column (a count instead above 1,000 links). To re-check later, use `get_board_items_page` with `includeColumns: true` (which lists the linked items), or `all_api_read` / `all_monday_api`: `items(ids: [<id>]) { column_values(ids: ["<col>"]) { ... on BoardRelationValue { linked_item_ids } } }` (if a GraphQL query is rejected, check the live schema with `get_graphql_schema` / `get_type_details` if available). Do not rewrite a relation because it reads back as `null`.
 
 ## Checkbox
 
