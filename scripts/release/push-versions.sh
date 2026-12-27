@@ -11,7 +11,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 if [ -z "${RELEASE_KEY:-}" ]; then
-  echo "::error::The prod environment has no RELEASE_KEY secret"
+  echo "::error::The release environment has no RELEASE_KEY secret"
   exit 1
 fi
 (umask 077 && printf '%s\n' "$RELEASE_KEY" | tr -d '\r' >"$WORK/key")

@@ -17,7 +17,7 @@ A title such as `feat!: …` fails the check until the PR has a bump label. Only
 
 Leave `version` in `package.json` alone, and don't add a version entry to `CHANGELOG.md`. Fixing an old entry is fine.
 
-The required check **Package changes bump agent-toolkit** covers every package, despite its name. It fails when one of these is missing or done by hand, and otherwise shows the next version in its summary. It runs again when you edit the title, description or labels. Don't use "Re-run" after such an edit: a re-run reads the old description. On a PR from a fork, the new run can wait for a maintainer to approve it.
+The required check **Package changes bump agent-toolkit** runs on PRs to `master` and covers every package, despite its name. It fails when one of these is missing or done by hand, and otherwise shows the next version in its summary. It runs again when you edit the title, description or labels. Don't use "Re-run" after such an edit: a re-run reads the old description. On a PR from a fork, the new run can wait for a maintainer to approve it.
 
 The check also rejects `[skip ci]` and its variants in the title and commit messages, because merging would copy them into the commit on `master` and skip the release. Update a branch with a normal merge or a rebase: `git merge --squash` would copy the bot's own `[skip ci]` message into it.
 
@@ -41,6 +41,14 @@ Good to know:
 - npm's provenance names the commit that started the workflow. The published code is the bot commit after it.
 - Publish the first version of a new package by hand and set up its trusted publishing on npm before merging it. npm can't trust a workflow for a package that doesn't exist yet.
 
+## Microsoft builds
+
+Versions such as `5.73.0-msft-v5` are published from their own branch, not from `master`, under npm's `msft` tag, so `latest` doesn't move. Here the version is edited by hand:
+
+1. If the branch was cut before `npm_publish.yml` had a **Publish Microsoft build** job, copy that file from `master` first. A tag runs the workflow file of its own commit, and older copies can fail or move `latest`.
+2. On the branch, set `version` in `packages/agent-toolkit/package.json`, for example `5.90.0-msft-v6`.
+3. Push a tag with that version: `v5.90.0-msft-v6`. `npm_publish.yml` publishes it, and fails if the tag and the version differ.
+
 ## When a release fails
 
 - **Bump versions failed:** nothing was published and no version was used. Fix the cause and re-run it, or merge the next PR, which includes the change.
@@ -52,8 +60,9 @@ To run it by hand: Actions → **Publish Package to NPM** → Run workflow. Choo
 
 ## Setup
 
-- `RELEASE_KEY`, a secret in the `prod` environment, is the private half of the repository's `release` deploy key, which has write access. The bump commit is pushed with it.
-- The `prod` environment must allow only the `master` branch. If it also allows tags, anyone with write access can push a tag whose workflow reads `RELEASE_KEY`, without a review.
+- `RELEASE_KEY`, a secret in the `release` environment, is the private half of a deploy key with write access. The bump commit is pushed with it.
+- The `release` environment must allow only the `master` branch. If it also allows tags, anyone with write access can push a tag whose workflow reads `RELEASE_KEY`, without a review. For the same reason, keep this key, and any other credential that can push to this repository, out of `prod` and the repository secrets.
+- The `prod` environment allows `master` and version tags. Microsoft builds need the tags.
 - `master` requires PRs. A deploy key with write access counts as an admin, and admins are exempt as long as "Do not allow bypassing the above settings" is off. If that is turned on, or the protection moves to a ruleset, add deploy keys as a bypass actor or releases stop.
 - npm trusts this repository through `npm_publish.yml` and the `prod` environment. Renaming either breaks publishing.
 

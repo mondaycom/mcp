@@ -2,6 +2,8 @@ name: Package versions
 on:
   pull_request:
     # The title, description and labels decide the version, so the check follows changes to them too.
+    # Microsoft builds have their own branches, where versions are edited by hand.
+    branches: [master]
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 jobs:

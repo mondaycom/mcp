@@ -1,5 +1,6 @@
 # Versions and publishes the packages a merge changed. See docs/version-bumping.md.
 # npm's trusted publishing is tied to this file's name and to the `prod` environment. Keep both.
+# A pushed `v*-msft-*` tag publishes a Microsoft build instead.
 name: Publish Package to NPM
 on:
   workflow_dispatch:
@@ -11,17 +12,21 @@ on:
   push:
     branches:
       - master
+    tags:
+      - 'v*.*.*-msft-*'
 
 # One release at a time. A waiting run can be replaced by a newer one: each run releases everything on master
-# that isn't released yet. A dry run releases nothing, so it must not replace one.
+# that isn't released yet. Dry runs and runs outside master don't, so they may not replace one.
 concurrency:
-  group: npm-publish${{ inputs.dry_run && '-dry-run' || '' }}
+  group: npm-publish${{ inputs.dry_run && '-dry-run' || github.ref != 'refs/heads/master' && format('-{0}', github.ref) || '' }}
   cancel-in-progress: false
 
 jobs:
   version:
     name: Bump versions
-    environment: prod
+    if: ${{ github.ref_type != 'tag' }}
+    # Holds the key that can push to master, so it allows only master. `prod` also allows tags, which need no review.
+    environment: release
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -107,3 +112,43 @@ jobs:
             echo "::error::Not published:$FAILED"
             exit 1
           fi
+
+  publish-msft:
+    name: Publish Microsoft build
+    if: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+    environment: prod
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.18.1'
+          registry-url: https://registry.npmjs.org/
+
+      - name: Require the tag to match the version
+        run: |
+          VERSION=$(node -p "require('./packages/agent-toolkit/package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but agent-toolkit is $VERSION"
+            exit 1
+          fi
+
+      - name: Update npm for OIDC trusted publishing support
+        run: npm install -g npm@11 yarn@1.22.21
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Build packages
+        run: yarn build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      # `--tag msft` keeps `latest` on the version from master.
+      - name: Publish
+        working-directory: packages/agent-toolkit
+        run: npm publish --access public --provenance --tag msft
