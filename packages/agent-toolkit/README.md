@@ -15,6 +15,7 @@ The package provides several modular components that can be imported separately:
 - `@mondaydotcomorg/agent-toolkit/mcp` - MCP server implementation
 - `@mondaydotcomorg/agent-toolkit/core` - Core utilities and base classes
 - `@mondaydotcomorg/agent-toolkit/openai` - OpenAI integration
+- `@mondaydotcomorg/agent-toolkit/skills` - The text of the packaged agent skills, by skill name and file path
 
 ## Available Tools
 

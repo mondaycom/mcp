@@ -29,15 +29,17 @@ npm run codegen                 # Run codegen only (assumes schema files exist)
 - `SKILL.md` stays under 24,000 bytes and 500 lines, with a body under 3,000 words; put longer material in `references/`.
 - The security checks reject install commands (`npm install`, `npx`, `curl | sh`), hidden `<IMPORTANT>`/`<SYSTEM>` tags and invisible characters, including the zero-width joiner some emoji use.
 - Every merge that touches `packages/agent-toolkit/` publishes a new version, so a skill change ships on merge. See [Versions and releases](#versions-and-releases).
+- The build also exports the skills as text from `@mondaydotcomorg/agent-toolkit/skills` (`scripts/build-skills-module.js`), for servers that can't read Markdown from `node_modules`. So skills hold text files only.
 - Run `npm run validate:skills` before opening a PR.
 
 ## Architecture
 
-This is `@mondaydotcomorg/agent-toolkit` — an npm package providing monday.com API tools for AI agents. It exposes three subpath entry points:
+This is `@mondaydotcomorg/agent-toolkit` — an npm package providing monday.com API tools for AI agents. It exposes four subpath entry points:
 
 - **`/core`** — Base tool interfaces and the tool registry
 - **`/mcp`** — MCP (Model Context Protocol) server implementation
 - **`/openai`** — OpenAI function-calling integration
+- **`/skills`** — The text of every file under `skills/`, generated at build time
 
 ### Tool System
 
@@ -91,7 +93,7 @@ For detailed guidance with code examples, run `/mcp-tool` or see `../../.claude/
 
 ### Build Output
 
-Rollup builds each subpath (`mcp`, `core`, `openai`) into both CJS and ESM formats with TypeScript declarations. External deps (`@mondaydotcomorg/api`, `zod`, `zod-to-json-schema`) are not bundled.
+Rollup builds each subpath (`mcp`, `core`, `openai`) into both CJS and ESM formats with TypeScript declarations. External deps (`@mondaydotcomorg/api`, `zod`, `zod-to-json-schema`) are not bundled. `scripts/build-skills-module.js` then writes `skills` in the same layout.
 
 ### Updating Existing Tools
 

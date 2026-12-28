@@ -105,7 +105,7 @@ describe('validateSkills', () => {
     ]);
   });
 
-  it('rejects files that are not valid UTF-8, unless they are images or PDFs', () => {
+  it('rejects files that are not valid UTF-8, including images', () => {
     const invalid = Buffer.from([0x6d, 0x63, 0x70, 0x5f, 0x5f, 0xff, 0x0a]);
     fs.mkdirSync(path.join(root, 'forecast/assets'), { recursive: true });
     fs.writeFileSync(path.join(root, 'forecast/SKILL.md'), Buffer.concat([Buffer.from(skillMd('forecast')), invalid]));
@@ -113,8 +113,9 @@ describe('validateSkills', () => {
     fs.writeFileSync(path.join(root, 'forecast/assets/diagram.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff]));
 
     expect(validateSkills(root).errors).toEqual([
-      'forecast/SKILL.md: is not valid UTF-8 text; only images (png, jpg, gif, webp, ico) and PDFs may be binary',
-      'forecast/assets/notes.md: is not valid UTF-8 text; only images (png, jpg, gif, webp, ico) and PDFs may be binary',
+      'forecast/SKILL.md: is not valid UTF-8; skills can only contain text files',
+      'forecast/assets/diagram.png: is not valid UTF-8; skills can only contain text files',
+      'forecast/assets/notes.md: is not valid UTF-8; skills can only contain text files',
     ]);
   });
 

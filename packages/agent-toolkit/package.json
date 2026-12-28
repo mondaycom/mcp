@@ -18,6 +18,11 @@
       "import": "./dist/esm/openai/index.js",
       "require": "./dist/cjs/openai/index.js"
     },
+    "./skills": {
+      "types": "./dist/esm/skills/index.d.ts",
+      "import": "./dist/esm/skills/index.js",
+      "require": "./dist/cjs/skills/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -26,7 +31,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "rollup -c",
+    "build": "rollup -c && node scripts/build-skills-module.js",
     "prettier": "prettier --write \"src/**/*.ts\" --ignore-path \"../../.prettierignore\"",
     "lint": "eslint --fix \"src/**/*.ts\" --ignore-path \"../../.eslintignore\"",
     "test": "jest -c",
