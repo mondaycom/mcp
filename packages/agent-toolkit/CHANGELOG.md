@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.82.0
+
+- Added the `@mondaydotcomorg/agent-toolkit/skills` entry point. It exports `skills`: the text of every packaged skill file, by skill name and file path.
+
 ## 5.81.4
 
 - `create_update`'s description now points to `create_updates` when posting on more than one item.
