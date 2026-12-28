@@ -49,20 +49,22 @@ function readSkills(root) {
   return Object.fromEntries(folders.map((folder) => [folder, readSkill(path.join(root, folder))]));
 }
 
-/** Writes the CommonJS and ES module builds, with their types, under `dist`. */
+/**
+ * Writes the module and its types under `dist`.
+ *
+ * CommonJS only: this package has no `"type": "module"`, so Node before 20.19 can't load a `.js` file with `export` in
+ * it. Both `import { skills }` and `require` can load this one.
+ */
 function buildSkillsModule(root, dist) {
   const skills = readSkills(root);
   const json = JSON.stringify(skills, null, 2);
-  const builds = {
-    cjs: `'use strict';\nObject.defineProperty(exports, '__esModule', { value: true });\nexports.skills = ${json};\n`,
-    esm: `export const skills = ${json};\n`,
-  };
-  for (const [format, code] of Object.entries(builds)) {
-    const dir = path.join(dist, format, 'skills');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'index.js'), code);
-    fs.writeFileSync(path.join(dir, 'index.d.ts'), TYPES);
-  }
+  const dir = path.join(dist, 'cjs', 'skills');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'index.js'),
+    `'use strict';\nObject.defineProperty(exports, '__esModule', { value: true });\nexports.skills = ${json};\n`,
+  );
+  fs.writeFileSync(path.join(dir, 'index.d.ts'), TYPES);
   return Object.keys(skills).length;
 }
 
@@ -71,5 +73,5 @@ module.exports = { buildSkillsModule };
 if (require.main === module) {
   const pkg = path.join(__dirname, '..');
   const count = buildSkillsModule(path.join(pkg, 'skills'), path.join(pkg, 'dist'));
-  console.log(`${count} skill(s) written to dist/{cjs,esm}/skills`);
+  console.log(`${count} skill(s) written to dist/cjs/skills`);
 }

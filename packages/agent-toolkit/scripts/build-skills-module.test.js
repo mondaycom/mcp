@@ -1,3 +1,4 @@
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -56,17 +57,23 @@ describe('buildSkillsModule', () => {
     expect(load()).toEqual({ 'board-setup': { 'SKILL.md': SKILL_MD, 'references/odd.md': text } });
   });
 
-  it('writes the same data and types for both module formats', () => {
+  it('loads by package name with both import and require', () => {
+    const name = '@mondaydotcomorg/agent-toolkit';
+    const installed = path.join(tmp, 'node_modules', name);
     write('board-setup/SKILL.md', SKILL_MD);
+    buildSkillsModule(root, path.join(installed, 'dist'));
+    fs.copyFileSync(path.join(__dirname, '..', 'package.json'), path.join(installed, 'package.json'));
 
-    buildSkillsModule(root, dist);
+    const print = 'console.log(JSON.stringify(skills));';
+    // A separate Node process, because Jest's own module loader would hide a file that Node can't load.
+    const run = (file, code) => {
+      fs.writeFileSync(path.join(tmp, file), code);
+      return JSON.parse(execFileSync(process.execPath, [path.join(tmp, file)], { encoding: 'utf8' }));
+    };
 
-    const read = (rel) => fs.readFileSync(path.join(dist, rel), 'utf8');
-    const esm = read('esm/skills/index.js')
-      .replace(/^export const skills = /, '')
-      .replace(/;\n$/, '');
-    expect(JSON.parse(esm)).toEqual(load());
-    expect(read('esm/skills/index.d.ts')).toBe(read('cjs/skills/index.d.ts'));
+    const expected = { 'board-setup': { 'SKILL.md': SKILL_MD } };
+    expect(run('import.mjs', `import { skills } from '${name}/skills';\n${print}`)).toEqual(expected);
+    expect(run('require.cjs', `const { skills } = require('${name}/skills');\n${print}`)).toEqual(expected);
   });
 
   it('ignores a README.md and dot-entries in the skills root', () => {

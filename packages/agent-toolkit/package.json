@@ -19,9 +19,8 @@
       "require": "./dist/cjs/openai/index.js"
     },
     "./skills": {
-      "types": "./dist/esm/skills/index.d.ts",
-      "import": "./dist/esm/skills/index.js",
-      "require": "./dist/cjs/skills/index.js"
+      "types": "./dist/cjs/skills/index.d.ts",
+      "default": "./dist/cjs/skills/index.js"
     },
     "./package.json": "./package.json"
   },

@@ -93,7 +93,7 @@ For detailed guidance with code examples, run `/mcp-tool` or see `../../.claude/
 
 ### Build Output
 
-Rollup builds each subpath (`mcp`, `core`, `openai`) into both CJS and ESM formats with TypeScript declarations. External deps (`@mondaydotcomorg/api`, `zod`, `zod-to-json-schema`) are not bundled. `scripts/build-skills-module.js` then writes `skills` in the same layout.
+Rollup builds each subpath (`mcp`, `core`, `openai`) into both CJS and ESM formats with TypeScript declarations. External deps (`@mondaydotcomorg/api`, `zod`, `zod-to-json-schema`) are not bundled. `scripts/build-skills-module.js` then writes `skills` as CommonJS only, which both `import` and `require` load.
 
 ### Updating Existing Tools
 
