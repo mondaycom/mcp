@@ -175,6 +175,10 @@ export const readDocsToolSchema = {
     ),
 };
 
+// On for hosts that also offer a show-doc tool, which opens a doc for the user. Off by default, including for hosts
+// that pass no flagChecker, so the description never names a tool the host doesn't have.
+export const READ_DOCS_SHOW_DOC_FLAG = 'public-mcp-tool-show-doc';
+
 export class ReadDocsTool extends BaseMondayApiTool<typeof readDocsToolSchema> {
   name = 'read_docs';
   type = ToolType.READ;
@@ -186,7 +190,10 @@ export class ReadDocsTool extends BaseMondayApiTool<typeof readDocsToolSchema> {
   });
 
   getDescription(): string {
-    return `Get information about monday.com documents. Supports two modes:
+    const showDoc = this.context?.deps?.flagChecker?.(READ_DOCS_SHOW_DOC_FLAG)
+      ? 'To open a doc for the user to see, use show-doc instead; this tool reads a doc for you. '
+      : '';
+    return `${showDoc}Get information about monday.com documents. Supports two modes:
 
 MODE: "content" (default) — Fetch documents with their full markdown content.
 - Requires: type ("ids" | "object_ids" | "workspace_ids") and ids array

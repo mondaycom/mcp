@@ -1,6 +1,6 @@
 import { MondayAgentToolkit } from 'src/mcp/toolkit';
 import { callToolByNameAsync, callToolByNameRawAsync, createMockApiClient } from '../test-utils/mock-api-client';
-import { ReadDocsTool } from './read-docs-tool';
+import { READ_DOCS_SHOW_DOC_FLAG, ReadDocsTool } from './read-docs-tool';
 
 const TOOL_NAME = 'read_docs';
 const DOC_ID = 'doc_123';
@@ -59,6 +59,20 @@ describe('ReadDocsTool', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  describe('description', () => {
+    it('points to show-doc only when the host reports it has show-doc', () => {
+      const withShowDoc = new ReadDocsTool(mocks.mockApiClient, {
+        deps: { flagChecker: (key: string) => key === READ_DOCS_SHOW_DOC_FLAG },
+      });
+      const without = new ReadDocsTool(mocks.mockApiClient, { deps: { flagChecker: () => false } });
+      const noFlags = new ReadDocsTool(mocks.mockApiClient);
+
+      expect(withShowDoc.getDescription()).toContain('use show-doc instead');
+      expect(without.getDescription()).not.toContain('show-doc');
+      expect(noFlags.getDescription()).not.toContain('show-doc');
+    });
   });
 
   // ─── content mode ───────────────────────────────────────────────────────────
