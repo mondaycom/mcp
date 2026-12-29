@@ -1,0 +1,28 @@
+{
+  "name": "monday-com",
+  "displayName": "monday.com",
+  "version": "0.3.0",
+  "description": "The official monday.com plugin for Claude Cowork. Manage boards, items, docs, and forms across work management, CRM, dev, service, and campaigns. Full read and write access via OAuth.",
+  "icon": "./assets/icon.png",
+  "author": {
+    "name": "monday.com",
+    "url": "https://monday.com"
+  },
+  "homepage": "https://monday.com",
+  "privacyPolicyUrl": "https://monday.com/privacy",
+  "repository": "https://github.com/mondaycom/mcp",
+  "license": "MIT",
+  "keywords": [
+    "monday",
+    "monday.com",
+    "ai-work-platform",
+    "ai-platform",
+    "work-management",
+    "project-management",
+    "crm",
+    "task-management",
+    "boards",
+    "docs",
+    "forms"
+  ]
+}
