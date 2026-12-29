@@ -3,7 +3,8 @@
 //
 // Skills are edited only in packages/agent-toolkit/skills/. A plugin that needs its own copy lists the skills it
 // ships in plugins/<plugin>/skills.json, and this script replaces plugins/<plugin>/skills/ with exact copies of
-// them. A plugin folder without a skills.json (plugins/monday-crm) is left alone.
+// them. A plugin folder without a skills.json (plugins/monday-crm) is left alone, and so is the ChatGPT plugin, whose
+// zip takes the skills straight from the source (build-chatgpt-zip.js).
 //
 // Usage: node scripts/plugins/build-plugins.js            write the copies
 //        node scripts/plugins/build-plugins.js --check    fail if a committed copy differs from its source
@@ -17,12 +18,18 @@ const COMMAND = 'node scripts/plugins/build-plugins.js';
 // macOS writes these into any folder it opens; they are git-ignored, so they never ship.
 const IGNORED = new Set(['.DS_Store']);
 
-/** The plugin folders whose skills are generated, which are the ones with a skills.json. */
+/**
+ * The plugin folders with committed skill copies: those with a skills.json, except Codex-only ones (ChatGPT).
+ * A folder that also has a Claude manifest stays in, so adding a Codex manifest to it can't switch its checks off.
+ */
 function generatedPlugins(root) {
+  const has = (name, file) => fs.existsSync(path.join(root, PLUGINS, name, file));
   return fs
     .readdirSync(path.join(root, PLUGINS), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, PLUGINS, entry.name, 'skills.json')))
+    .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
+    .filter((name) => has(name, 'skills.json'))
+    .filter((name) => !has(name, '.codex-plugin') || has(name, '.claude-plugin'))
     .sort();
 }
 
@@ -110,7 +117,7 @@ function checkPlugin(root, plugin) {
   return errors.sort();
 }
 
-module.exports = { buildPlugin, checkPlugin, generatedPlugins };
+module.exports = { buildPlugin, checkPlugin, expectedSkills, generatedPlugins, readTree };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

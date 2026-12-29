@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "monday": {
+      "type": "streamable-http",
+      "url": "https://mcp.monday.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {
+              "mode": "provided",
+              "clientId": "zAaY6ogk7-GFDb4b",
+              "tokenEndpointAuthMethod": "none"
+            },
+            "authorizationServerBase": "https://auth.monday.com/mcp",
+            "authorizationUrl": "https://auth.monday.com/oauth2/authorize",
+            "tokenUrl": "https://auth.monday.com/oauth_ms/oauth/token",
+            "revocationUrl": "https://auth.monday.com/oauth_ms/oauth/revoke",
+            "resource": "https://mcp.monday.com/mcp",
+            "baseScopes": [],
+            "defaultScopes": [],
+            "oidcEnabled": false
+          }
+        }
+      }
+    }
+  }
+}

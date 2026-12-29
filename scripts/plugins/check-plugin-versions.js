@@ -21,6 +21,11 @@ function compareVersions(a, b) {
   return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2];
 }
 
+/** Whether a changelog has a heading for a version, such as `## [1.2.3]`. */
+function changelogHas(changelog, version) {
+  return changelog.split('\n').some((line) => /^## \[?([^\]\s]+)\]?/.exec(line)?.[1] === version);
+}
+
 /**
  * Returns the problems with one plugin. `marketplaceEntry` is undefined when the marketplace doesn't list it, and
  * `baseVersion` is undefined when the plugin is new.
@@ -48,8 +53,7 @@ function checkPluginVersion({ plugin, manifest, marketplaceEntry, baseVersion, c
       `${plugin}: files changed but the version went from ${baseVersion} to ${version}; raise it in plugin.json and the marketplace entry`,
     );
   }
-  const headings = changelog.split('\n').map((line) => /^## \[?([^\]\s]+)\]?/.exec(line)?.[1]);
-  if (!headings.includes(version)) {
+  if (!changelogHas(changelog, version)) {
     errors.push(`${plugin}: CHANGELOG.md has no '## [${version}]' entry`);
   }
   return errors;
@@ -92,7 +96,7 @@ function checkRepo(root, base) {
   return [...errors, ...versionErrors];
 }
 
-module.exports = { checkPluginVersion, checkRepo };
+module.exports = { VERSION, changelogHas, checkPluginVersion, checkRepo };
 
 if (require.main === module) {
   const base = process.argv[2];
