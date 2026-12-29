@@ -15,7 +15,7 @@ metadata:
 ---
 # Board Setup
 
-Create and configure monday.com boards with proper structure - the right column types, meaningful groups, and initial items. In monday.com, a board is the central workspace where a team tracks any workflow: project delivery, sales pipeline, bug triage, content production, event planning, and more. This skill provides the domain knowledge needed to build well-organized boards that match how teams actually work.
+Create and configure monday.com boards with proper structure - the right column types, meaningful groups, and initial items. This skill provides the domain knowledge needed to build well-organized boards that match how teams actually work.
 
 ## Workflow
 
@@ -73,14 +73,14 @@ Skip this step if `creationPrompt` already created the groups you need.
 
 Call `create_group` for each workflow stage or category.
 
-**Position the new groups above the default group.** A new monday board ships with a default group named "Group Title" (id `topics`). To put your workflow groups in the right order at the top of the board, pass `positionRelativeMethod: "before_at"` and `relativeTo: "topics"` on each `create_group` call. Create groups in workflow order (the first group you create becomes the first group on the board, and `top_group` - which is where new items will land by default).
+**Position new groups above the default group.** On a blank board, the default group is "Group Title" (id `topics`); on a generated board, `topics` can be a real workflow group. Only on a blank board, pass `positionRelativeMethod: "before_at"` and `relativeTo: "topics"` on each `create_group` call, in workflow order (the first group you create ends up on top, as `top_group`, where new items land by default).
 
-**Clean up the default group at the end.** An empty leftover `topics` group confuses users, but deleting a group deletes its items too. Check it first: call `get_board_items_page` with `boardId`, `limit: 1`, and `filters: [{"columnId": "group", "compareValue": ["topics"], "operator": "any_of"}]`:
+**Clean up the default group at the end.** Deleting a group deletes its items too. Delete `topics` only when its title is still "Group Title" (check with `get_board_info`) AND it has no items. To check for items, call `get_board_items_page` with `boardId`, `limit: 1`, and `filters: [{"columnId": "group", "compareValue": ["topics"], "operator": "any_of"}]`.
 
-- **No items:** delete it with the `delete_group` mutation, through `all_api_write` or `all_monday_api` (whichever is in your tool list): `mutation { delete_group(board_id: <id>, group_id: "topics") { id } }`.
-- **Any items, or the check fails:** never delete it. Rename it to fit the workflow (see below).
+- **Both are true:** delete it with the `delete_group` mutation, through `all_api_write` or `all_monday_api` (whichever is in your tool list): `mutation { delete_group(board_id: <id>, group_id: "topics") { id } }`.
+- **In every other case, or if a check fails:** keep it. If its title is still "Group Title", rename it to fit the workflow (see below). Tell the user about any leftover placeholder items, such as "Item 1".
 
-**Rename or reorder groups** (renaming `topics` into a workflow group also works when it is empty) with the `update_group` mutation through the same tool (there is no `change_group_title` mutation, and `update_group` needs a selection set or it fails):
+**Rename or reorder groups** (on a blank board, renaming `topics` into a workflow group also works) with the `update_group` mutation through the same tool (there is no `change_group_title` mutation, and `update_group` needs a selection set or it fails):
 
 - Rename: `mutation { update_group(board_id: <id>, group_id: "<group_id>", group_attribute: title, new_value: "New name") { id title } }`
 - Move above another group: `group_attribute: relative_position_before, new_value: "<other_group_id>"` (or `relative_position_after`), selecting `{ id position }`.
@@ -247,12 +247,12 @@ For common workflows (project tracker, bug tracker, CRM pipeline, content calend
 - `create_items` - seed initial items in one call (optional)
 - `show-table-preview` (when in the tool list) - preview the proposed board before creating it
 - `create_view_table` - saved table views with filters and `conditional_coloring` (optional)
-- `get_board_items_page` - check starter-item values after `creationPrompt`, and that `topics` is empty before deleting it
+- `get_board_items_page` - check starter-item values after `creationPrompt`, and that `topics` has no items before deleting it
 - `update_items` - fill starter-item values the generated board left blank
 - `create_automation` - add each requested automation after the board exists
 - `list_automations` - verify new automations and spot unrequested ones `create_board` added
 - `manage_automations` - deactivate an unrequested or wrong automation
-- `all_api_write` or `all_monday_api` - delete the default `topics` group if empty, rename or reorder groups (`update_group`), and rename the Name column (`change_column_title`)
+- `all_api_write` or `all_monday_api` - delete `topics` if it is untouched and empty, rename or reorder groups (`update_group`), and rename the Name column (`change_column_title`)
 
 ## Additional Resources
 

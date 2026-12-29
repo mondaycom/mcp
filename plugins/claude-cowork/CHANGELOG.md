@@ -5,7 +5,7 @@ All notable changes to the `monday-com` Claude plugin are documented here.
 ## [0.3.1] — 2026-12-29
 
 ### Changed
-- `board-setup` checks that a new board's default group has no items before deleting it. If it has items, the group is kept and renamed.
+- `board-setup` deletes a board's `topics` group only when it is still titled "Group Title" and has no items. In every other case the group is kept.
 
 ## [0.3.0] — 2026-12-27
 
