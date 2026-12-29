@@ -6,5 +6,7 @@ All notable changes to the `monday-com` ChatGPT plugin are documented here.
 
 ### Changed
 - All five skills updated to the current monday MCP tools.
-- Skill descriptions say which skill to use when a request could match more than one.
 - The plugin's source moved to `mondaycom/mcp`, under `plugins/chatgpt`. The plugin name and connector are unchanged.
+
+### Notes
+- `onboard-to-monday` is left out on purpose, as in 2.1.2: this release updates the same five skills. The `board-setup` description still mentions it, because all plugins share that text.
