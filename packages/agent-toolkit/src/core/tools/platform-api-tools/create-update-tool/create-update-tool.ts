@@ -53,7 +53,7 @@ export class CreateUpdateTool extends BaseMondayApiTool<typeof createUpdateToolS
   });
 
   getDescription(): string {
-    return 'Create a new update (comment/post) on a monday.com item. Updates can be used to add comments, notes, or discussions to items. You can optionally mention users, teams, or boards in the update. You can also reply to an existing update by using the parentId parameter.';
+    return 'Create a new update (comment/post) on a monday.com item. Updates can be used to add comments, notes, or discussions to items. You can optionally mention users, teams, or boards in the update. You can also reply to an existing update by using the parentId parameter. To post on more than one item, call create_updates once instead of calling this tool for each item.';
   }
 
   getInputSchema(): typeof createUpdateToolSchema {

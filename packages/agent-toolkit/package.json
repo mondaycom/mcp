@@ -1,6 +1,6 @@
 {
   "name": "@mondaydotcomorg/agent-toolkit",
-  "version": "5.81.3",
+  "version": "5.82.0",
   "description": "monday.com agent toolkit",
   "exports": {
     "./mcp": {
@@ -18,6 +18,10 @@
       "import": "./dist/esm/openai/index.js",
       "require": "./dist/cjs/openai/index.js"
     },
+    "./skills": {
+      "types": "./dist/cjs/skills/index.d.ts",
+      "default": "./dist/cjs/skills/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -26,7 +30,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "rollup -c",
+    "build": "rollup -c && node scripts/build-skills-module.js",
     "prettier": "prettier --write \"src/**/*.ts\" --ignore-path \"../../.prettierignore\"",
     "lint": "eslint --fix \"src/**/*.ts\" --ignore-path \"../../.eslintignore\"",
     "test": "jest -c",
