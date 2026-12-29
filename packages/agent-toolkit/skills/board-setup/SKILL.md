@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 # Board Setup
 
@@ -73,18 +73,19 @@ Skip this step if `creationPrompt` already created the groups you need.
 
 Call `create_group` for each workflow stage or category.
 
-**Position the new groups above the default group.** A new monday board ships with a default empty group named "Group Title" (id `topics`). To put your workflow groups in the right order at the top of the board, pass `positionRelativeMethod: "before_at"` and `relativeTo: "topics"` on each `create_group` call. Create groups in workflow order (the first group you create becomes the first group on the board, and `top_group` - which is where new items will land by default).
+**Position the new groups above the default group.** A new monday board ships with a default group named "Group Title" (id `topics`). To put your workflow groups in the right order at the top of the board, pass `positionRelativeMethod: "before_at"` and `relativeTo: "topics"` on each `create_group` call. Create groups in workflow order (the first group you create becomes the first group on the board, and `top_group` - which is where new items will land by default).
 
-**Clean up the default group at the end.** Once your workflow groups exist, the default `topics` group is a leftover empty group that confuses users. Delete it with the `delete_group` mutation, through `all_api_write` or `all_monday_api` (whichever is in your tool list): `mutation { delete_group(board_id: <id>, group_id: "topics") { id } }`.
+**Clean up the default group at the end.** An empty leftover `topics` group confuses users, but deleting a group deletes its items too. Check it first: call `get_board_items_page` with `boardId`, `limit: 1`, and `filters: [{"columnId": "group", "compareValue": ["topics"], "operator": "any_of"}]`:
 
-**Rename or reorder groups** with the `update_group` mutation through the same tool (there is no `change_group_title` mutation, and `update_group` needs a selection set or it fails):
+- **No items:** delete it with the `delete_group` mutation, through `all_api_write` or `all_monday_api` (whichever is in your tool list): `mutation { delete_group(board_id: <id>, group_id: "topics") { id } }`.
+- **Any items, or the check fails:** never delete it. Rename it to fit the workflow (see below).
+
+**Rename or reorder groups** (renaming `topics` into a workflow group also works when it is empty) with the `update_group` mutation through the same tool (there is no `change_group_title` mutation, and `update_group` needs a selection set or it fails):
 
 - Rename: `mutation { update_group(board_id: <id>, group_id: "<group_id>", group_attribute: title, new_value: "New name") { id title } }`
 - Move above another group: `group_attribute: relative_position_before, new_value: "<other_group_id>"` (or `relative_position_after`), selecting `{ id position }`.
 
 If a raw GraphQL mutation is rejected, inspect the live GraphQL schema (`get_graphql_schema` / `get_type_details` if available) before retrying.
-
-Renaming the default `topics` group into your first workflow group is an alternative to deleting it.
 
 `create_group` only accepts the exact hex values listed in its `groupColor` enum - a similar shade is rejected.
 
@@ -246,12 +247,12 @@ For common workflows (project tracker, bug tracker, CRM pipeline, content calend
 - `create_items` - seed initial items in one call (optional)
 - `show-table-preview` (when in the tool list) - preview the proposed board before creating it
 - `create_view_table` - saved table views with filters and `conditional_coloring` (optional)
-- `get_board_items_page` - check starter-item values after `creationPrompt`
+- `get_board_items_page` - check starter-item values after `creationPrompt`, and that `topics` is empty before deleting it
 - `update_items` - fill starter-item values the generated board left blank
 - `create_automation` - add each requested automation after the board exists
 - `list_automations` - verify new automations and spot unrequested ones `create_board` added
 - `manage_automations` - deactivate an unrequested or wrong automation
-- `all_api_write` or `all_monday_api` - delete the default `topics` group, rename or reorder groups (`update_group`), and rename the Name column (`change_column_title`)
+- `all_api_write` or `all_monday_api` - delete the default `topics` group if empty, rename or reorder groups (`update_group`), and rename the Name column (`change_column_title`)
 
 ## Additional Resources
 
