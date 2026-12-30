@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.82.1
+
+- **board-setup 0.3.1:** the skill deletes a board's `topics` group only when it is still titled "Group Title" and has no items. In every other case the group is kept. It also says where to place each new group.
+
+No tool, schema or annotation changes.
+
 ## 5.82.0
 
 - Added the `@mondaydotcomorg/agent-toolkit/skills` entry point. It exports `skills`: the text of every packaged skill file, by skill name and file path.

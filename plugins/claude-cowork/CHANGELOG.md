@@ -2,6 +2,11 @@
 
 All notable changes to the `monday-com` Claude plugin are documented here.
 
+## [0.3.1] — 2026-12-29
+
+### Changed
+- `board-setup` deletes a board's `topics` group only when it is still titled "Group Title" and has no items. In every other case the group is kept; if it is still titled "Group Title" and has items, it is renamed, normally to the first stage. The skill's tool list moved to `references/tools.md`.
+
 ## [0.3.0] — 2026-12-27
 
 ### Changed

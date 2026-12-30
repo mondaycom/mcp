@@ -11,7 +11,7 @@ description: |
 license: MIT
 metadata:
   author: monday.com
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 # Board Setup
 
@@ -54,7 +54,7 @@ Call `create_board` with:
 
 **After it returns, verify the board against the design - `creationPrompt` gets most of it right but not all.** Call `get_board_info`, `get_board_items_page` (with `includeColumns: true`), and `list_automations`, then check:
 
-1. **Group order and `top_group`.** Groups can come back out of order, with a terminal group such as "Done" on top - and new items land in `top_group`. Reorder with `update_group` (`relative_position_before`, see Step 4) so the first workflow stage is on top.
+1. **Group order and `top_group`.** Groups can come back out of order, with a terminal group such as "Done" on top - and new items land in `top_group`. Reorder with `update_group` (`relative_position_before`, see Step 4) so the first workflow stage is on top. Then check and clean up the default group, as Step 4 describes.
 2. **Column types.** A field can come back as a different type (e.g. a website as `text` instead of `link`). Add a column of the right type with `create_column`, copy any values over, and tell the user the old column can be deleted.
 3. **Labels.** Fix a wrong or missing label set (see "Changing labels on an existing status column").
 4. **Starter items.** Check every value you asked for - some can be left blank. Fill the gaps in one `update_items` call.
@@ -69,22 +69,27 @@ Fill only the gaps with Steps 4-6. Do not rebuild the board. Tell the user in on
 
 ### Step 4: Create groups
 
-Skip this step if `creationPrompt` already created the groups you need.
+If `creationPrompt` already created the groups you need, only check and clean up the default group below.
 
 Call `create_group` for each workflow stage or category.
 
-**Position the new groups above the default group.** A new monday board ships with a default empty group named "Group Title" (id `topics`). To put your workflow groups in the right order at the top of the board, pass `positionRelativeMethod: "before_at"` and `relativeTo: "topics"` on each `create_group` call. Create groups in workflow order (the first group you create becomes the first group on the board, and `top_group` - which is where new items will land by default).
+**Check the default group first, and never delete it when it is a real stage or has items.** On a blank board, the default group is "Group Title" (id `topics`); on a generated board, `topics` can be a real workflow group. Read its title with `get_board_info`, and check it for items: `get_board_items_page` with `boardId`, `limit: 1`, and `filters: [{"columnId": "group", "compareValue": ["topics"], "operator": "any_of"}]`. Then follow the matching case:
 
-**Clean up the default group at the end.** Once your workflow groups exist, the default `topics` group is a leftover empty group that confuses users. Delete it with the `delete_group` mutation, through `all_api_write` or `all_monday_api` (whichever is in your tool list): `mutation { delete_group(board_id: <id>, group_id: "topics") { id } }`.
+- **Titled "Group Title", no items:** add the missing groups, then repeat both checks (deleting a group deletes its items too). Only if both still hold, delete `topics` with the `delete_group` mutation, through `all_api_write` or `all_monday_api` (whichever is in your tool list): `mutation { delete_group(board_id: <id>, group_id: "topics") { id } }`.
+- **Titled "Group Title", has items:** keep it. Before adding groups, rename it to the first stage and make sure it is on top; if the board already has that stage, give it another fitting name (see below). Tell the user about leftover placeholder items, such as "Task 1" or "Item 1".
+- **Any other title, or a check fails:** keep it as it is, and add only the missing groups.
 
-**Rename or reorder groups** with the `update_group` mutation through the same tool (there is no `change_group_title` mutation, and `update_group` needs a selection set or it fails):
+**Position every group you add.** Add groups in workflow order, and pass `positionRelativeMethod` and `relativeTo` (a group id, from `get_board_info` or the previous `create_group` call) each time:
+
+- **The first stage:** `"before_at"`, relative to the group currently on top. The top group becomes `top_group`, where new items land by default.
+- **Every other stage:** `"after_at"`, relative to the stage it follows.
+
+**Rename or reorder groups** with the `update_group` mutation, also through `all_api_write` or `all_monday_api` (there is no `change_group_title` mutation, and `update_group` needs a selection set or it fails):
 
 - Rename: `mutation { update_group(board_id: <id>, group_id: "<group_id>", group_attribute: title, new_value: "New name") { id title } }`
 - Move above another group: `group_attribute: relative_position_before, new_value: "<other_group_id>"` (or `relative_position_after`), selecting `{ id position }`.
 
 If a raw GraphQL mutation is rejected, inspect the live GraphQL schema (`get_graphql_schema` / `get_type_details` if available) before retrying.
-
-Renaming the default `topics` group into your first workflow group is an alternative to deleting it.
 
 `create_group` only accepts the exact hex values listed in its `groupColor` enum - a similar shade is rejected.
 
@@ -234,27 +239,9 @@ For common workflows (project tracker, bug tracker, CRM pipeline, content calend
 - **Date filters in saved views** (`create_view_table`, and `update_view_table` when it is listed) take different values from item filters. Use `between` with two plain `YYYY-MM-DD` dates, `greater_than` / `lower_than` with `"TODAY"`, or `within_the_next` / `within_the_last` with `["DAYS", 7]`. `any_of` with `["EXACT", "<date>"]` is rejected in views, even though `get_column_type_info` guidelines list it - those guidelines are for `get_board_items_page` filters.
 - **Highlighting in saved views.** To color rows or cells by value (stuck items in red), use `settings.conditional_coloring` on `create_view_table` / `update_view_table` when they have it; it replaces the view's existing rules (see `references/board-options.md`).
 
-## Tools Used
-
-- `search` - preflight check for board name collisions before `create_board`, and checking whether a failed `create_board` created the board anyway
-- `get_column_type_info` - understand available column types and their schemas (including the `columnSettings` shape for status columns)
-- `create_board` - create the board, with `creationPrompt` when the tool has it so monday builds the structure in one call
-- `create_group` - add groups to the board
-- `create_column` - add columns with `columnTitle`, `columnType`, and custom `columnSettings` for Priority / Severity / Stage / Risk / etc.
-- `update_column` - change labels on an existing status column (`columnType`, `revision`, full label list with existing ids), or set `rollupFunction` on a multi-level board
-- `get_board_info` - read a column's `revision`, `type`, and current labels before `update_column`
-- `create_items` - seed initial items in one call (optional)
-- `show-table-preview` (when in the tool list) - preview the proposed board before creating it
-- `create_view_table` - saved table views with filters and `conditional_coloring` (optional)
-- `get_board_items_page` - check starter-item values after `creationPrompt`
-- `update_items` - fill starter-item values the generated board left blank
-- `create_automation` - add each requested automation after the board exists
-- `list_automations` - verify new automations and spot unrequested ones `create_board` added
-- `manage_automations` - deactivate an unrequested or wrong automation
-- `all_api_write` or `all_monday_api` - delete the default `topics` group, rename or reorder groups (`update_group`), and rename the Name column (`change_column_title`)
-
 ## Additional Resources
 
 - **`references/board-templates.md`** - Starting groups and columns for common workflows
 - **`references/board-options.md`** - Previewing the proposal, `create_board` options, multi-level boards and rollups, conditional coloring in views
+- **`references/tools.md`** - The tools this skill calls and what each is for
 - **`references/column-types-guide.md`** - Complete guide to all monday.com column types, when to use each, and configuration options
