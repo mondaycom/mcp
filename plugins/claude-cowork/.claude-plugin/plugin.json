@@ -1,7 +1,7 @@
 {
   "name": "monday-com",
   "displayName": "monday.com",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "The official monday.com plugin for Claude Cowork. Manage boards, items, docs, and forms across work management, CRM, dev, service, and campaigns. Full read and write access via OAuth.",
   "icon": "./assets/icon.png",
   "author": {

@@ -41,7 +41,7 @@
       "description": "The official monday.com plugin for Claude Cowork. Manage boards, items, docs, and forms across work management, CRM, dev, service, and campaigns. Full read and write access via OAuth.",
       "source": "./plugins/claude-cowork",
       "category": "productivity",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "author": {
         "name": "monday.com"
       },
