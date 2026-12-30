@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { afterEach, beforeEach, describe, it } = require('node:test');
 const { buildPlugin, checkPlugin, generatedPlugins } = require('./build-plugins');
+const { buildChatgptZip } = require('./build-chatgpt-zip');
 const { checkRepo } = require('./check-plugin-versions');
 
 let root;
@@ -65,6 +66,66 @@ describe('build-plugins', () => {
       assert.throws(() => buildPlugin(root, 'demo'), message);
     }
     assert.equal(read('plugins/demo/skills/boards/SKILL.md'), 'boards');
+  });
+});
+
+describe('build-chatgpt-zip', () => {
+  const manifest = { name: 'monday-com', version: '2.2.0', interface: { logo: './assets/logo.png' } };
+  const list = (zip) => execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split('\n');
+  const build = () => buildChatgptZip(root, path.join(root, 'out'));
+
+  beforeEach(() => {
+    write('plugins/chatgpt/.codex-plugin/plugin.json', manifest);
+    write('plugins/chatgpt/mcp.json', {});
+    write('plugins/chatgpt/assets/logo.png', 'logo');
+    write('plugins/chatgpt/skills.json', { skills: ['boards'] });
+    write('plugins/chatgpt/CHANGELOG.md', '## [2.2.0] — 2026-12-29\n');
+  });
+
+  it('puts only the plugin files and the listed skills at the root of the zip', () => {
+    const zip = build();
+    assert.equal(path.basename(zip), 'monday-com-2.2.0.zip');
+    assert.deepEqual(list(zip), [
+      '.codex-plugin/plugin.json',
+      'assets/logo.png',
+      'mcp.json',
+      'skills/boards/SKILL.md',
+      'skills/boards/references/a.md',
+    ]);
+    assert.equal(execFileSync('unzip', ['-p', zip, 'skills/boards/SKILL.md'], { encoding: 'utf8' }), 'boards');
+  });
+
+  it('dates every file 1980-01-01, so the same files give the same zip', () => {
+    const zip = build();
+    const first = fs.readFileSync(zip);
+    const dates = execFileSync('unzip', ['-Z', '-T', zip], { encoding: 'utf8' }).match(/\b\d{8}\.\d{6}\b/g);
+    assert.deepEqual(dates, Array(list(zip).length).fill('19800101.000000'));
+    assert.deepEqual(fs.readFileSync(build()), first);
+  });
+
+  it('drops what is no longer listed', () => {
+    build();
+    write('plugins/chatgpt/skills.json', { skills: ['docs'] });
+    assert.equal(list(build()).includes('skills/boards/SKILL.md'), false);
+  });
+
+  it('rejects a version without a CHANGELOG entry, a bad version, a missing logo and an unknown skill', () => {
+    write('plugins/chatgpt/.codex-plugin/plugin.json', { ...manifest, version: '2.3.0' });
+    assert.throws(build, /no '## \[2\.3\.0\]' entry/);
+    write('plugins/chatgpt/.codex-plugin/plugin.json', { ...manifest, version: '2.3' });
+    assert.throws(build, /must be MAJOR\.MINOR\.PATCH/);
+    write('plugins/chatgpt/.codex-plugin/plugin.json', { ...manifest, interface: { logo: './assets/x.png' } });
+    assert.throws(build, /which is not in the zip/);
+    write('plugins/chatgpt/.codex-plugin/plugin.json', manifest);
+    write('plugins/chatgpt/skills.json', { skills: ['nope'] });
+    assert.throws(build, /lists 'nope'/);
+  });
+
+  it('is left out of the plugins with committed copies, unless it is a Claude plugin too', () => {
+    assert.deepEqual(generatedPlugins(root), ['demo']);
+    write('plugins/demo/.codex-plugin/plugin.json', {});
+    write('plugins/demo/.claude-plugin/plugin.json', {});
+    assert.deepEqual(generatedPlugins(root), ['demo']);
   });
 });
 

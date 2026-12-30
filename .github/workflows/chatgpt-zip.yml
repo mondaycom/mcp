@@ -1,0 +1,37 @@
+# Builds the ChatGPT plugin zip and attaches it to a new GitHub release, tagged `chatgpt-v<version>`.
+# Uploading the zip to OpenAI is a manual step; see plugins/README.md.
+name: ChatGPT plugin zip
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+concurrency: chatgpt-zip
+
+jobs:
+  release:
+    name: Build and release the zip
+    if: ${{ github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.18.1'
+      - name: Build the zip
+        run: node scripts/plugins/build-chatgpt-zip.js out
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./plugins/chatgpt/.codex-plugin/plugin.json').version")
+          TAG="chatgpt-v$VERSION"
+          # One version is one zip: a rerun must not replace a zip that may already be uploaded.
+          # On its own line, so that a failed lookup stops the step instead of reading as "no such tag".
+          EXISTING=$(git ls-remote --tags origin "refs/tags/$TAG")
+          if [ -n "$EXISTING" ]; then
+            echo "::error::$TAG already exists. Raise the version in plugins/chatgpt/.codex-plugin/plugin.json"
+            exit 1
+          fi
+          gh release create "$TAG" out/*.zip --target "$GITHUB_SHA" --latest=false \
+            --title "ChatGPT plugin $VERSION" --notes "Changes: plugins/chatgpt/CHANGELOG.md"
