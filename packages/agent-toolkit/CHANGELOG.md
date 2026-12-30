@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.82.2
+
+Fixed: the onboarding guide now says to search for the board's name when checking for a name clash before creating a board.
+
 ## 5.82.1
 
 - **board-setup 0.3.1:** the skill deletes a board's `topics` group only when it is still titled "Group Title" and has no items. In every other case the group is kept. It also says where to place each new group.
