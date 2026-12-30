@@ -6,16 +6,22 @@
 | `claude-cowork` | `monday-com` for Claude | Generated from `packages/agent-toolkit/skills/` |
 | `monday-crm` | `monday-crm` for Claude | Written in the plugin folder |
 
+The Gemini plugin, `monday-work-management`, is in `.gemini-plugin` at the root of the repo.
+
 ## Plugins with generated skills
 
-This covers `claude-cowork`. Its `skills.json` lists the skills it ships, and its `skills/` folder holds copies of them. Don't edit those copies: the next build overwrites them, and CI fails when a copy differs from its source.
+This covers `claude-cowork` and `.gemini-plugin`. A plugin's `skills.json` lists the skills it ships, and its `skills/` folder holds copies of them. Don't edit those copies: the next build overwrites them, and CI fails when a copy differs from what the build writes.
 
 To change a skill:
 
 1. Edit it in `packages/agent-toolkit/skills/`.
 2. Run `node scripts/plugins/build-plugins.js`.
-3. Raise the version in the plugin's `plugin.json` and in its entry in `.claude-plugin/marketplace.json`, and add a CHANGELOG entry. Claude updates installed plugins only when the version changes.
+3. For each plugin whose copies changed, raise the version in its `plugin.json` and add a CHANGELOG entry. For Claude, raise it in `.claude-plugin/marketplace.json` too: Claude updates installed plugins only when the version changes.
 4. Commit the skill and the copies together.
+
+## The Gemini plugin
+
+Google requires skill names to start with the partner's brand, so `skills.json` sets `"prefix": "monday-"`. The build puts it on each skill's folder and name, and wherever one of the plugin's skills mentions another. When you add or remove a skill, also update the `skills` list in `.gemini-plugin/plugin.json`. `node scripts/plugins/check-gemini-plugin.js` checks the manifest against Google's rules.
 
 ## The ChatGPT plugin
 

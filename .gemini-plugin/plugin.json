@@ -1,0 +1,24 @@
+{
+  "name": "monday-work-management",
+  "displayName": "monday.com",
+  "version": "1.1.0",
+  "description": "Plan and track work in monday.com from Gemini: set up boards, create, update and assign items, get project status reports, write docs, and build forms that turn requests into items.",
+  "author": {
+    "name": "monday.com",
+    "email": "support@monday.com",
+    "url": "https://monday.com"
+  },
+  "repository": "https://github.com/mondaycom/mcp",
+  "homepage": "https://monday.com/w/mcp",
+  "license": "MIT",
+  "keywords": ["monday", "project-management", "work-management", "tasks", "boards", "status-report", "docs", "forms"],
+  "skills": [
+    "./.gemini-plugin/skills/monday-onboard-to-monday/SKILL.md",
+    "./.gemini-plugin/skills/monday-task-management/SKILL.md",
+    "./.gemini-plugin/skills/monday-board-setup/SKILL.md",
+    "./.gemini-plugin/skills/monday-project-status-report/SKILL.md",
+    "./.gemini-plugin/skills/monday-docs-collaborator/SKILL.md",
+    "./.gemini-plugin/skills/monday-forms-builder/SKILL.md"
+  ],
+  "mcpServers": "./.gemini-plugin/.mcp.json"
+}
