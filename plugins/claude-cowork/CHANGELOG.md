@@ -2,6 +2,11 @@
 
 All notable changes to the `monday-com` Claude plugin are documented here.
 
+## [0.3.2] — 2026-12-30
+
+### Changed
+- `onboard-to-monday` lists the user's existing boards with `workspace_info` instead of `search`, which needs a board name and could time out on an empty search term.
+
 ## [0.3.1] — 2026-12-29
 
 ### Changed
