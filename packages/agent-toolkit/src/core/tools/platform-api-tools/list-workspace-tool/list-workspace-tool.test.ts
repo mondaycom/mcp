@@ -27,8 +27,7 @@ describe('ListWorkspaceTool', () => {
         workspaces: null,
       };
 
-      // Both member and all workspaces return null
-      mocks.setResponses([response, response]);
+      mocks.setResponses([response]);
 
       const args: inputType = {};
 
@@ -37,16 +36,11 @@ describe('ListWorkspaceTool', () => {
       const parsed = parseToolResult(result);
       expect(parsed.message).toBe('No workspaces found.');
       expect(parsed.data).toEqual([]);
-      // Two calls: first member (empty), then all (also empty)
-      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(2);
+      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
 
       const firstCall = mocks.getMockRequest().mock.calls[0];
       expect(firstCall[0]).toContain('query listWorkspaces');
-      expect(firstCall[1]).toMatchObject({ membershipKind: 'member' });
-
-      const secondCall = mocks.getMockRequest().mock.calls[1];
-      expect(secondCall[0]).toContain('query listWorkspaces');
-      expect(secondCall[1]).toMatchObject({ membershipKind: 'all' });
+      expect(firstCall[1]).toMatchObject({ membershipKind: 'all' });
     });
 
     it('should return "No workspaces found." when GraphQL query returns empty array', async () => {
@@ -54,8 +48,7 @@ describe('ListWorkspaceTool', () => {
         workspaces: [],
       };
 
-      // Both member and all workspaces return empty array
-      mocks.setResponses([response, response]);
+      mocks.setResponses([response]);
 
       const args: inputType = {};
 
@@ -64,21 +57,16 @@ describe('ListWorkspaceTool', () => {
       const parsed = parseToolResult(result);
       expect(parsed.message).toBe('No workspaces found.');
       expect(parsed.data).toEqual([]);
-      // Two calls: first member (empty), then all (also empty)
-      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(2);
+      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(1);
 
       const firstCall = mocks.getMockRequest().mock.calls[0];
       expect(firstCall[0]).toContain('query listWorkspaces');
-      expect(firstCall[1]).toMatchObject({ membershipKind: 'member' });
-
-      const secondCall = mocks.getMockRequest().mock.calls[1];
-      expect(secondCall[0]).toContain('query listWorkspaces');
-      expect(secondCall[1]).toMatchObject({ membershipKind: 'all' });
+      expect(firstCall[1]).toMatchObject({ membershipKind: 'all' });
     });
   });
 
   describe('Successful Flow', () => {
-    it('should list workspaces using member-only query', async () => {
+    it('should list all accessible workspaces', async () => {
       const response = {
         workspaces: [
           { id: '123', name: 'Marketing Team', description: 'Marketing workspace' },
@@ -100,7 +88,7 @@ describe('ListWorkspaceTool', () => {
       expect(mockCall[1]).toEqual({
         limit: 100,
         page: 1,
-        membershipKind: 'member',
+        membershipKind: 'all',
       });
 
       const parsed = parseToolResult(result);
@@ -155,7 +143,7 @@ describe('ListWorkspaceTool', () => {
       expect(mockCall[1]).toEqual({
         limit: 10,
         page: 1,
-        membershipKind: 'member',
+        membershipKind: 'all',
       });
 
       const parsed = parseToolResult(result);
@@ -182,7 +170,7 @@ describe('ListWorkspaceTool', () => {
       expect(mockCall[1]).toEqual({
         limit: 10,
         page: 2,
-        membershipKind: 'member',
+        membershipKind: 'all',
       });
 
       const parsed = parseToolResult(result);
@@ -207,32 +195,6 @@ describe('ListWorkspaceTool', () => {
       const parsed = parseToolResult(result);
       expect(parsed.data).toHaveLength(1);
       expect(parsed.next_page).toBeUndefined();
-    });
-
-    it('should fallback to all workspaces when member workspaces are empty', async () => {
-      const allWorkspaces = {
-        workspaces: [
-          { id: '1', name: 'Public Workspace', description: 'Visible to all' },
-        ],
-      };
-
-      mocks.setResponses([{ workspaces: [] }, allWorkspaces, mockSlugResponse]);
-
-      const args: inputType = {};
-
-      const result = await callToolByNameRawAsync('list_workspaces', args);
-
-      expect(mocks.getMockRequest()).toHaveBeenCalledTimes(3);
-
-      const firstCall = mocks.getMockRequest().mock.calls[0];
-      expect(firstCall[1]).toMatchObject({ membershipKind: 'member' });
-
-      const secondCall = mocks.getMockRequest().mock.calls[1];
-      expect(secondCall[1]).toMatchObject({ membershipKind: 'all' });
-
-      const parsed = parseToolResult(result);
-      expect(parsed.data).toHaveLength(1);
-      expect(parsed.data[0].name).toBe('Public Workspace');
     });
   });
 });
