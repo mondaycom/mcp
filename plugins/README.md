@@ -23,6 +23,13 @@ To change a skill:
 
 Google requires skill names to start with the partner's brand, so `skills.json` sets `"prefix": "monday-"`. The build puts it on each skill's folder and name, and wherever one of the plugin's skills mentions another. When you add or remove a skill, also update the `skills` list in `.gemini-plugin/plugin.json`. `node scripts/plugins/check-gemini-plugin.js` checks the manifest against Google's rules.
 
+To release a new version:
+
+1. Raise the version in `.gemini-plugin/plugin.json`, add a CHANGELOG entry, and merge.
+2. Tag the merge commit on `master` as `gemini-v<version>`. A plain `v<version>` tag would be confused with the package releases.
+
+How Google picks up a new version from this repo is still to be confirmed.
+
 ## The ChatGPT plugin
 
 ChatGPT gets the plugin as an uploaded zip, so its skills aren't committed in `plugins/chatgpt`. Its `skills.json` lists the skills the zip includes. Changing one of those skills needs no change here; the next zip picks it up.
