@@ -7,6 +7,7 @@ const path = require('node:path');
 const { afterEach, beforeEach, describe, it } = require('node:test');
 const { buildPlugin, checkPlugin, generatedPlugins } = require('./build-plugins');
 const { buildChatgptZip } = require('./build-chatgpt-zip');
+const { checkGeminiPlugin } = require('./check-gemini-plugin');
 const { checkRepo } = require('./check-plugin-versions');
 
 let root;
@@ -48,7 +49,7 @@ describe('build-plugins', () => {
     fs.rmSync(path.join(root, 'plugins/demo/skills/boards/references/a.md'));
     write('plugins/demo/skills/boards/extra.md', 'extra');
     assert.deepEqual(checkPlugin(root, 'demo'), [
-      'plugins/demo/skills/boards/SKILL.md differs from packages/agent-toolkit/skills/boards/SKILL.md',
+      'plugins/demo/skills/boards/SKILL.md differs from what the build writes from packages/agent-toolkit/skills',
       'plugins/demo/skills/boards/extra.md is not in any skill this plugin ships',
       'plugins/demo/skills/boards/references/a.md is missing',
     ]);
@@ -66,6 +67,85 @@ describe('build-plugins', () => {
       assert.throws(() => buildPlugin(root, 'demo'), message);
     }
     assert.equal(read('plugins/demo/skills/boards/SKILL.md'), 'boards');
+  });
+});
+
+describe('the Gemini plugin', () => {
+  const manifest = {
+    name: 'monday-work-management',
+    displayName: 'monday.com',
+    version: '1.1.0',
+    description: 'Demo',
+    author: { url: 'https://monday.com' },
+    skills: ['./.gemini-plugin/skills/monday-boards/SKILL.md', './.gemini-plugin/skills/monday-docs/SKILL.md'],
+    mcpServers: './.gemini-plugin/.mcp.json',
+  };
+  const writeServer = (url) => write('.gemini-plugin/.mcp.json', { mcpServers: { monday: { type: 'http', url } } });
+
+  beforeEach(() => {
+    write('.gemini-plugin/skills.json', { prefix: 'monday-', skills: ['boards', 'docs'] });
+    write('.gemini-plugin/plugin.json', manifest);
+    writeServer('https://mcp.monday.com/mcp');
+    write('.gemini-plugin/README.md', 'readme');
+    write('.gemini-plugin/CHANGELOG.md', '## 1.1.0');
+    write('LICENSE', 'license');
+  });
+
+  it('stays checked even with a Codex manifest in its folder', () => {
+    write('.gemini-plugin/.codex-plugin/plugin.json', {});
+    assert.ok(generatedPlugins(root).includes('.gemini-plugin'));
+  });
+
+  it('gets the prefix on folders, names and mentions of its skills, and nowhere else', () => {
+    write(
+      'packages/agent-toolkit/skills/boards/SKILL.md',
+      'name: boards\nUse `docs`, not (docs). See https://x.com/docs, docs-old, my-docs, monday-docs and mydocs.',
+    );
+    assert.deepEqual(generatedPlugins(root), ['.gemini-plugin', 'demo']);
+    buildPlugin(root, '.gemini-plugin');
+    assert.equal(
+      read('.gemini-plugin/skills/monday-boards/SKILL.md'),
+      'name: monday-boards\nUse `monday-docs`, not (monday-docs). See https://x.com/docs, docs-old, my-docs, monday-docs and mydocs.',
+    );
+    assert.equal(read('.gemini-plugin/skills/monday-boards/references/a.md'), 'a');
+    assert.equal(exists('.gemini-plugin/skills/boards'), false);
+    assert.deepEqual(checkPlugin(root, '.gemini-plugin'), []);
+  });
+
+  it('rejects a bad prefix', () => {
+    write('.gemini-plugin/skills.json', { prefix: '../', skills: ['boards'] });
+    assert.throws(() => buildPlugin(root, '.gemini-plugin'), /has prefix '\.\.\/'/);
+  });
+
+  it("passes Google's manifest rules, and reports what breaks them", () => {
+    assert.deepEqual(checkGeminiPlugin(root), []);
+    for (const [change, message] of [
+      [{ name: 'monday-other' }, /name must stay 'monday-work-management'/],
+      [{ name: undefined }, /missing 'name'/],
+      [{ displayName: undefined }, /missing 'displayName'/],
+      [{ skills: manifest.skills.slice(1) }, /'skills' must be/],
+      [{ author: { url: 'monday' } }, /author\.url must be a URL/],
+      [{ author: { url: 'https://other.com' } }, /mcp\.monday\.com is not under other\.com/],
+      [{ mcpServers: './nope.json' }, /nope\.json/],
+    ]) {
+      write('.gemini-plugin/plugin.json', { ...manifest, ...change });
+      assert.match(checkGeminiPlugin(root).join(), message);
+    }
+    write('.gemini-plugin/plugin.json', manifest);
+    writeServer('http://mcp.monday.com/mcp');
+    assert.match(checkGeminiPlugin(root).join(), /must use https/);
+    writeServer('https://evilmonday.com/mcp');
+    assert.match(checkGeminiPlugin(root).join(), /evilmonday\.com is not under monday\.com/);
+    write('.gemini-plugin/.mcp.json', {
+      mcpServers: { monday: { type: 'stdio', command: 'npx', url: 'https://mcp.monday.com/mcp' } },
+    });
+    assert.match(checkGeminiPlugin(root).join(), /must be a remote server/);
+    fs.rmSync(path.join(root, '.gemini-plugin/README.md'));
+    assert.match(checkGeminiPlugin(root).join(), /\.gemini-plugin\/README\.md is missing/);
+    write('.gemini-plugin/skills.json', { skills: ['boards', 'docs'] });
+    assert.match(checkGeminiPlugin(root).join(), /prefix must be 'monday-'/);
+    write('.gemini-plugin/.mcp.json', {});
+    assert.match(checkGeminiPlugin(root).join(), /lists no servers/);
   });
 });
 
@@ -231,6 +311,27 @@ describe('check-plugin-versions', () => {
     });
     commit();
     assert.match(checkRepo(root, 'HEAD~2').join(), /named 'demo' in plugin\.json but 'other'/);
+  });
+
+  it('checks the Gemini plugin without a marketplace entry', () => {
+    const setGemini = (version) => {
+      write('.gemini-plugin/plugin.json', { name: 'monday-demo', version });
+      write('.gemini-plugin/CHANGELOG.md', `## ${version}\n`);
+    };
+    setVersion('0.3.0');
+    write('.gemini-plugin/skills.json', { prefix: 'monday-', skills: ['boards'] });
+    setGemini('1.1.0');
+    commit();
+    assert.deepEqual(checkRepo(root, 'HEAD~1'), []);
+    write('.gemini-plugin/skills/monday-boards/SKILL.md', 'changed');
+    commit();
+    assert.match(checkRepo(root, 'HEAD~1').join(), /1\.1\.0 to 1\.1\.0; raise it in plugin\.json$/);
+    setGemini('1.1.1');
+    commit();
+    assert.deepEqual(checkRepo(root, 'HEAD~2'), []);
+    fs.rmSync(path.join(root, '.gemini-plugin/skills.json'));
+    commit();
+    assert.match(checkRepo(root, 'HEAD~1').join(), /\.gemini-plugin\/skills\.json was removed/);
   });
 
   it('ignores changes outside the plugin', () => {

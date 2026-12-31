@@ -24,6 +24,10 @@ jobs:
         run: node --test scripts/plugins/plugins.test.js
       - name: Check that plugin skills match their source
         run: node scripts/plugins/build-plugins.js --check
+      - name: Check the Gemini plugin against Google's rules
+        run: |
+          node scripts/plugins/check-gemini-plugin.js
+          node packages/agent-toolkit/scripts/validate-skills.js .gemini-plugin/skills
       - name: Check that the ChatGPT zip builds
         run: node scripts/plugins/build-chatgpt-zip.js "$RUNNER_TEMP"
       - name: Check plugin versions
