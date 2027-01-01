@@ -3,7 +3,7 @@ import { callToolByNameRawAsync, createMockApiClient, parseToolResult } from '..
 import { UserContextTool } from './user-context-tool';
 import { getNotetakerStatusQuery } from './user-context-notetaker';
 import { GraphqlMondayObject, GetFavoriteDetailsQuery } from 'src/monday-graphql/generated/graphql/graphql';
-import { GetUserContextQuery } from 'src/monday-graphql/generated/graphql.dev/graphql';
+import { GetUserContextQuery } from './user-context-query';
 
 describe('UserContextTool', () => {
   let mocks: ReturnType<typeof createMockApiClient>;
@@ -110,7 +110,7 @@ describe('UserContextTool', () => {
       1,
       expect.stringContaining('getUserContext'),
       {},
-      expect.objectContaining({ versionOverride: 'dev' }),
+      expect.objectContaining({ versionOverride: '2027-04' }),
     );
     expect(mocks.getMockRequest()).toHaveBeenNthCalledWith(2, expect.stringContaining('getFavoriteDetails'), {
       boardIds: ['1', '2'],

@@ -1,8 +1,7 @@
 import { ToolOutputType, ToolType } from '../../../tool';
 import { BaseMondayApiTool, createMondayApiAnnotations } from '../base-monday-api-tool';
-import { getUserContextQuery } from './user-context.graphql.dev';
+import { getUserContextQuery, GetUserContextQuery, USER_CONTEXT_API_VERSION } from './user-context-query';
 import { getFavoriteDetailsQuery } from './user-context.graphql';
-import { GetUserContextQuery } from '../../../../monday-graphql/generated/graphql.dev/graphql';
 import { GetFavoriteDetailsQuery, GraphqlMondayObject } from '../../../../monday-graphql/generated/graphql/graphql';
 import { Favorite, RelevantBoard, RelevantDoc, RelevantPerson } from './user-context-tool.types';
 import { TYPE_TO_QUERY_VAR, TYPE_TO_RESPONSE_KEY } from './user-context-tool.consts';
@@ -92,7 +91,11 @@ export class UserContextTool extends BaseMondayApiTool<undefined> {
    */
   private async fetchUserContext(): Promise<GetUserContextQuery> {
     try {
-      return await this.mondayApi.request<GetUserContextQuery>(getUserContextQuery, {}, { versionOverride: 'dev' });
+      return await this.mondayApi.request<GetUserContextQuery>(
+        getUserContextQuery,
+        {},
+        { versionOverride: USER_CONTEXT_API_VERSION },
+      );
     } catch (error) {
       const response = (error as GraphQLErrorResponse)?.response;
       const data = response?.data as GetUserContextQuery | undefined;
