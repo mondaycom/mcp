@@ -77,6 +77,22 @@ Simply add this to your MCP settings:
 }
 ```
 
+#### For Agent Foundation (a13n)
+
+[Agent Foundation (a13n)](https://a13n.dev/integrations/#monday) includes monday.com as a built-in remote MCP preset using a Bearer token (`MONDAY_AUTHORIZATION`):
+
+```yaml
+schema_version: "2"
+kind: mcp_server
+id: mcp-monday
+name: Monday
+transport:
+  url: https://mcp.monday.com/mcp
+  headers:
+    Authorization:
+      env: MONDAY_AUTHORIZATION
+```
+
 ### Why Use the Hosted MCP?
 
 - ✅ **No local installation** - Works immediately without setup
