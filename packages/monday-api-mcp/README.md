@@ -4,6 +4,8 @@
 
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-mondaycom-mcp-6382a7f6/badge.svg)](https://www.tensorblock.co/mcp/servers/github-mondaycom-mcp-6382a7f6)
+
 A server implementation for the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) that provides an interface to interact with monday.com API.
 
 ## 💻 Claude Desktop Demo
